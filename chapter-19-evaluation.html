@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>20&nbsp; Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-20-observability.html" rel="next">
+<link href="./chapter-18-model-routing.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-18-model-routing.html">Part V：Production LLM System Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-19-evaluation.html"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">20.1</span> 本章问题</a></li>
+  <li><a href="#背景llm-评估为什么难" id="toc-背景llm-评估为什么难" class="nav-link" data-scroll-target="#背景llm-评估为什么难"><span class="header-section-number">20.2</span> 背景：LLM 评估为什么难</a>
+  <ul class="collapse">
+  <li><a href="#传统软件的评估是确定的" id="toc-传统软件的评估是确定的" class="nav-link" data-scroll-target="#传统软件的评估是确定的"><span class="header-section-number">20.2.1</span> 传统软件的评估是确定的</a></li>
+  <li><a href="#llm-系统的评估是非确定的" id="toc-llm-系统的评估是非确定的" class="nav-link" data-scroll-target="#llm-系统的评估是非确定的"><span class="header-section-number">20.2.2</span> LLM 系统的评估是非确定的</a></li>
+  <li><a href="#评估的五个层次" id="toc-评估的五个层次" class="nav-link" data-scroll-target="#评估的五个层次"><span class="header-section-number">20.2.3</span> 评估的五个层次</a></li>
+  </ul></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">20.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#task-success-rate任务完成率" id="toc-task-success-rate任务完成率" class="nav-link" data-scroll-target="#task-success-rate任务完成率"><span class="header-section-number">20.3.1</span> Task Success Rate（任务完成率）</a></li>
+  <li><a href="#answer-quality回答质量" id="toc-answer-quality回答质量" class="nav-link" data-scroll-target="#answer-quality回答质量"><span class="header-section-number">20.3.2</span> Answer Quality（回答质量）</a></li>
+  <li><a href="#groundedness基于性" id="toc-groundedness基于性" class="nav-link" data-scroll-target="#groundedness基于性"><span class="header-section-number">20.3.3</span> Groundedness（基于性）</a></li>
+  <li><a href="#tool-use-accuracy工具调用准确率" id="toc-tool-use-accuracy工具调用准确率" class="nav-link" data-scroll-target="#tool-use-accuracy工具调用准确率"><span class="header-section-number">20.3.4</span> Tool Use Accuracy（工具调用准确率）</a></li>
+  <li><a href="#hallucination-rate幻觉率" id="toc-hallucination-rate幻觉率" class="nav-link" data-scroll-target="#hallucination-rate幻觉率"><span class="header-section-number">20.3.5</span> Hallucination Rate（幻觉率）</a></li>
+  <li><a href="#latency延迟" id="toc-latency延迟" class="nav-link" data-scroll-target="#latency延迟"><span class="header-section-number">20.3.6</span> Latency（延迟）</a></li>
+  <li><a href="#cost成本" id="toc-cost成本" class="nav-link" data-scroll-target="#cost成本"><span class="header-section-number">20.3.7</span> Cost（成本）</a></li>
+  <li><a href="#human-feedback人工反馈" id="toc-human-feedback人工反馈" class="nav-link" data-scroll-target="#human-feedback人工反馈"><span class="header-section-number">20.3.8</span> Human Feedback（人工反馈）</a></li>
+  <li><a href="#golden-dataset黄金数据集" id="toc-golden-dataset黄金数据集" class="nav-link" data-scroll-target="#golden-dataset黄金数据集"><span class="header-section-number">20.3.9</span> Golden Dataset（黄金数据集）</a></li>
+  <li><a href="#regression-test回归测试" id="toc-regression-test回归测试" class="nav-link" data-scroll-target="#regression-test回归测试"><span class="header-section-number">20.3.10</span> Regression Test（回归测试）</a></li>
+  <li><a href="#llm-as-judge语言模型作为裁判" id="toc-llm-as-judge语言模型作为裁判" class="nav-link" data-scroll-target="#llm-as-judge语言模型作为裁判"><span class="header-section-number">20.3.11</span> LLM-as-Judge（语言模型作为裁判）</a></li>
+  <li><a href="#评估体系设计" id="toc-评估体系设计" class="nav-link" data-scroll-target="#评估体系设计"><span class="header-section-number">20.3.12</span> 评估体系设计</a></li>
+  </ul></li>
+  <li><a href="#案例ai-代码审查的评估体系" id="toc-案例ai-代码审查的评估体系" class="nav-link" data-scroll-target="#案例ai-代码审查的评估体系"><span class="header-section-number">20.4</span> 案例：AI 代码审查的评估体系</a>
+  <ul class="collapse">
+  <li><a href="#问题定义" id="toc-问题定义" class="nav-link" data-scroll-target="#问题定义"><span class="header-section-number">20.4.1</span> 问题定义</a></li>
+  <li><a href="#第一步建立-golden-dataset" id="toc-第一步建立-golden-dataset" class="nav-link" data-scroll-target="#第一步建立-golden-dataset"><span class="header-section-number">20.4.2</span> 第一步：建立 Golden Dataset</a></li>
+  <li><a href="#第二步定义评估指标" id="toc-第二步定义评估指标" class="nav-link" data-scroll-target="#第二步定义评估指标"><span class="header-section-number">20.4.3</span> 第二步：定义评估指标</a></li>
+  <li><a href="#第三步llm-as-judge-评估管道" id="toc-第三步llm-as-judge-评估管道" class="nav-link" data-scroll-target="#第三步llm-as-judge-评估管道"><span class="header-section-number">20.4.4</span> 第三步：LLM-as-Judge 评估管道</a></li>
+  <li><a href="#第四步人工反馈闭环" id="toc-第四步人工反馈闭环" class="nav-link" data-scroll-target="#第四步人工反馈闭环"><span class="header-section-number">20.4.5</span> 第四步：人工反馈闭环</a></li>
+  <li><a href="#第五步评估-dashboard" id="toc-第五步评估-dashboard" class="nav-link" data-scroll-target="#第五步评估-dashboard"><span class="header-section-number">20.4.6</span> 第五步：评估 Dashboard</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">20.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接第-20-章可观测性" id="toc-连接第-20-章可观测性" class="nav-link" data-scroll-target="#连接第-20-章可观测性"><span class="header-section-number">20.5.1</span> 连接第 20 章：可观测性</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">20.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-18-model-routing.html">Part V：Production LLM System Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-19-evaluation.html"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="20.1">
+<h2 data-number="20.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">20.1</span> 本章问题</h2>
+<p>你改了一个 Prompt，模型输出看起来好了一些。但——真的好了吗？好在哪里？好了多少？会不会另一个场景变差了？</p>
+<p>如果你回答不了这些问题，你就在”靠感觉优化系统”。这在 Demo 阶段可以接受，在生产系统中不可接受。</p>
+<p>本章回答三个递进的问题：</p>
+<ol type="1">
+<li><strong>应该衡量什么？</strong>——11 个核心评估指标 + 1 套评估体系设计，覆盖任务层面、质量层面、系统层面，每个指标解决什么、不解决什么。</li>
+<li><strong>怎么衡量？</strong>——Human Feedback、Golden Dataset、LLM-as-Judge 三种方法，以及各自的成本和适用边界。</li>
+<li><strong>怎么确保系统在持续变好？</strong>——Regression Test 与评估 Pipeline 的设计，让每次变更都可以被度量。</li>
+</ol>
+</section>
+<section id="背景llm-评估为什么难" class="level2" data-number="20.2">
+<h2 data-number="20.2" class="anchored" data-anchor-id="背景llm-评估为什么难"><span class="header-section-number">20.2</span> 背景：LLM 评估为什么难</h2>
+<section id="传统软件的评估是确定的" class="level3" data-number="20.2.1">
+<h3 data-number="20.2.1" class="anchored" data-anchor-id="传统软件的评估是确定的"><span class="header-section-number">20.2.1</span> 传统软件的评估是确定的</h3>
+<p>传统软件的评估很简单：输入 x，期望输出 y，实际输出 y’。如果 y’ == y，测试通过。自动化测试框架（JUnit、pytest）在毫秒级完成判断。</p>
+<pre class="text"><code>传统测试：
+  input:   add(2, 3)
+  expect:  5
+  actual:  5
+  result:  PASS
+
+  input:   add(2, 3)
+  expect:  5
+  actual:  6
+  result:  FAIL (bug found)</code></pre>
+</section>
+<section id="llm-系统的评估是非确定的" class="level3" data-number="20.2.2">
+<h3 data-number="20.2.2" class="anchored" data-anchor-id="llm-系统的评估是非确定的"><span class="header-section-number">20.2.2</span> LLM 系统的评估是非确定的</h3>
+<p>LLM 的输出不是确定性的。同一个 Prompt 两次调用可能产生不同结果。同一个任务可以有多种有效答案。判断”回答好不好”比判断”结果对不对”复杂得多。</p>
+<pre class="text"><code>LLM 评估：
+
+2 + 3 = ?
+
+回答 A: "2 + 3 = 5"              → ✅ 正确
+回答 B: "2 + 3 等于 5"            → ✅ 正确（中文表达）
+回答 C: "2 加 3 是 5"             → ✅ 正确（另一种表达）
+回答 D: "结果是 5。这是加法运算。"  → ✅ 正确（更完整的表达）
+回答 E: "2 + 3 = 6"              → ❌ 错误
+回答 F: "我的训练数据中没有这个"    → ❌ 拒绝回答（不应该拒绝）
+
+对 LLM 来说，"正确"不是唯一的。</code></pre>
+<p>这个差异带来了评估的三个根本挑战：</p>
+<pre class="text"><code>挑战 1：标准不唯一
+  同一个输入可能有多个正确答案。
+  判断"正确"需要上下文和任务理解。
+
+挑战 2：质量是多维的
+  一个回答可能正确但不完整、
+  完整但冗余、
+  冗余但有条理。
+  没有一个指标能覆盖全局。
+
+挑战 3：评估成本高
+  人工评估准确但不可扩展。
+  自动化评估可扩展但不一定准确。
+  这是一个根本的取舍。</code></pre>
+</section>
+<section id="评估的五个层次" class="level3" data-number="20.2.3">
+<h3 data-number="20.2.3" class="anchored" data-anchor-id="评估的五个层次"><span class="header-section-number">20.2.3</span> 评估的五个层次</h3>
+<p>LLM 系统的评估可以在五个层次上进行。每个层次回答不同的问题：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 23%">
+<col style="width: 42%">
+<col style="width: 34%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>层次</th>
+<th>回答的问题</th>
+<th>典型指标</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>任务完成</td>
+<td>系统完成任务了吗？</td>
+<td>Task Success Rate</td>
+</tr>
+<tr class="even">
+<td>输出质量</td>
+<td>输出好吗？</td>
+<td>Answer Quality, Groundedness, Hallucination Rate</td>
+</tr>
+<tr class="odd">
+<td>工具使用</td>
+<td>工具调用对吗？</td>
+<td>Tool Use Accuracy</td>
+</tr>
+<tr class="even">
+<td>系统性能</td>
+<td>系统快吗？便宜吗？</td>
+<td>Latency, Cost</td>
+</tr>
+<tr class="odd">
+<td>持续改进</td>
+<td>系统在变好吗？</td>
+<td>Regression Test, Human Feedback Trends</td>
+</tr>
+</tbody>
+</table>
+<p>本章后面按这个层次展开。</p>
+</section>
+</section>
+<section id="核心内容" class="level2" data-number="20.3">
+<h2 data-number="20.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">20.3</span> 核心内容</h2>
+<section id="task-success-rate任务完成率" class="level3" data-number="20.3.1">
+<h3 data-number="20.3.1" class="anchored" data-anchor-id="task-success-rate任务完成率"><span class="header-section-number">20.3.1</span> Task Success Rate（任务完成率）</h3>
+<p><strong>定义</strong>：系统成功完成用户请求的比例。这是最顶层的指标——如果这个指标不好，其他指标再好也没用。</p>
+<p><strong>核心问题</strong>：什么算”成功”？</p>
+<p>对于不同类型的任务，“成功”的定义不同：</p>
+<pre class="text"><code>任务类型              成功定义                             示例
+─────────────────────────────────────────────────────────
+信息查询             返回了正确的信息                       "北京的天气" → 返回了正确的天气数据
+代码生成             生成了可编译/可运行的代码               "写一个排序函数" → 生成的代码能运行
+文档分析             正确提取/总结了关键信息                 "总结这份 PDF" → 摘要准确包含了关键点
+多步骤任务            最终目标达成，中间步骤正确              "从 Jira 获取任务 → 分析 → 写报告" 三步都成功
+开放式任务            用户对结果满意                         "帮我写一份营销方案" → 用户确认可用</code></pre>
+<p><strong>如何测量</strong>：</p>
+<pre class="text"><code>Task Success Rate = 成功任务数 / 总任务数 × 100%
+
+示例：
+  今天共处理 1,000 个 PR 审查请求
+  其中 920 个成功完成（成功生成了审查报告）
+  80 个失败（超时、模型拒绝、工具调用失败）
+  Task Success Rate = 92%</code></pre>
+<p><strong>注意</strong>：Success Rate 需要有明确的”失败判定”标准。不是所有”看起来完成了”的任务都算成功。例如，模型生成了审查报告但没有检查关键漏洞——这个任务从流程上看”完成”了，但从目标上看”失败”了。</p>
+<p><strong>这个指标不解决什么</strong>：Success Rate 不衡量输出质量。一个任务可能成功完成了但输出质量很差（例如生成了错误的代码审查建议）。Success Rate 只回答”做完了吗”，不回答”做得好吗”。</p>
+</section>
+<section id="answer-quality回答质量" class="level3" data-number="20.3.2">
+<h3 data-number="20.3.2" class="anchored" data-anchor-id="answer-quality回答质量"><span class="header-section-number">20.3.2</span> Answer Quality（回答质量）</h3>
+<p><strong>定义</strong>：输出的质量评分。这是评估中最主观的维度——不同的人对”好”的标准不同。</p>
+<p><strong>质量评估的子维度</strong>：</p>
+<pre class="text"><code>维度        含义                             检查问题
+──────────────────────────────────────────────────────
+相关性      回答是否切题                     回答的和问的是同一件事吗？
+完整性      回答是否覆盖了所有要点            有没有遗漏关键信息？
+正确性      事实是否准确                     有没有事实错误？
+条理性      结构是否清晰                     逻辑是否通顺？分段是否合理？
+可操作性    回答能否被实际使用                用户拿到这个回答能做什么？
+简洁性      是否过于冗余                     有没有无关信息？</code></pre>
+<p><strong>评分方式</strong>：</p>
+<pre class="text"><code>李克特 5 分制（最常用）：
+  1 分：完全不能用（完全偏题、事实严重错误）
+  2 分：部分可用（有正确信息但关键部分缺失或错误）
+  3 分：基本可用（核心正确，但不够完整或不够清晰）
+  4 分：好（完整、正确、清晰、简洁）
+  5 分：优秀（超出预期、有额外洞察）
+
+评估方式：
+  1. 人工评分（准确但贵）
+  2. LLM-as-Judge（可扩展但有偏差）
+  3. 用户隐式反馈（留存率、复购率、使用时长）</code></pre>
+<p><strong>AI 代码审查示例</strong>：</p>
+<pre class="text"><code>一个代码审查回答的质量评估：
+
+PR：一个 Go 函数没有处理 error 返回值
+
+审查 A："这个函数缺少错误处理，建议添加。"
+  → 质量 3 分（正确但太笼统）
+
+审查 B："第 42 行的 os.Open 返回值 err 没有被处理。
+  建议：if err != nil { return nil, fmt.Errorf(\"open file: %w\", err) }"
+  → 质量 5 分（精确指出位置、给出了具体修复代码）
+
+审查 C："这个代码写得不好。"
+  → 质量 1 分（没有具体信息，对开发者没有帮助）</code></pre>
+</section>
+<section id="groundedness基于性" class="level3" data-number="20.3.3">
+<h3 data-number="20.3.3" class="anchored" data-anchor-id="groundedness基于性"><span class="header-section-number">20.3.3</span> Groundedness（基于性）</h3>
+<p><strong>定义</strong>：回答是否只基于提供的上下文信息，没有引入模型自身的知识。</p>
+<p><strong>这是 RAG 系统最重要的指标之一</strong>。RAG 的核心假设是”模型只基于检索到的文档做回答”。如果模型加入了它自己知道的（但上下文中没有的）信息，RAG 的优势就丢失了。</p>
+<pre class="text"><code>Grounded 的回答（好）：
+  用户："根据这份公司政策文档，年假是多少天？"
+  上下文：[公司政策文档：年假 15 天]
+  回答："根据公司政策，年假是 15 天。"
+  → 完全基于上下文
+
+Un-grounded 的回答（差）：
+  用户："根据这份公司政策文档，年假是多少天？"
+  上下文：[公司政策文档：年假 15 天]  
+  回答："根据公司政策，年假是 15 天。
+  此外，中国劳动法规定最低年假是 5 天。"
+  → 最后一句来自模型自身知识，不在上下文中
+  → 虽然不是错误信息，但违反了"只基于提供上下文"的规则</code></pre>
+<p><strong>衡量方式</strong>：</p>
+<pre class="text"><code>Groundedness 评分（二元或分级）：
+  Level 0：回答完全基于上下文（最好）
+  Level 1：回答基于上下文，但引入了一小部分外部信息
+  Level 2：回答大量引入了外部信息（不可接受）
+
+自动化检测方法：
+  1. 对回答中的每个断言做检索验证
+     → 断言是否能在上下文中找到支持证据？
+  2. 计算"支持率" = 有证据支持的断言数 / 总断言数
+  3. NLI（自然语言推理）模型判断
+     → 输入：上下文 + 回答
+     → 输出：Entailment（蕴含）/ Neutral（中立）/ Contradiction（矛盾）</code></pre>
+<p><strong>AI 代码审查示例</strong>：</p>
+<pre class="text"><code>Un-grounded 审查：
+  PR 只修改了一个 go 文件（main.go）
+  审查建议："建议添加单元测试，参考项目中的 handler_test.go 的写法"
+
+  问题：项目中没有 handler_test.go，这是模型自己"知道"的常见模式
+  → Groundedness 问题：引用了上下文中不存在的信息
+
+Grounded 审查：
+  PR 修改了 main.go
+  审查建议："main.go 第 15-20 行存在未捕获的错误，
+  参考同项目中 utils.go 第 30 行的错误处理模式"
+
+  → Grounded：引用的代码存在于上下文中</code></pre>
+</section>
+<section id="tool-use-accuracy工具调用准确率" class="level3" data-number="20.3.4">
+<h3 data-number="20.3.4" class="anchored" data-anchor-id="tool-use-accuracy工具调用准确率"><span class="header-section-number">20.3.4</span> Tool Use Accuracy（工具调用准确率）</h3>
+<p><strong>定义</strong>：Agent 是否正确选择了工具、传入了正确的参数、正确使用了工具返回的结果。</p>
+<p><strong>对于 Agent 系统，这是核心指标</strong>。一个 Agent 的任务完成质量直接依赖于它使用工具的能力。</p>
+<pre class="text"><code>Tool Use Accuracy 的三个层面：
+
+Level 1：工具选择
+  - 任务需要查天气 → Agent 选择了 get_weather（正确）
+  - 任务需要查天气 → Agent 选择了 search_web（低效但不一定错）
+  - 任务需要查天气 → Agent 选择了 send_email（完全错误）
+
+Level 2：参数准确性
+  - 工具：get_weather(city: string, date: string)
+  - 正确：get_weather(city: "Beijing", date: "2026-06-10")
+  - 错误：get_weather(city: "北京", date: "2026-06-10") ——city 预期是英文
+  - 错误：get_weather(city: "Beijing") ——date 是必填参数但缺失
+
+Level 3：结果使用
+  - 工具返回了天气数据 → 回答正确使用了数据
+  - 工具返回了天气数据 → 回答忽略了工具结果，自己编造（严重错误）
+  - 工具返回了错误 → Agent 正确处理了错误（重试/降级/告知用户）</code></pre>
+<p><strong>衡量方式</strong>：</p>
+<pre class="text"><code>每个工具调用都可以在三个层面独立打分：
+
+各层面 0/1 打分，做汇总：
+  工具选择 × 参数准确 × 结果使用 = 单次调用准确率
+
+示例（10 次工具调用的评估）：
+  工具选择准确率：9/10 = 90%
+  参数准确率：8/10 = 80%
+  结果使用正确率：9/10 = 90%
+  单次调用平均准确率：85%
+
+对于多步骤任务，需要追踪工具调用链：
+  Step 1 → get_pr_diff ✅
+  Step 2 → run_linter ✅
+  Step 3 → run_sast ✅
+  Step 4 → run_coverage ❌（参数传错了分支名）
+  Step 5 → generate_review ✅（但缺少覆盖率数据）
+
+  → 整体任务受 Step 4 影响，Review 结果不完整
+  → Tool Use Accuracy 不能只看单次，要看链条</code></pre>
+</section>
+<section id="hallucination-rate幻觉率" class="level3" data-number="20.3.5">
+<h3 data-number="20.3.5" class="anchored" data-anchor-id="hallucination-rate幻觉率"><span class="header-section-number">20.3.5</span> Hallucination Rate（幻觉率）</h3>
+<p><strong>定义</strong>：模型生成了不准确、不真实的信息。“幻觉”和”Groundedness 不足”有重叠但不完全一样：</p>
+<pre class="text"><code>区别：
+  Groundedness 关注"信息是否基于提供的上下文"
+  Hallucination 关注"信息的真实性"
+
+场景矩阵：
+
+              有上下文支持    无上下文支持
+  信息真实      ✅ 理想状态     ⚠️ 模型自己知道
+  信息不真实    ❌ 上下文错     ❌ 幻觉（最严重）
+
+示例：
+  用户问："OpenAI 的 GPT-5 发布时间？"
+  模型回答："GPT-5 预计在 2027 年发布。"
+
+  如果有上下文支持（某篇文档确实这么写）→ Grounded，但事实不对
+  如果没有上下文支持（模型自己编的）→ 既 Un-grounded 又 Hallucination</code></pre>
+<p><strong>Hallucination Rate 的计算</strong>：</p>
+<pre class="text"><code>Hallucination Rate = 包含幻觉的回答数 / 总回答数 × 100%
+
+对于结构化输出（代码审查），可以做更细粒度的统计：
+  审查报告中包含的"断言"数量（例如"第 42 行有安全漏洞"）
+  这些断言中不准确的比例
+
+例如：
+  一次 PR 审查产生了 15 条建议
+  其中 3 条建议指向了不存在的漏洞（误报）
+  Hallucination Rate = 3/15 = 20%</code></pre>
+<p><strong>为什么 Hallucination 在代码审查中特别值得关注</strong>：</p>
+<pre class="text"><code>误报（False Positive）的危害：
+  开发者收到了一个不存在的漏洞报告
+  → 浪费时间检查不存在的 bug
+  → 逐渐失去对工具的信任
+  → 真正的警告也被忽略
+
+代码审查中的幻觉模式：
+  建议修改一个不存在的文件（幻觉文件路径）
+  指出一个不存在的安全问题（幻觉代码行为）
+  引用不存在的编码规范（幻觉规范名称）</code></pre>
+</section>
+<section id="latency延迟" class="level3" data-number="20.3.6">
+<h3 data-number="20.3.6" class="anchored" data-anchor-id="latency延迟"><span class="header-section-number">20.3.6</span> Latency（延迟）</h3>
+<p><strong>定义</strong>：从用户发起到收到完整响应的时间。这是用户体验层面的核心指标——回答再好，如果太慢，用户也不会用。</p>
+<p><strong>LLM 系统的延迟不是单一数字</strong>：</p>
+<pre class="text"><code>传统 API 延迟：请求 → 响应，一个数字就够了
+
+LLM 系统延迟（以代码审查为例）：
+  Latency = 
+    Git Diff 获取时间（50-500ms）
+    + 工具运行时间（Lint 200ms, SAST 500ms, Coverage 1s）
+    + 上下文构造时间（50-100ms）
+    + 模型推理时间（Prefill + Decode）
+    + 输出验证时间（50-100ms）
+
+模型推理时间本身又是一个复杂的时间：
+  TTFT（Time to First Token）：用户看到第一个字的时间
+    = Prefill 时间 + 第一个 Decode 时间
+  TBT（Time Between Tokens）：后续每个 Token 的间隔
+    = Decode 时间
+  End-to-End：从输入到完整输出
+    = TTFT + TBT × (输出 Token 数 - 1)</code></pre>
+<p><strong>Latency 的统计方式</strong>：</p>
+<pre class="text"><code>不仅仅是平均值（mean），还需要看：
+
+P50（中位数）：「典型」用户的延迟
+  50% 的请求比这个快，50% 比这个慢
+
+P95：「大多数」用户的延迟
+  95% 的请求比这个快
+  用户通常能感知到 P95 的延迟
+
+P99：「最差」用户的延迟
+  1% 的请求比这个慢
+  通常是异常情况（KV Cache 未命中、模型 cold start）
+
+对于代码审查系统：
+  用户期望：2-5 秒内看到审查结果
+  不可接受：&gt; 30 秒（开发者会切换到其他任务）
+  目标：P50 &lt; 5s, P95 &lt; 15s, P99 &lt; 30s</code></pre>
+</section>
+<section id="cost成本" class="level3" data-number="20.3.7">
+<h3 data-number="20.3.7" class="anchored" data-anchor-id="cost成本"><span class="header-section-number">20.3.7</span> Cost（成本）</h3>
+<p><strong>定义</strong>：系统中的每 Token 成本和总成本。成本直接决定了系统的商业可行性和扩展性。</p>
+<p><strong>成本构成的分解</strong>：</p>
+<pre class="text"><code>模型调用成本（通常占 70-90%）：
+  输入 Token：每 1M Token 的价格
+  输出 Token：每 1M Token 的价格
+  总模型成本 = (输入 Token 数 × 输入单价 + 输出 Token 数 × 输出单价) / 1,000,000
+
+工具调用成本：
+  外部 API 费用（搜索 API、数据库查询、第三方服务）
+  计算资源（运行 linter、SAST、代码编译）
+
+基础设施成本：
+  推理服务器（GPU、CPU、内存）
+  存储（向量数据库、日志、Golden Dataset）
+  网络（出口带宽）
+
+人力成本（常被忽略）：
+  人工标注评估数据的时间
+  维护 Golden Dataset 的时间
+  排查评估失败的时间</code></pre>
+<p><strong>关键比率：Cost per Successful Task</strong>：</p>
+<pre class="text"><code>这是最有价值的成本指标——不是"每次调用花了多少钱"，
+而是"每次成功的任务花了多少钱"。
+
+Cost per Successful Task = 总成本 / 成功任务数
+
+示例：
+  代码审查系统一天处理 1,000 次 PR 审查
+  总模型成本：$50（GPT-4o）
+  工具成本：$10
+  基础设施成本：$20
+  总成本：$80
+  成功任务数（Task Success Rate 92%）：920 次
+
+  Cost per Successful Task = $80 / 920 ≈ $0.087/次
+
+对比两个方案：
+  方案 A（纯 GPT-4o）：$0.087/次成功任务
+  方案 B（本地模型 + GPT-4o fallback）：$0.032/次成功任务
+
+  → 方案 B 成本降低 63%，但评估需要确认质量是否匹配</code></pre>
+</section>
+<section id="human-feedback人工反馈" class="level3" data-number="20.3.8">
+<h3 data-number="20.3.8" class="anchored" data-anchor-id="human-feedback人工反馈"><span class="header-section-number">20.3.8</span> Human Feedback（人工反馈）</h3>
+<p><strong>定义</strong>：最终用户对系统输出的直接或间接反馈。这是最真实的信号——如果用户满意，指标好不好都无所谓；如果用户不满意，指标再好也没用。</p>
+<p><strong>反馈的三种形式</strong>：</p>
+<pre class="text"><code>直接反馈：
+  显式评分：👍/👎、星标、有用/无用
+  文本反馈：用户输入评论、修改建议
+  成本：最高（需要用户主动操作）
+  价值：最高（用户主动表达意味着问题很显著）
+
+间接反馈：
+  行为信号：用户是否修改了输出？是否重新生成了？
+  使用信号：用户是否继续使用？使用频率是否下降？
+  转化信号：付费转化率、留存率
+  成本：低（被动采集）
+  价值：中等（需要解读，容易误解）
+
+系统化反馈：
+  定期抽样用户做深度访谈或问卷
+  由标注团队对样本输出做评分
+  成本：高
+  价值：系统化、可量化</code></pre>
+<p><strong>Human Feedback 的陷阱</strong>：</p>
+<pre class="text"><code>陷阱 1：反馈偏差
+  只有极端用户会点 👍/👎
+  大多数"还行"的用户不反馈
+  → 反馈数据不反映整体用户分布
+
+陷阱 2：反馈延迟
+  用户可能 3 天后才意识到上次的审查漏了一个 bug
+  → 即时的反馈不够，需要长期追踪
+
+陷阱 3：反馈稀释
+  使用 Indirect Feedback（如"用户是否修改了输出"）
+  用户修改可能是因为偏好不同，不一定是输出质量差
+  → 信号需要和其他指标交叉验证
+
+最佳实践：不用 Human Feedback 替代评估指标
+  用 Human Feedback 作为"早期预警"和"校准信号"
+  用 Golden Dataset + LLM-as-Judge 作为"日常评估指标"
+  两者交叉验证</code></pre>
+</section>
+<section id="golden-dataset黄金数据集" class="level3" data-number="20.3.9">
+<h3 data-number="20.3.9" class="anchored" data-anchor-id="golden-dataset黄金数据集"><span class="header-section-number">20.3.9</span> Golden Dataset（黄金数据集）</h3>
+<p><strong>定义</strong>：一组经过人工标注的高质量测试样本，用于评估系统质量的基准测试集。</p>
+<p><strong>Golden Dataset 是 LLM 系统的核心资产</strong>——它决定了你对系统质量的判断能力。</p>
+<p><strong>一个好的 Golden Dataset 包含</strong>：</p>
+<pre class="text"><code>有代表性的输入：
+  覆盖典型场景（80% 的常见请求）
+  覆盖边界情况（10% 的异常请求）
+  覆盖困难场景（10% 的复杂请求）
+
+高质量的标注：
+  每个样本有人工判断的"正确答案"或"评分"
+  标注标准一致（同一组标注规范）
+  标注质量经过验证（多人交叉验证）
+
+持续的维护：
+  随产品演化更新（新功能、新边界）
+  定期清理过时的样本
+  追踪标注质量（标注者间一致性）</code></pre>
+<p><strong>Golden Dataset 的规模</strong>：</p>
+<pre class="text"><code>不要追求大——追求精。
+
+Golden Dataset 的规模建议：
+  最小可用：50 条（能发现明显问题）
+  好：200-500 条（覆盖主要场景）
+  优秀：1,000+ 条（覆盖边界 + 统计显著）
+
+对比（单元测试 vs Golden Dataset）：
+  单元测试：成千上万条，自动生成
+  Golden Dataset：几百到几千条，人工标注
+  区别：单元测试验证"对不对"，Golden Dataset 验证"好不好"
+
+对于代码审查系统：
+  200 条 PR 样本（包含简单和复杂修改）
+  每条包含：
+    - PR 的 Git Diff
+    - 项目上下文（语言、框架、代码规范）
+    - 专家标注的"理想审查结果"
+    - 对每条建议的"重要程度"标注（Critical/High/Medium/Low）</code></pre>
+</section>
+<section id="regression-test回归测试" class="level3" data-number="20.3.10">
+<h3 data-number="20.3.10" class="anchored" data-anchor-id="regression-test回归测试"><span class="header-section-number">20.3.10</span> Regression Test（回归测试）</h3>
+<p><strong>定义</strong>：在每次系统变更（Prompt 修改、模型更换、Workflow 调整）后，运行 Golden Dataset 检查质量是否退化。</p>
+<p><strong>这是让”系统持续变好”的工程保障</strong>。没有回归测试，你无法确认一次修改是真实改进还是另一维度的退化。</p>
+<pre class="text"><code>Regression Test Pipeline：
+
+变更 → 在 Golden Dataset 上运行 → 对比指标 → 判断是否通过
+                                              ↓
+                                       通过 → 部署
+                                       不通过 → 回滚或重新调整
+
+判断标准（Delta Check）：
+  Task Success Rate 下降 &lt; 2%    → 通过
+  Answer Quality 下降 &lt; 0.3       → 通过
+  Hallucination Rate 上升 &lt; 3%     → 通过（警戒）
+  Hallucination Rate 上升 &gt; 5%     → 不通过（必须修复）
+  Latency P95 上升 &gt; 20%           → 不通过（性能退化）</code></pre>
+<p><strong>Regression Test 的常见陷阱</strong>：</p>
+<pre class="text"><code>陷阱 1：Golden Dataset 过时
+  产品变了，但测试集没变
+  → 测试通过不代表系统没问题
+
+陷阱 2：单一指标优化
+  只盯着 Answer Quality 优化
+  结果模型在 Golden Dataset 上得分高了
+  但变得啰嗦了（Token 消耗增加 30%，成本上升）
+  需要多指标联合判断
+
+陷阱 3：测试泄漏
+  Golden Dataset 被用在了训练或 Prompt 优化中
+  → 模型"记住了"测试样本
+  → 测试分数虚高，不反映真实能力
+
+维护策略：
+  每次评估后更新 Golden Dataset（加入新的边界情况）
+  保持一个"隔离的"测试集（只有评估用，不参与优化）
+  定期在 Golden Dataset 和新的随机样本上做对比</code></pre>
+</section>
+<section id="llm-as-judge语言模型作为裁判" class="level3" data-number="20.3.11">
+<h3 data-number="20.3.11" class="anchored" data-anchor-id="llm-as-judge语言模型作为裁判"><span class="header-section-number">20.3.11</span> LLM-as-Judge（语言模型作为裁判）</h3>
+<p><strong>定义</strong>：用一个语言模型（通常是更强的模型）来评估另一个模型的输出质量。</p>
+<p><strong>这是当前最实用的自动化评估方法</strong>。它解决了人工评估不可扩展、传统自动化无法处理开放输出的问题。</p>
+<p><strong>基本方法</strong>：</p>
+<pre class="text"><code>核心思路：
+  Judge Model = 一个更强的 LLM（如 GPT-4o、Claude Opus）
+  输入：评价标准 + 任务输入 + 待评估输出
+  输出：评分（1-5）或评分理由
+
+示例 Prompt（简化的 Judge Prompt）：</code></pre>
+<p>你是一个代码审查质量评估专家。 请评估以下 AI 代码审查的输出质量。</p>
+<p>审查任务：审查一个 Go 函数的错误处理 审查输出：[待评估的审查内容]</p>
+<p>请从以下维度评分（1-5）： - 准确性：建议是否正确？ - 具体性：是否指出了具体位置和修复建议？ - 完整性：是否覆盖了关键问题？ - 可操作性：开发者能直接根据建议行动吗？</p>
+<p>输出格式：{“score”: &lt;总分&gt;, “reasoning”: “&lt;评分理由&gt;”} <code></code></p>
+<p><strong>评分方式</strong>：</p>
+<pre class="text"><code>绝对评分（Score-based）：
+  Judge 给输出打分（1-5 或 0-10）
+  优点：简单、直观
+  缺点：不同 Judge 的评分标准不一致、有评分偏好
+
+相对评分（Pairwise）：
+  两个输出 A 和 B，Judge 判断哪个更好
+  优点：比绝对评分更稳定
+  缺点：需要比较多次（O(n²) 的比较次数）
+
+参考评分（Reference-based）：
+  Judge 把输出和"理想答案"对比
+  优点：有参考标准，准确性更高
+  缺点：需要人工准备参考答案</code></pre>
+<p><strong>LLM-as-Judge 的已知偏差</strong>：</p>
+<pre class="text"><code>1. 自我偏好偏差（Self-enhancement Bias）
+   Judge 模型倾向于给自己（或同系列模型）更高分
+   例如：GPT-4o 给 GPT-4o 打分 4.5，给 Claude 打分 4.0
+   影响：不同 Judge 模型的评分不可直接对比
+
+2. 长度偏差（Length Bias）
+   Judge 倾向于给更长的输出更高分
+   影响：模型倾向于生成更长的回答来"骗分"
+   缓解：在评分标准中明确惩罚冗余
+
+3. 位置偏差（Position Bias）
+   Pairwise 比较时，Judge 倾向于选择第一个输出
+   缓解：把两个输出的顺序交换后各评估一次
+
+4. 格式偏差（Format Bias）
+   Judge 对格式良好的输出评分更高
+   影响：结构化的输出比内容相同但结构混乱的输出得分高
+
+缓解手段：
+  - 使用多个 Judge 模型取平均
+  - 把评估结果与人工评分做相关性校验
+  - 持续监控 Judge 模型的评分分布</code></pre>
+</section>
+<section id="评估体系设计" class="level3" data-number="20.3.12">
+<h3 data-number="20.3.12" class="anchored" data-anchor-id="评估体系设计"><span class="header-section-number">20.3.12</span> 评估体系设计</h3>
+<p><strong>核心原则：不要只有一个指标。</strong></p>
+<pre class="text"><code>单一指标的危害：
+
+只盯 Task Success Rate：
+  → 让模型变得"保守"——容易的任务全做对，但遇到困难任务直接拒绝
+  → Success Rate 高了，但用户实际能解决的问题少了
+
+只盯 Answer Quality：
+  → 让模型变得"啰嗦"——回答越长评分可能越高
+  → 质量高了，但 Token 消耗和延迟都上升了
+
+只盯 Cost：
+  → 用最便宜的模型，质量下降，用户流失
+  → 短期省钱，长期亏钱
+
+只盯 Latency：
+  → 引入缓存，但缓存命中时回答可能不准确
+  → 快了但不准了</code></pre>
+<p><strong>推荐的多指标组合</strong>：</p>
+<pre class="text"><code>面向用户的指标（产品负责人关注）：
+  - Task Success Rate
+  - Answer Quality
+  - Human Feedback Score
+  - P95 Latency
+
+面向系统的指标（工程师关注）：
+  - Tool Use Accuracy
+  - Groundedness
+  - Hallucination Rate
+  - Cost per Successful Task
+
+面向过程的指标（负责人关注）：
+  - Regression Test Pass Rate
+  - Golden Dataset Coverage
+  - LLM-as-Judge vs Human Agreement Rate
+
+每个版本发布时同时看所有指标的变化（Delta）。
+单一指标改善 &lt; 1% → 噪声
+两个指标同时改善 → 真正的改进
+一个指标改善 + 另一个指标退化 → 需要权衡
+多个指标同时改善 → 显著改进</code></pre>
+<p><strong>评估频率</strong>：</p>
+<pre class="text"><code>评估类型            频率                范围
+─────────────────────────────────────────────────
+Online Monitoring   实时/每分钟         生产环境所有请求
+Daily Report       每天                生产环境聚合数据
+Pre-deploy Test    每次部署前           Golden Dataset 全量
+Weekly Review      每周                人工抽样 + 趋势分析
+Monthly Audit      每月                Golden Dataset 更新 + 深度评估</code></pre>
+</section>
+</section>
+<section id="案例ai-代码审查的评估体系" class="level2" data-number="20.4">
+<h2 data-number="20.4" class="anchored" data-anchor-id="案例ai-代码审查的评估体系"><span class="header-section-number">20.4</span> 案例：AI 代码审查的评估体系</h2>
+<p>本章的案例将延续贯穿全书的 AI 代码审查助手。在第 18 章（Model Routing）中，我们设计了路由策略——简单 PR 走本地模型，复杂 PR 走云端模型。本章的目标是：<strong>设计一套评估体系，判断代码审查质量是否在持续改进</strong>。</p>
+<section id="问题定义" class="level3" data-number="20.4.1">
+<h3 data-number="20.4.1" class="anchored" data-anchor-id="问题定义"><span class="header-section-number">20.4.1</span> 问题定义</h3>
+<pre class="text"><code>评估目标：衡量 AI 代码审查的工具质量是否在变好。
+
+评估对象：
+  - 每次 PR 审查的结果（Review Report）
+  - 包含：每条建议的定位（文件、行号）、严重程度、建议内容
+
+利益相关者的不同诉求：
+  开发者：审查是否有用？是否准确？
+  技术负责人：审查是否覆盖了关键漏洞？
+  工具团队：系统是否在持续改进？退化能及时发现？
+  CTO：成本是否可控？质量是否稳定？</code></pre>
+</section>
+<section id="第一步建立-golden-dataset" class="level3" data-number="20.4.2">
+<h3 data-number="20.4.2" class="anchored" data-anchor-id="第一步建立-golden-dataset"><span class="header-section-number">20.4.2</span> 第一步：建立 Golden Dataset</h3>
+<pre class="text"><code>样本来源：
+  过去 3 个月中 200 个已合并的 PR
+  这些 PR 包含真实的代码变更和通过 review 发现的问题
+  
+Sample Distribution（确保代表性）：
+  语言分布：60% Go, 20% Python, 10% TypeScript, 10% 其他
+  难度分布：40% 简单（变量命名、格式问题），
+           40% 中等（错误处理、并发问题），
+           20% 复杂（架构问题、安全漏洞）
+  变更大小：50% 小（&lt; 100 行），
+           30% 中（100-500 行），
+           20% 大（500-1000 行）
+
+标注内容（由 2 位资深工程师完成）：
+  每条 PR 的"理想审查结果"：
+    - 应该发现的问题列表
+    - 每个问题的定位（文件 + 行号）和严重程度
+    - 建议的可操作评分（1-5）
+  标注质量验证：
+    - 两位工程师分别标注 20 条 PR，计算一致性
+    - Cohen's Kappa &gt; 0.8 → 标注标准明确
+    - Cohen's Kappa &lt; 0.7 → 重新讨论标准</code></pre>
+</section>
+<section id="第二步定义评估指标" class="level3" data-number="20.4.3">
+<h3 data-number="20.4.3" class="anchored" data-anchor-id="第二步定义评估指标"><span class="header-section-number">20.4.3</span> 第二步：定义评估指标</h3>
+<pre class="text"><code>核心指标 1：审查召回率（Recall）
+  = 系统发现的问题数 / 应该发现的问题总数
+  例：PR 有 5 个已知问题，系统发现了 4 个
+  Recall = 4/5 = 80%
+
+核心指标 2：审查精确率（Precision）
+  = 系统报告的真正问题数 / 系统报告的问题总数
+  例：系统报告了 8 个问题，其中 6 个是真正的、2 个是误报
+  Precision = 6/8 = 75%
+
+核心指标 3：误报率（False Positive Rate, FPR）
+  = 误报问题数 / 系统报告的问题总数
+  例：8 个报告中 2 个误报
+  FPR = 2/8 = 25%
+
+核心指标 4：漏报率（False Negative Rate, FNR）
+  = 未发现的问题数 / 应该发现的问题数
+  例：5 个应该发现的问题中漏了 1 个
+  FNR = 1/5 = 20%
+
+核心指标 5：严重程度加权得分（Severity-weighted Score）
+  不是所有问题一样重要。安全漏洞（Critical）的权重应该高于代码格式（Low）。
+  得分 = Σ(发现的问题_i × 权重_i) / Σ(所有问题_i × 权重_i)
+
+  权重示例：
+    Critical（安全漏洞、数据泄露）：× 10
+    High（逻辑错误、性能问题）：   × 5
+    Medium（代码质量问题）：        × 2
+    Low（格式、命名）：            × 1
+
+辅助指标：审查延迟（P50/P95）、单次审查成本、开发者反馈评分</code></pre>
+</section>
+<section id="第三步llm-as-judge-评估管道" class="level3" data-number="20.4.4">
+<h3 data-number="20.4.4" class="anchored" data-anchor-id="第三步llm-as-judge-评估管道"><span class="header-section-number">20.4.4</span> 第三步：LLM-as-Judge 评估管道</h3>
+<pre class="text"><code>用 LLM-as-Judge 作为自动化评估的扩展手段：
+
+场景 1：Golden Dataset 核心覆盖（200 条 PR）
+  方法：计算 Recall / Precision / FPR（基于已知标注）
+  成本：只需要跑一次，计算指标
+  频率：每次部署前跑
+
+场景 2：新 PR 的质量评估（没有人工标注）
+  方法：用 GPT-4o 作为 Judge 评估审查质量
+  Judge 输入：PR diff + 系统生成的审查报告
+  Judge 输出：每条建议是否正确、是否遗漏了关键问题
+  成本：每次评估需要额外的 Judge 调用
+  频率：每日抽样 5% 的 PR
+
+场景 3：Pairwise 对比（旧版本 vs 新版本）
+  方法：在 50 个 PR 上同时跑旧版本和新版本
+         Judge 判断哪个版本更好（Pairwise Comparison）
+  目的：检测系统变更的真实改善
+  控制：打乱两个版本的呈现顺序（控制位置偏差）
+
+场景 4：回归测试
+  每次 Prompt 修改、模型升级、Workflow 调整后：
+    1. 在 200 条 Golden Dataset 上全量运行
+    2. 计算 Recall / Precision / FPR 的 Delta
+    3. 如果 Recall 下降 &gt; 3% 或 FPR 上升 &gt; 5% → 阻断部署</code></pre>
+</section>
+<section id="第四步人工反馈闭环" class="level3" data-number="20.4.5">
+<h3 data-number="20.4.5" class="anchored" data-anchor-id="第四步人工反馈闭环"><span class="header-section-number">20.4.5</span> 第四步：人工反馈闭环</h3>
+<pre class="text"><code>Golden Dataset 和 LLM-as-Judge 不是终点。
+最终的质量标准是真实开发者的体验。
+
+反馈机制：
+  PR 审查的每条建议后面都有 👍/👎 按钮
+  开发者可以直接回复"这个建议没用，因为..."
+  每周汇总反馈数据，发现模式
+
+反馈驱动的改进循环：
+  第 1 周：
+    收到 50 条 👎 反馈
+    分析发现 60% 的差评集中在"误报安全漏洞"
+    → 安全审查规则过于激进
+  第 2 周：
+    调整安全审查的 Prompt
+    在 Golden Dataset 上跑 Regression Test
+    确认 FPR 下降 10 个百分点但 Recall 基本不变
+  第 3 周：
+    部署后继续监控反馈
+    差评下降 40%
+    → 改进有效
+
+关键指标：Feedback Resolution Rate
+  = 导致改进措施的反馈数 / 总反馈数
+  这个指标衡量了"反馈 → 改进"的闭环效率</code></pre>
+</section>
+<section id="第五步评估-dashboard" class="level3" data-number="20.4.6">
+<h3 data-number="20.4.6" class="anchored" data-anchor-id="第五步评估-dashboard"><span class="header-section-number">20.4.6</span> 第五步：评估 Dashboard</h3>
+<pre class="text"><code>最终，所有指标汇集到一个 Dashboard。
+
+Daily View（工程师日常看）：
+  Recall (Last 24h): 82% (vs 基线 80%)  ✅
+  Precision (Last 24h): 78% (vs 基线 75%) ✅
+  FPR (Last 24h): 22% (vs 基线 25%) ✅
+  P95 Latency: 8.3s (vs 基线 10.0s) ✅
+  Cost per Review: $0.042 (vs 基线 $0.050) ✅
+
+Weekly View（团队周会看）：
+  Golden Dataset Regression Pass: 100% ✅
+  LLM-as-Judge Agreement Rate: 87% ✅
+  Human Feedback Positivity Rate: 72% 
+  Week-over-Week Delta: +2.3% ✅
+
+Monthly View（负责人月会看）：
+  Overall Review Quality Score: 4.2/5
+  Trend (3 months): 3.8 → 4.0 → 4.1 → 4.2 ✅
+  False Positive Trend: 28% → 25% → 23% → 22% ✅
+  Cost Saved vs Baseline: $1,200/month ✅</code></pre>
+</section>
+</section>
+<section id="小结" class="level2" data-number="20.5">
+<h2 data-number="20.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">20.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>评估是 LLM 系统工程的核心环节，不是可有可无的补充。</strong> 没有评估的系统无法优化、无法比较、无法信任。在 Phase 4（Platform）阶段，评估应该是自动化 Pipeline 的一部分，而不是手动操作。</p></li>
+<li><p><strong>没有单一指标能回答”系统变好了吗”。</strong> Task Success Rate 回答做完没有，Answer Quality 回答好不好，Hallucination Rate 回答可信不可信，Latency 和 Cost 回答值得不值得。这五个维度的指标需要组合使用——任何一个单指标优化都可能带来其他维度的退化。</p></li>
+<li><p><strong>三种评估方法各有所长。</strong> Golden Dataset 是基础资产，提供可重复的标准；LLM-as-Judge 解决了扩展性问题，但需要警惕自我偏好、长度偏差和位置偏差；Human Feedback 提供真实用户信号，但存在反馈偏差和延迟。三者需要交叉验证。</p></li>
+<li><p><strong>评估体系的设计就是系统的质量控制体系的建设。</strong> 评估的频率比评估的精度更值得先做——先有基线（即使不那么精确），再做优化。Regression Test 是”系统持续变好”的工程保障，每次部署前都应该跑。</p></li>
+</ol>
+<section id="连接第-20-章可观测性" class="level3" data-number="20.5.1">
+<h3 data-number="20.5.1" class="anchored" data-anchor-id="连接第-20-章可观测性"><span class="header-section-number">20.5.1</span> 连接第 20 章：可观测性</h3>
+<p>评估回答了一个问题：<strong>系统变好了还是变差了？</strong></p>
+<p>但评估不回答另一个关键问题：<strong>当系统变差时，是哪里出了问题？</strong></p>
+<p>这是第 20 章（Observability）的工作。评估告诉你”Recall 下降了 5%“，可观测性告诉你”下降是因为 Git Tool 在获取大型 PR 时产生了截断错误导致上下文不完整”。评估是”什么”，可观测性是”为什么”。</p>
+<pre class="text"><code>Part V 的完整叙事：
+
+第 18 章（Model Routing）：什么任务用什么模型
+    ↓
+第 19 章（本章）：如何衡量系统质量
+    ↓
+第 20 章（Observability）：系统出错时如何定位
+    ↓
+第 21 章（Reliability &amp; Safety）：如何让系统在长期运行中保持可靠
+
+Part V 的最终产出：你能够把一个 LLM Demo 变成一个可维护、可评估、
+可观测、可可靠运行的生产系统。</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="20.6">
+<h2 data-number="20.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">20.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 为你的 LLM 应用建立评估基线</strong></p>
+<pre class="text"><code>第一步：确定你的核心指标（选择 3-5 个）
+  - Task Success Rate（必须）
+  - 一个任务质量指标（Answer Quality / Groundedness / Hallucination Rate）
+  - 一个系统指标（Latency P95 / Cost per Task）
+  - 一个反馈指标（Human Feedback Score / User Retention）
+
+第二步：建立最小 Golden Dataset（50 条样本）
+  - 覆盖 80% 的典型场景 + 20% 的边界和困难场景
+  - 每条由你自己或其他成员人工标注
+  - 确保标注标准明确
+
+第三步：跑一次基线评估
+  - 在 Golden Dataset 上运行当前系统
+  - 记录所有指标的值
+  - 这就是你的基线——后续所有改进都要和这个基线对比</code></pre>
+<p><strong>2. 设计你的 Regression Test Pipeline</strong></p>
+<pre class="text"><code>变更前：
+  在 Golden Dataset 上运行 → 记录指标
+
+变更后：
+  在 Golden Dataset 上运行 → 记录指标 → 计算 Delta
+
+判断标准（参考值，根据你的系统调整）：
+  Task Success Rate Delta: ± 2% 以内
+  Answer Quality Delta: ± 0.3 以内
+  Hallucination Rate Delta: ± 3% 以内
+  Latency P95 Delta: ± 15% 以内
+  Cost per Task Delta: ± 10% 以内
+
+如果 Delta 超出范围 → 需要人工审查变更，不能自动部署</code></pre>
+<p><strong>3. 实现一个 LLM-as-Judge 评估脚本</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="co"># judge_evaluation.py - 简化示例</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> evaluate_with_llm_judge(</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    task_input: <span class="bu">str</span>,</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    target_output: <span class="bu">str</span>,</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    judge_model: <span class="bu">str</span> <span class="op">=</span> <span class="st">"gpt-4o"</span></span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a><span class="co">    用 LLM 评估系统输出质量。</span></span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a>    judge_prompt <span class="op">=</span> <span class="ss">f"""</span></span>
+<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a><span class="ss">    你是一个评估专家。请评估以下系统输出。</span></span>
+<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-14"><a href="#cb42-14" aria-hidden="true" tabindex="-1"></a><span class="ss">    任务输入：</span><span class="sc">{</span>task_input<span class="sc">}</span></span>
+<span id="cb42-15"><a href="#cb42-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-16"><a href="#cb42-16" aria-hidden="true" tabindex="-1"></a><span class="ss">    系统输出：</span><span class="sc">{</span>target_output<span class="sc">}</span></span>
+<span id="cb42-17"><a href="#cb42-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-18"><a href="#cb42-18" aria-hidden="true" tabindex="-1"></a><span class="ss">    评估维度（每项 1-5 分）：</span></span>
+<span id="cb42-19"><a href="#cb42-19" aria-hidden="true" tabindex="-1"></a><span class="ss">    1. 准确性：输出是否正确？</span></span>
+<span id="cb42-20"><a href="#cb42-20" aria-hidden="true" tabindex="-1"></a><span class="ss">    2. 完整性：输出是否覆盖了所有要点？</span></span>
+<span id="cb42-21"><a href="#cb42-21" aria-hidden="true" tabindex="-1"></a><span class="ss">    3. 简洁性：输出是否简洁明了？</span></span>
+<span id="cb42-22"><a href="#cb42-22" aria-hidden="true" tabindex="-1"></a><span class="ss">    4. 可操作性：用户能否直接使用这个输出？</span></span>
+<span id="cb42-23"><a href="#cb42-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-24"><a href="#cb42-24" aria-hidden="true" tabindex="-1"></a><span class="ss">    输出格式：JSON</span></span>
+<span id="cb42-25"><a href="#cb42-25" aria-hidden="true" tabindex="-1"></a><span class="ss">    </span><span class="ch">{{</span></span>
+<span id="cb42-26"><a href="#cb42-26" aria-hidden="true" tabindex="-1"></a><span class="ss">        "accuracy": &lt;int&gt;,</span></span>
+<span id="cb42-27"><a href="#cb42-27" aria-hidden="true" tabindex="-1"></a><span class="ss">        "completeness": &lt;int&gt;,</span></span>
+<span id="cb42-28"><a href="#cb42-28" aria-hidden="true" tabindex="-1"></a><span class="ss">        "conciseness": &lt;int&gt;,</span></span>
+<span id="cb42-29"><a href="#cb42-29" aria-hidden="true" tabindex="-1"></a><span class="ss">        "actionability": &lt;int&gt;,</span></span>
+<span id="cb42-30"><a href="#cb42-30" aria-hidden="true" tabindex="-1"></a><span class="ss">        "overall_average": &lt;float&gt;,</span></span>
+<span id="cb42-31"><a href="#cb42-31" aria-hidden="true" tabindex="-1"></a><span class="ss">        "reasoning": "&lt;reason&gt;"</span></span>
+<span id="cb42-32"><a href="#cb42-32" aria-hidden="true" tabindex="-1"></a><span class="ss">    </span><span class="ch">}}</span></span>
+<span id="cb42-33"><a href="#cb42-33" aria-hidden="true" tabindex="-1"></a><span class="ss">    """</span></span>
+<span id="cb42-34"><a href="#cb42-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-35"><a href="#cb42-35" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> client.chat.completions.create(</span>
+<span id="cb42-36"><a href="#cb42-36" aria-hidden="true" tabindex="-1"></a>        model<span class="op">=</span>judge_model,</span>
+<span id="cb42-37"><a href="#cb42-37" aria-hidden="true" tabindex="-1"></a>        messages<span class="op">=</span>[{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: judge_prompt}],</span>
+<span id="cb42-38"><a href="#cb42-38" aria-hidden="true" tabindex="-1"></a>        response_format<span class="op">=</span>{<span class="st">"type"</span>: <span class="st">"json_object"</span>}</span>
+<span id="cb42-39"><a href="#cb42-39" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb42-40"><a href="#cb42-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-41"><a href="#cb42-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> json.loads(response.choices[<span class="dv">0</span>].message.content)</span>
+<span id="cb42-42"><a href="#cb42-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-43"><a href="#cb42-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-44"><a href="#cb42-44" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> regression_test_on_golden(</span>
+<span id="cb42-45"><a href="#cb42-45" aria-hidden="true" tabindex="-1"></a>    golden_dataset: <span class="bu">list</span>[<span class="bu">dict</span>],</span>
+<span id="cb42-46"><a href="#cb42-46" aria-hidden="true" tabindex="-1"></a>    system_fn: <span class="bu">callable</span>,</span>
+<span id="cb42-47"><a href="#cb42-47" aria-hidden="true" tabindex="-1"></a>    judge_model: <span class="bu">str</span> <span class="op">=</span> <span class="st">"gpt-4o"</span></span>
+<span id="cb42-48"><a href="#cb42-48" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb42-49"><a href="#cb42-49" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb42-50"><a href="#cb42-50" aria-hidden="true" tabindex="-1"></a><span class="co">    在 Golden Dataset 上运行回归测试。</span></span>
+<span id="cb42-51"><a href="#cb42-51" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb42-52"><a href="#cb42-52" aria-hidden="true" tabindex="-1"></a>    all_scores <span class="op">=</span> []</span>
+<span id="cb42-53"><a href="#cb42-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-54"><a href="#cb42-54" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> sample <span class="kw">in</span> golden_dataset:</span>
+<span id="cb42-55"><a href="#cb42-55" aria-hidden="true" tabindex="-1"></a>        task_input <span class="op">=</span> sample[<span class="st">"input"</span>]</span>
+<span id="cb42-56"><a href="#cb42-56" aria-hidden="true" tabindex="-1"></a>        expected <span class="op">=</span> sample[<span class="st">"expected_output"</span>]</span>
+<span id="cb42-57"><a href="#cb42-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-58"><a href="#cb42-58" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 系统输出</span></span>
+<span id="cb42-59"><a href="#cb42-59" aria-hidden="true" tabindex="-1"></a>        actual_output <span class="op">=</span> system_fn(task_input)</span>
+<span id="cb42-60"><a href="#cb42-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-61"><a href="#cb42-61" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Judge 评估</span></span>
+<span id="cb42-62"><a href="#cb42-62" aria-hidden="true" tabindex="-1"></a>        scores <span class="op">=</span> evaluate_with_llm_judge(</span>
+<span id="cb42-63"><a href="#cb42-63" aria-hidden="true" tabindex="-1"></a>            task_input, actual_output, judge_model</span>
+<span id="cb42-64"><a href="#cb42-64" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb42-65"><a href="#cb42-65" aria-hidden="true" tabindex="-1"></a>        all_scores.append(scores)</span>
+<span id="cb42-66"><a href="#cb42-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-67"><a href="#cb42-67" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 聚合</span></span>
+<span id="cb42-68"><a href="#cb42-68" aria-hidden="true" tabindex="-1"></a>    avg_scores <span class="op">=</span> {</span>
+<span id="cb42-69"><a href="#cb42-69" aria-hidden="true" tabindex="-1"></a>        metric: mean([s[metric] <span class="cf">for</span> s <span class="kw">in</span> all_scores])</span>
+<span id="cb42-70"><a href="#cb42-70" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> metric <span class="kw">in</span> [<span class="st">"accuracy"</span>, <span class="st">"completeness"</span>, <span class="st">"conciseness"</span>, <span class="st">"actionability"</span>]</span>
+<span id="cb42-71"><a href="#cb42-71" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb42-72"><a href="#cb42-72" aria-hidden="true" tabindex="-1"></a>    avg_scores[<span class="st">"overall"</span>] <span class="op">=</span> mean(</span>
+<span id="cb42-73"><a href="#cb42-73" aria-hidden="true" tabindex="-1"></a>        [s[<span class="st">"overall_average"</span>] <span class="cf">for</span> s <span class="kw">in</span> all_scores]</span>
+<span id="cb42-74"><a href="#cb42-74" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb42-75"><a href="#cb42-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-76"><a href="#cb42-76" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> avg_scores</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>4. 为你的 AI 代码审查系统设计评估方案</strong></p>
+<pre class="text"><code>参考方案：
+
+Golden Dataset：200 条 PR（含人工标注的理想审查结果）
+  分布：40% 简单 / 40% 中等 / 20% 复杂
+  标注：每个 PR 都有"应该发现的问题"和每条问题的严重程度
+
+核心指标（每月追踪）：
+  - Recall（召回率）：应该发现的问题发现了多少？
+  - Precision（精确率）：报告的问题中多少是真实的？
+  - FPR（误报率）：报告的问题中多少是误报？
+  - Severity-weighted Score（严重程度加权得分）
+  - P95 Latency（P95 延迟）
+
+自动化评估：
+  - 每次部署前跑 Golden Dataset Regression
+  - 每日抽样 5% 的 PR 用 LLM-as-Judge 评估
+  - Weekly Human Feedback Analysis
+
+反馈闭环：
+  - PR 评论中的 👍/👎 按钮
+  - 每周汇总"误导报"和"重要遗漏"的样本
+  - 每月更新 Golden Dataset（加入新的边界场景）
+  - 每季度校准 LLM-as-Judge 和人工评分的偏差
+
+目标：
+  - 第一月：建立基线，确保评估 Pipeline 稳定运行
+  - 第三月：Recall 从 75% 提升到 85%
+  - 第六月：FPR 从 30% 降低到 15%
+  - 第一年：建立完整的评估文化——每次变更都有指标支撑</code></pre>
+<p><strong>5. 建立”评估-观测-优化”的闭环思维</strong></p>
+<pre class="text"><code>评估告诉你"是不是变好了"。
+观测告诉你"哪里出错了"。
+优化让你"把它修好"。
+
+三者形成闭环：
+  评估发现问题（Recall 下降 5%）→
+  观测定位原因（Git 工具截断了 diff）→
+  优化修复问题（修改截断策略）→
+  评估验证修复（Recall 回到基线）→
+  （回到观测）同时确认其他指标没有退化
+
+这是 Part V 四章的完整叙事：
+  第 18 章：路由（让系统更聪明地分配任务）
+  第 19 章：评估（衡量系统是否变好）
+  第 20 章：观测（定位系统为什么不好）
+  第 21 章：保障（确保系统持续运行良好）</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-18-model-routing.html" class="pagination-link" aria-label="Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-20-observability.html" class="pagination-link" aria-label="Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）">
+        <span class="nav-page-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>14&nbsp; Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-14-prefill-decode-kvcache.html" rel="next">
+<link href="./chapter-12-context-compression.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">14.1</span> 本章问题</a></li>
+  <li><a href="#背景从-ch-3-的接入点" id="toc-背景从-ch-3-的接入点" class="nav-link" data-scroll-target="#背景从-ch-3-的接入点"><span class="header-section-number">14.2</span> 背景：从 Ch 3 的接入点</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">14.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#tokenization文本-token-ids" id="toc-tokenization文本-token-ids" class="nav-link" data-scroll-target="#tokenization文本-token-ids"><span class="header-section-number">14.3.1</span> Tokenization：文本 → Token IDs</a></li>
+  <li><a href="#embeddingtoken-ids-向量" id="toc-embeddingtoken-ids-向量" class="nav-link" data-scroll-target="#embeddingtoken-ids-向量"><span class="header-section-number">14.3.2</span> Embedding：Token IDs → 向量</a></li>
+  <li><a href="#transformer-block向量-向量" id="toc-transformer-block向量-向量" class="nav-link" data-scroll-target="#transformer-block向量-向量"><span class="header-section-number">14.3.3</span> Transformer Block：向量 → 向量</a></li>
+  <li><a href="#logits向量-分数" id="toc-logits向量-分数" class="nav-link" data-scroll-target="#logits向量-分数"><span class="header-section-number">14.3.4</span> Logits：向量 → 分数</a></li>
+  <li><a href="#sampling分数-输出-token" id="toc-sampling分数-输出-token" class="nav-link" data-scroll-target="#sampling分数-输出-token"><span class="header-section-number">14.3.5</span> Sampling：分数 → 输出 Token</a></li>
+  <li><a href="#stop-token何时停止生成" id="toc-stop-token何时停止生成" class="nav-link" data-scroll-target="#stop-token何时停止生成"><span class="header-section-number">14.3.6</span> Stop Token：何时停止生成</a></li>
+  </ul></li>
+  <li><a href="#例子追踪一次完整推理" id="toc-例子追踪一次完整推理" class="nav-link" data-scroll-target="#例子追踪一次完整推理"><span class="header-section-number">14.4</span> 例子：追踪一次完整推理</a>
+  <ul class="collapse">
+  <li><a href="#使用的模型假设" id="toc-使用的模型假设" class="nav-link" data-scroll-target="#使用的模型假设"><span class="header-section-number">14.4.1</span> 使用的模型假设</a></li>
+  <li><a href="#阶段一tokenization" id="toc-阶段一tokenization" class="nav-link" data-scroll-target="#阶段一tokenization"><span class="header-section-number">14.4.2</span> 阶段一：Tokenization</a></li>
+  <li><a href="#阶段二embedding" id="toc-阶段二embedding" class="nav-link" data-scroll-target="#阶段二embedding"><span class="header-section-number">14.4.3</span> 阶段二：Embedding</a></li>
+  <li><a href="#阶段三transformer-block简化" id="toc-阶段三transformer-block简化" class="nav-link" data-scroll-target="#阶段三transformer-block简化"><span class="header-section-number">14.4.4</span> 阶段三：Transformer Block（简化）</a></li>
+  <li><a href="#阶段四logits" id="toc-阶段四logits" class="nav-link" data-scroll-target="#阶段四logits"><span class="header-section-number">14.4.5</span> 阶段四：Logits</a></li>
+  <li><a href="#阶段五sampling" id="toc-阶段五sampling" class="nav-link" data-scroll-target="#阶段五sampling"><span class="header-section-number">14.4.6</span> 阶段五：Sampling</a></li>
+  <li><a href="#阶段六detokenization-stop" id="toc-阶段六detokenization-stop" class="nav-link" data-scroll-target="#阶段六detokenization-stop"><span class="header-section-number">14.4.7</span> 阶段六：Detokenization + Stop</a></li>
+  <li><a href="#推理全过程的成本分解" id="toc-推理全过程的成本分解" class="nav-link" data-scroll-target="#推理全过程的成本分解"><span class="header-section-number">14.4.8</span> 推理全过程的成本分解</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">14.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#关键边界一次生成-vs-自回归生成" id="toc-关键边界一次生成-vs-自回归生成" class="nav-link" data-scroll-target="#关键边界一次生成-vs-自回归生成"><span class="header-section-number">14.5.1</span> 关键边界：一次生成 vs 自回归生成</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">14.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">14.1</span> 本章问题</h2>
+<p>你在前面 12 章学会了一个完整 LLM 应用的架构——请求怎么进入系统、任务怎么建模、Agent 怎么运行、上下文怎么构造。这些能力建立在同一个前提上：<strong>你最终要调用一个模型</strong>。</p>
+<p>但模型被调用后发生了什么？</p>
+<p>大多数 LLM 系统从业者对这个问题的理解止步于”模型返回了一段文本”。这就像知道汽车踩油门会走，却不了解引擎、变速箱、传动轴怎么协同工作——日常驾驶没问题，但修车、改装、优化性能时，你知道的那些就远远不够了。</p>
+<p>本章要追踪的核心链路是一条 8 步流水线：</p>
+<pre class="text"><code>Text → Tokenizer → Token IDs → Embedding → Transformer Blocks → Logits → Sampling → Output Token → Text</code></pre>
+<p>从输入文本到输出文本，模型内部经历了 6 个阶段（Tokenizer + Embedding 算一个逻辑阶段，Output Token → Text 是 Tokenizer 的逆操作）：</p>
+<pre class="text"><code>① Tokenization          Text → Token IDs
+② Embedding             Token IDs → 向量
+③ Transformer Blocks    向量 → 向量（多层堆叠）
+④ Logits                向量 → 分数（vocab 分布）
+⑤ Sampling              分数 → 输出 Token ID
+⑥ Detokenization        Token ID → Text</code></pre>
+<p>读完本章你应该能回答：<strong>一次模型生成背后到底发生了什么</strong>——不是黑盒的”模型处理了输入并返回了输出”，而是 Token 级别的逐级流水线。概念上每个阶段都有清晰的地图：输入什么、输出什么、为什么存在、对系统性能有什么影响。</p>
+</section>
+<section id="背景从-ch-3-的接入点" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="背景从-ch-3-的接入点"><span class="header-section-number">14.2</span> 背景：从 Ch 3 的接入点</h2>
+<p>在第 3 章中，我们追踪了一次请求的 9 个阶段的生命周期。其中第 5 阶段（推理服务调用）是耗时占比最高的阶段——通常占端到端延迟的 85-95%。当时我们说：</p>
+<blockquote class="blockquote">
+<p>“这个阶段包含三个子步骤：Tokenize 上下文、推理执行、响应接收。对于自部署推理引擎，这包括 Prefill、Decode、KV Cache 管理等——第 13-16 章详细展开。”</p>
+</blockquote>
+<p>第 3 章把推理当作一个子过程调用了。现在我们要打开这个子过程。</p>
+<p><strong>两章的边界</strong>：</p>
+<pre class="text"><code>第 3 章：应用层视角
+  ┌─ 用户请求 → 任务解析 → 上下文构造 → 模型选择
+  │                                          ↓
+  │                                    推理服务调用 ←── 本章从这里切入
+  │                                          ↓
+  └─ 结果校验 → 返回用户                 模型内部
+                                          ↓
+                                    Text → Tokenizer → Token IDs → ...</code></pre>
+<p>第 3 章关心的是”请求在系统中怎么流转”。本章关心的是”输入文本进入模型后怎么变成输出文本”。两者的分水岭是 <strong>Model Service Layer</strong>——第 3 章覆盖此层之上，本章覆盖此层之下的 Inference Layer。</p>
+<p><strong>章节依赖</strong>：本章不需要你理解 Transformer 的完整论文——只需要基本线性代数和编程常识。本书不是模型训练书，本章只讲解”系统从业者必须理解的推理知识”：每个阶段是什么、为什么存在、对延迟/显存/精度有什么影响。</p>
+</section>
+<section id="核心内容" class="level2" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">14.3</span> 核心内容</h2>
+<section id="tokenization文本-token-ids" class="level3" data-number="14.3.1">
+<h3 data-number="14.3.1" class="anchored" data-anchor-id="tokenization文本-token-ids"><span class="header-section-number">14.3.1</span> Tokenization：文本 → Token IDs</h3>
+<section id="为什么需要-tokenizer" class="level4" data-number="14.3.1.1">
+<h4 data-number="14.3.1.1" class="anchored" data-anchor-id="为什么需要-tokenizer"><span class="header-section-number">14.3.1.1</span> 为什么需要 Tokenizer</h4>
+<p>模型不理解”文本”。模型理解的是数字——具体来说，是固定范围内的整数 ID。Tokenizer 是把人类语言（中文、英文、代码等）转换为模型能处理的整数 ID 序列的组件。</p>
+<pre class="text"><code>输入文本：
+  "Hello, world!"
+
+输出 Token IDs：
+  [15496, 11, 995, 0]
+
+每个 ID 对应词汇表中的一个"词条"（Token）。</code></pre>
+</section>
+<section id="token-是什么子词单元" class="level4" data-number="14.3.1.2">
+<h4 data-number="14.3.1.2" class="anchored" data-anchor-id="token-是什么子词单元"><span class="header-section-number">14.3.1.2</span> Token 是什么——子词单元</h4>
+<p>Token 既不是字，也不是完整的词，而是<strong>子词（subword）单元</strong>。这个设计是有意为之：</p>
+<ul>
+<li>以词为单位：词汇表太大（英语有 50 万+ 的词），且无法处理未登录词</li>
+<li>以字为单位：序列太长，“hello world” 变成 12 个字符，处理效率低且丢失了词级别的语义</li>
+<li>以子词为单位：找到平衡——“unbelievable” → “un” + “believe” + “able”，兼顾词汇表大小和序列长度</li>
+</ul>
+<p>常见的子词分词算法：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 37%">
+<col style="width: 37%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>算法</th>
+<th>代表模型</th>
+<th>核心思路</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>BPE (Byte Pair Encoding)</td>
+<td>GPT 系列</td>
+<td>从字符开始，逐步合并最常见的相邻 Token 对</td>
+</tr>
+<tr class="even">
+<td>WordPiece</td>
+<td>BERT</td>
+<td>类似 BPE，但合并时基于似然增益而非频率</td>
+</tr>
+<tr class="odd">
+<td>SentencePiece</td>
+<td>LLaMA, Gemma</td>
+<td>不依赖空格分割，直接从原始文本学习（对中文友好）</td>
+</tr>
+<tr class="even">
+<td>Tiktoken</td>
+<td>cl100k_base (GPT-4)</td>
+<td>OpenAI 的 BPE 实现，针对代码和自然语言优化</td>
+</tr>
+</tbody>
+</table>
+<p>你不需要背这些算法的细节（那是 NLP 课程的内容）。你需要理解的是系统影响：</p>
+</section>
+<section id="tokenization-对系统工程师的影响" class="level4" data-number="14.3.1.3">
+<h4 data-number="14.3.1.3" class="anchored" data-anchor-id="tokenization-对系统工程师的影响"><span class="header-section-number">14.3.1.3</span> Tokenization 对系统工程师的影响</h4>
+<p><strong>1. Token 数量 ≠ 字符数量</strong></p>
+<p>同样的语义内容，不同语言、不同表述方式消耗的 Token 数量差异巨大：</p>
+<pre class="text"><code>英文: "Hello, world!"           → 4 Token
+英文: "How are you today?"      → 5 Token
+中文: "你好，世界！"             → 5-7 Token（取决于模型）
+中文: "今天天气怎么样？"         → 7-9 Token
+代码: "print('hello')"          → 5 Token
+代码: "console.log('hello')"    → 8 Token（更长的方法名）</code></pre>
+<p>在英文中，一个词通常对应 1-2 个 Token；在中文中，一个字通常对应 1-2 个 Token。<strong>这意味着同样的信息量，中文的 Token 成本可能是英文的 1.5-3 倍。</strong></p>
+<p><strong>2. Tokenizer 决定模型的有效上下文窗口</strong></p>
+<p>模型的上下文窗口（如 128K Token）是以 Token 为单位计算的。因为中文每个字消耗更多 Token，一个中文模型的 128K 上下文窗口实际能容纳的”信息量”小于英文模型的 128K 窗口。</p>
+<p><strong>3. Tokenizer 影响推理延迟和显存</strong></p>
+<ul>
+<li>输入 Token 数直接决定 Prefill 阶段的计算量（第 14 章）</li>
+<li>输出 Token 数直接决定 Decode 阶段的步数</li>
+<li>两者都直接影响成本和延迟</li>
+</ul>
+<p><strong>4. Tokenizer 是推理管线的入口和出口瓶颈</strong></p>
+<p>Tokenization（文本 → IDs）和 Detokenization（IDs → 文本）是纯 CPU 操作。在 GPU 推理越来越快的今天，Tokenizer 可能成为被忽视的延迟瓶颈——尤其是在流式（Streaming）场景中，每个 Token 都需要 Detokenize 后推送给用户。</p>
+</section>
+<section id="tokenizer-的隐藏成本" class="level4" data-number="14.3.1.4">
+<h4 data-number="14.3.1.4" class="anchored" data-anchor-id="tokenizer-的隐藏成本"><span class="header-section-number">14.3.1.4</span> Tokenizer 的”隐藏”成本</h4>
+<p>在流式推理中，模型每生成一个 Token，服务端就需要做一次 Detokenization（把 Token ID 变回文本）。大多数推理框架默认按”Token 边界”推送——这意味着如果你实现了一个用户看到的”逐字显示”效果，服务端实际在做：生成一个 Token → Detokenize → 推送 → 生成下一个 Token → Detokenize → 推送……</p>
+<pre class="text"><code>常见误区："我用流式输出，用户看到的是逐字出现"
+真相：用户看到的是逐 Token 出现——因为每个 Token 可能对应
+     英文的半个词或中文的 1-2 个字，"逐字"只是 Token 边界的错觉。</code></pre>
+</section>
+</section>
+<section id="embeddingtoken-ids-向量" class="level3" data-number="14.3.2">
+<h3 data-number="14.3.2" class="anchored" data-anchor-id="embeddingtoken-ids-向量"><span class="header-section-number">14.3.2</span> Embedding：Token IDs → 向量</h3>
+<section id="为什么需要-embedding" class="level4" data-number="14.3.2.1">
+<h4 data-number="14.3.2.1" class="anchored" data-anchor-id="为什么需要-embedding"><span class="header-section-number">14.3.2.1</span> 为什么需要 Embedding</h4>
+<p>Token ID 只是一个索引数字——“15496”本身没有任何语义含义。“15496”和”15497”之间的数值关系不代表任何语义关系。但模型需要在一个<strong>连续的向量空间</strong>中工作，在这个空间中：“king” - “man” + “woman” ≈ “queen”。</p>
+<p>Embedding 层解决这个问题——它把离散的 Token ID 映射到连续的稠密向量。</p>
+<pre class="text"><code>Token ID: [15496, 11, 995, 0]
+              ↓
+        Embedding Layer（查表）
+              ↓
+Token Vectors: [[0.12, -0.34, 0.56, ...],   ← "Hello" 的向量
+                [0.01, 0.23, -0.45, ...],   ← "," 的向量
+                [-0.67, 0.89, 0.01, ...],   ← "world" 的向量
+                [0.34, -0.12, 0.78, ...]]   ← "!" 的向量</code></pre>
+</section>
+<section id="embedding-是一个查表操作" class="level4" data-number="14.3.2.2">
+<h4 data-number="14.3.2.2" class="anchored" data-anchor-id="embedding-是一个查表操作"><span class="header-section-number">14.3.2.2</span> Embedding 是一个查表操作</h4>
+<p>Embedding 层本质上是一个巨大的矩阵，称为 <strong>Embedding Matrix</strong>：</p>
+<pre class="text"><code>Embedding Matrix 形状 = [vocab_size, d_model]
+  - vocab_size: 词汇表大小（如 50257 或 128000）
+  - d_model: 每个 Token 向量的维度（如 4096）
+
+所以 Embedding Matrix 的大小 ≈ 50257 × 4096 × 2 bytes (FP16)
+                                  ≈ 412 MB（GPT-3 级别的模型）</code></pre>
+<p>这个矩阵的每一行对应一个 Token 的向量表示。给定 Token ID <code>i</code>，Embedding 就是取出矩阵的第 <code>i</code> 行——一个简单的查表（Lookup）操作，没有计算。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 假设: vocab_size=100, d_model=4</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>embedding_matrix <span class="op">=</span> torch.randn(<span class="dv">100</span>, <span class="dv">4</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 给 Token IDs [5, 12, 7]</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>token_ids <span class="op">=</span> torch.tensor([<span class="dv">5</span>, <span class="dv">12</span>, <span class="dv">7</span>])</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 查表——一次索引操作</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>vectors <span class="op">=</span> embedding_matrix[token_ids]  <span class="co"># shape: [3, 4]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="embedding-对系统工程师的影响" class="level4" data-number="14.3.2.3">
+<h4 data-number="14.3.2.3" class="anchored" data-anchor-id="embedding-对系统工程师的影响"><span class="header-section-number">14.3.2.3</span> Embedding 对系统工程师的影响</h4>
+<p><strong>1. Embedding Matrix 的显存占用</strong></p>
+<p>对于大型模型，Embedding Matrix 的显存占用不可忽视：</p>
+<pre class="text"><code>| 模型 | 词汇表 | d_model | FP16 下的 Embedding 大小 |
+|------|-------|---------|------------------------|
+| GPT-2 | 50257 | 768 | ~75 MB |
+| LLaMA 7B | 32000 | 4096 | ~250 MB |
+| GPT-4 (估计) | ~100K | ~8192 | ~1.6 GB |</code></pre>
+<p>当上下文包含 4096 个 Token 时，输入 Embedding 的总大小为 4096 × 4096 × 2 = 32 MB（对于 LLaMA 级别）——这只是一个 Layer 的输入，在显存中只会短暂存在。</p>
+<p><strong>2. 权重绑定（Weight Tying）</strong></p>
+<p>有些模型（尤其是早期模型）让 Embedding 矩阵和 LM Head（最后的 Unembedding 层）共享权重。这意味着模型参数量减少（例如 ~250MB 的显存节省），但这种做法在现代大模型中越来越少见，因为解耦的 Embedding 和 LM Head 可以各自优化。</p>
+<p><strong>3. Embedding 是很多人忽视的显存消耗者</strong></p>
+<p>当你估算一个模型的服务成本时，不能只看 Transformer Block 的参数——Embedding Layer 和 LM Head 加起来可能占模型总参数的 10-20%。在许多推理引擎的部署配置中，你需要明确指定这些组件是否用不同的精度。</p>
+</section>
+</section>
+<section id="transformer-block向量-向量" class="level3" data-number="14.3.3">
+<h3 data-number="14.3.3" class="anchored" data-anchor-id="transformer-block向量-向量"><span class="header-section-number">14.3.3</span> Transformer Block：向量 → 向量</h3>
+<section id="为什么需要-transformer-block" class="level4" data-number="14.3.3.1">
+<h4 data-number="14.3.3.1" class="anchored" data-anchor-id="为什么需要-transformer-block"><span class="header-section-number">14.3.3.1</span> 为什么需要 Transformer Block</h4>
+<p>Embedding 之后，每个 Token 是一个孤立的向量。“Hello”的向量不知道它旁边是”world”还是”goodbye”。Transformer Block 做的事情是：<strong>让每个 Token 的向量”看到”上下文中的所有其他 Token，通过多层的精化，最终每个 Token 的向量包含了它所需要的上下文信息。</strong></p>
+<p>这是模型推理中最核心、计算量最大的部分。对于大多数 LLM，Transformer Block 占用了模型参数的 80-90% 和推理计算量的 95%+。</p>
+</section>
+<section id="一个-transformer-block-的结构" class="level4" data-number="14.3.3.2">
+<h4 data-number="14.3.3.2" class="anchored" data-anchor-id="一个-transformer-block-的结构"><span class="header-section-number">14.3.3.2</span> 一个 Transformer Block 的结构</h4>
+<p>一个完整的 Transformer Block 包含两个主要子层：</p>
+<pre class="text"><code>输入向量 → [Layer Norm] → Multi-Head Self-Attention → [残差连接]
+                                        ↓
+                                  [Layer Norm] → Feed-Forward Network (MLP) → [残差连接]
+                                        ↓
+                                  输出向量</code></pre>
+<p>整个模型由 N 个这样的 Block 堆叠而成（N = 12 到 128+）。</p>
+<p>下面分别理解每个子层。</p>
+</section>
+<section id="multi-head-self-attention" class="level4" data-number="14.3.3.3">
+<h4 data-number="14.3.3.3" class="anchored" data-anchor-id="multi-head-self-attention"><span class="header-section-number">14.3.3.3</span> Multi-Head Self-Attention</h4>
+<p>Attention 层的核心直觉：<strong>对每个 Token，计算它应该”注意”上下文中的哪些 Token，然后把注意力收集到的信息聚合到自己的表示中。</strong></p>
+<pre class="text"><code>"the cat sat on the mat"
+
+当模型处理"sat"时，Attention 机制让"sat"的向量看到：
+- "the"（弱相关）
+- "cat"（强相关——猫是坐着的实体）
+- "on"（中等相关——介词）
+- "the"（弱相关）
+- "mat"（强相关——坐在垫子上）
+
+每个 Token 都做同样的计算——所以 Attention 的计算量是 O(n² × d)。</code></pre>
+<p><strong>QKV 的基本直觉</strong>：</p>
+<p>每个 Token 的向量通过三个不同的线性变换，产生三个向量：</p>
+<pre class="text"><code>Query (Q) : "我在找什么？" 
+Key   (K) : "我有什么？" 
+Value (V) : "我携带什么信息？"</code></pre>
+<p>Attention 分数的计算过程：</p>
+<pre class="text"><code>对于每个 Token i:
+  Q_i = W_q × x_i          # 查询向量
+  K_j = W_k × x_j          # 所有 Token j 的键向量
+  V_j = W_v × x_j          # 所有 Token j 的值向量
+  
+  score_{i,j} = Q_i · K_j  # Token i 对 Token j 的注意力分数（点积）
+  weight_{i,j} = softmax(score_{i,j})  # 归一化为概率
+  
+  output_i = Σ_j weight_{i,j} × V_j   # 加权求和得到输出</code></pre>
+<p><strong>对系统工程师的关键影响</strong>：</p>
+<ol type="1">
+<li><p><strong>O(n²) 的复杂度</strong>：Attention 的计算量随序列长度平方增长。输入长度从 1K 到 32K，Attention 的计算量增长约 1000 倍。这是为什么上下文压缩（第 12 章）能直接影响推理效率——压缩后的短上下文不仅节省 API 费用，还大幅减少 Attention 计算时间。</p></li>
+<li><p><strong>Multi-Head</strong>：模型不是只做一组 QKV——它做 H 组（H 是 Head 数量，通常 8-96）。每组 Head 可以关注不同的关系模式（语法关系、语义关系、位置关系等）。所有 Head 的输出拼接在一起，再经过一次线性变换。多 Head 不改变 O(n²) 的复杂度，只是把计算分散到更多的矩阵乘法中。</p></li>
+<li><p><strong>因果掩码（Causal Mask）</strong>：LLM 是自回归的——生成下一个 Token 时不能看到后面的 Token。所以在计算 Attention 分数时，对”未来的 Token”施加掩码（mask），把它们的分数设为负无穷。这对计算量无影响（矩阵乘法仍然做满），但影响内存访问模式。</p></li>
+</ol>
+<pre class="text"><code>Causal Mask 示意（5个Token）：
+  Token 1: [✓, ✗, ✗, ✗, ✗]  → 只能看自己
+  Token 2: [✓, ✓, ✗, ✗, ✗]  → 能看 1 和 2
+  Token 3: [✓, ✓, ✓, ✗, ✗]  → 能看 1,2,3
+  Token 4: [✓, ✓, ✓, ✓, ✗]  → 能看 1,2,3,4
+  Token 5: [✓, ✓, ✓, ✓, ✓]  → 能看到所有（最后一个 Token）</code></pre>
+</section>
+<section id="feed-forward-network-ffn-mlp" class="level4" data-number="14.3.3.4">
+<h4 data-number="14.3.3.4" class="anchored" data-anchor-id="feed-forward-network-ffn-mlp"><span class="header-section-number">14.3.3.4</span> Feed-Forward Network (FFN / MLP)</h4>
+<p>Attention 让 Token 之间互相”通信”。FFN 让每个 Token<strong>独立地</strong>对融合后的信息做非线性变换：</p>
+<pre class="text"><code>FFN 的结构：
+  x → [Linear] → [Activation (ReLU/GELU/SiLU)] → [Linear] → output
+
+直觉：
+  Attention 说："你关注到了什么？"
+  FFN 说："基于你关注到的信息，你应该学习什么新的表示？"</code></pre>
+<p><strong>FFN 占据了模型参数的大头</strong>：</p>
+<pre class="text"><code>对于 LLaMA 7B：
+  d_model = 4096,  中间维度 = 11008
+  一个 FFN 的参数 ≈ 2 × 4096 × 11008 ≈ 90M
+  32 层 FFN 的总参数 ≈ 2.88B
+  占总参数量（7B）的 ~41%
+
+对于 GPT-3 175B：
+  FFN 占 ~65-70% 的总参数</code></pre>
+<p>FFN 占推理计算量的比例也很大（约 40-60%，取决于序列长度——序列越长，Attention 占比越高）。</p>
+<p><strong>对系统工程师的影响</strong>：</p>
+<ol type="1">
+<li><p><strong>FFN 的参数量直接决定了你的模型服务能不能放下</strong>：如果 GPU 显存是 80GB（A100），一个 70B 模型的 FP16 权重就占了 ~140GB——远超过单卡显存。这就是为什么需要模型并行（Tensor Parallelism）或量化（第 17 章）。</p></li>
+<li><p><strong>FFN 是量化（Quantization）的主要目标</strong>：因为 FFN 占参数大头且包含大量冗余信息，量化对 FFN 的影响通常可控。量化 FFN 从 FP16 到 INT4 可以将显存占用降低 4 倍。</p></li>
+</ol>
+</section>
+<section id="layer-normalization-和-residual-connection" class="level4" data-number="14.3.3.5">
+<h4 data-number="14.3.3.5" class="anchored" data-anchor-id="layer-normalization-和-residual-connection"><span class="header-section-number">14.3.3.5</span> Layer Normalization 和 Residual Connection</h4>
+<p>这是两个稳定深层网络训练的重要机制。在推理时它们只是简单的数学运算，但你知道它们存在即可：</p>
+<ul>
+<li><strong>Layer Norm</strong>：对每个 Token 的向量做标准化（减去均值，除以标准差），让数值范围稳定</li>
+<li><strong>Residual Connection</strong>：把 Attention/FFN 的输入和输出相加，让梯度可以直接流过深层网络</li>
+</ul>
+<pre class="text"><code>Block 输出 = LayerNorm(Attention(x) + x)  # 残差：x 穿越 Attention
+Block 输出 = LayerNorm(FFN(output) + output)  # 残差：output 穿越 FFN</code></pre>
+<p>这两个操作的计算量相比 Attention 和 FFN 可以忽略不计。但它们决定了能否训练和推理深层模型。</p>
+</section>
+<section id="多层堆叠的直觉" class="level4" data-number="14.3.3.6">
+<h4 data-number="14.3.3.6" class="anchored" data-anchor-id="多层堆叠的直觉"><span class="header-section-number">14.3.3.6</span> 多层堆叠的直觉</h4>
+<p>模型不是一次”理解”输入的——它是逐层精化的：</p>
+<pre class="text"><code>第 1 层：每个 Token 知道周围的几个词
+第 5 层：知道短语级别的结构
+第 10 层：知道句法依赖
+第 15 层：开始建立语义理解
+第 20+ 层：能进行抽象推理（在深层模型中）
+第 N 层（最后一层）：输出向量包含该 Token 在当前上下文中所需的全部信息</code></pre>
+<p>这不是说每一层有精确的功能分工——但逐层抽象是正确的直觉。</p>
+<p><strong>关键理解：模型不是”逐个词理解”的。模型在整个 Transformer Block 中一次性看到所有 Token，通过多层堆叠逐步精化表示。</strong> Attention 让信息在 Token 之间流动，FFN 让每个 Token 基于流动来的信息学习更复杂的表示。</p>
+</section>
+</section>
+<section id="logits向量-分数" class="level3" data-number="14.3.4">
+<h3 data-number="14.3.4" class="anchored" data-anchor-id="logits向量-分数"><span class="header-section-number">14.3.4</span> Logits：向量 → 分数</h3>
+<section id="从向量到词汇表上的概率分布" class="level4" data-number="14.3.4.1">
+<h4 data-number="14.3.4.1" class="anchored" data-anchor-id="从向量到词汇表上的概率分布"><span class="header-section-number">14.3.4.1</span> 从向量到词汇表上的概率分布</h4>
+<p>最后一个 Transformer Block 的输出向量包含了模型对输入的”理解”。现在模型需要决定”下一个词是什么”。</p>
+<p>这通过 <strong>LM Head（也称为 Unembedding Layer）</strong> 实现：</p>
+<pre class="text"><code>最后一个 Block 的输出向量 z（dim = d_model）
+    ↓
+LM Head: z × W_lm_head  （矩阵乘法）
+    ↓
+Logits 向量（dim = vocab_size）</code></pre>
+<p>LM Head 的权重矩阵形状是 <code>[d_model, vocab_size]</code>——和 Embedding Matrix 互为转置关系（有些模型确实共享权重）。</p>
+<pre class="text"><code>LLaMA 7B 的 LM Head: 4096 × 32000 = 131M 参数（约 250MB in FP16）
+GPT-4 (估计): ~8192 × ~100000 = ~819M 参数（约 1.6GB in FP16）</code></pre>
+</section>
+<section id="logits-的含义" class="level4" data-number="14.3.4.2">
+<h4 data-number="14.3.4.2" class="anchored" data-anchor-id="logits-的含义"><span class="header-section-number">14.3.4.2</span> Logits 的含义</h4>
+<p>Logits 是<strong>未归一化的分数</strong>——词汇表中每个 Token 的原始得分：</p>
+<pre class="text"><code>对于词汇表中的 32000 个 Token：
+  logit[0] = -5.23    → Token #0 的得分（通常表示 &lt;|endoftext|&gt;）
+  logit[1] = 12.45    → Token #1 的得分
+  logit[2] = -0.87
+  ...
+  logit[31999] = 3.14
+
+分数越高，模型认为该 Token 是"下一个 Token"的可能性越大。
+但这些分数不是概率——它们还没有归一化到 [0,1] 区间。</code></pre>
+<p>Logits → Probabilities 的转换：<code>softmax(logits / temperature)</code>。这一步在 Sampling 阶段处理。</p>
+</section>
+<section id="logits-对系统工程师的影响" class="level4" data-number="14.3.4.3">
+<h4 data-number="14.3.4.3" class="anchored" data-anchor-id="logits-对系统工程师的影响"><span class="header-section-number">14.3.4.3</span> Logits 对系统工程师的影响</h4>
+<p><strong>1. LM Head 的显存占用</strong></p>
+<p>对于大词汇表模型（如 128K vocab），LM Head 的显存占用可能超过 1GB。在一些推理引擎中，LM Head 会被独立处理——可以采用不同的量化精度、或者在不必要时卸载。</p>
+<p><strong>2. Logits 计算的延迟</strong></p>
+<p>LM Head 是一个矩阵乘法：<code>[batch_size, 1, d_model] × [d_model, vocab_size]</code>。虽然相比 Transformer Block 计算量小得多，但当 <code>vocab_size</code> 很大时（128K、256K），这个矩阵乘法可能成为推理管线中的一个小瓶颈。在实际的推理引擎中，这个操作通常用 <code>torch.matmul</code> 或 CUDA kernel 实现，延迟在毫秒级别。</p>
+<p><strong>3. Logits 的显存峰值</strong></p>
+<p>在采样之前，Logits 需要完整保存在显存中：<code>batch_size × vocab_size × precision_bytes</code>。对于大词汇表模型，这可能是几十到几百 MB——在 GPU 显存紧张的部署环境中（如 8GB 消费级显卡），这个峰值值得关注。</p>
+</section>
+</section>
+<section id="sampling分数-输出-token" class="level3" data-number="14.3.5">
+<h3 data-number="14.3.5" class="anchored" data-anchor-id="sampling分数-输出-token"><span class="header-section-number">14.3.5</span> Sampling：分数 → 输出 Token</h3>
+<section id="为什么需要-sampling" class="level4" data-number="14.3.5.1">
+<h4 data-number="14.3.5.1" class="anchored" data-anchor-id="为什么需要-sampling"><span class="header-section-number">14.3.5.1</span> 为什么需要 Sampling</h4>
+<p>如果每次都选择得分最高的 Token（argmax），模型总是输出最”确定”的文本——这会带来两个问题：</p>
+<ol type="1">
+<li><strong>重复</strong>：同一个最可能的词被反复选择，生成循环：“I love programming. I love programming. I love…”</li>
+<li><strong>缺乏多样性</strong>：对同一个 Prompt，模型总是返回相同的结果——有时恰恰不是用户想要的</li>
+</ol>
+<p>所以模型引入了<strong>随机性</strong>：不总是选最高的那个，而是以概率分布为指导，在候选 Token 中”抽样”。</p>
+</section>
+<section id="temperature控制分布的平滑度" class="level4" data-number="14.3.5.2">
+<h4 data-number="14.3.5.2" class="anchored" data-anchor-id="temperature控制分布的平滑度"><span class="header-section-number">14.3.5.2</span> Temperature：控制分布的平滑度</h4>
+<p>Temperature 是一个简单的缩放参数，作用于 softmax 之前：</p>
+<pre class="text"><code>P(token) = softmax(logits / T)
+
+T → 0  (接近 0): 最高分 Token 的概率 → 1，其他 → 0 → 确定性输出
+T → ∞: 所有 Token 概率趋近相等 → 完全随机
+T = 1: 保持原始分布不变
+T &gt; 1: 分布变平（更多随机性）
+T &lt; 1: 分布变尖（更确定）</code></pre>
+<pre class="text"><code>Temperature 对概率分布的影响：
+
+T = 0.5（更确定）:
+  Token A: 0.85    Token B: 0.10    Token C: 0.05
+
+T = 1.0（原始分布）:
+  Token A: 0.65    Token B: 0.25    Token C: 0.10
+
+T = 2.0（更随机）:
+  Token A: 0.40    Token B: 0.35    Token C: 0.25</code></pre>
+<p><strong>Temperature 对系统的影响</strong>：纯数值运算，不改变推理速度。选择一个合适的 Temperature 取决于任务类型——代码生成通常 T=0.1-0.3（确定性），创意写作 T=0.7-1.0（多样性）。</p>
+</section>
+<section id="top-p-nucleus-sampling动态选择候选-token" class="level4" data-number="14.3.5.3">
+<h4 data-number="14.3.5.3" class="anchored" data-anchor-id="top-p-nucleus-sampling动态选择候选-token"><span class="header-section-number">14.3.5.3</span> Top-p (Nucleus Sampling)：动态选择候选 Token</h4>
+<p>Top-p 不限制候选 Token 的数量——它选择<strong>累积概率刚好超过 p 的最小 Token 集合</strong>：</p>
+<pre class="text"><code>Top-p = 0.9 的例子：
+
+排序后的概率分布：
+  Token A: 0.55  → 累积: 0.55  ✓ 选中
+  Token B: 0.20  → 累积: 0.75  ✓ 选中
+  Token C: 0.12  → 累积: 0.87  ✓ 选中
+  Token D: 0.05  → 累积: 0.92  ✓ 选中（累积刚超过 0.9）
+  Token E: 0.03  → 累积: 0.95  ✗ 不选中
+  Token F: 0.02  → 累积: 0.97  ✗ 不选中
+  ...
+
+选中的 4 个 Token 重归一化后采样。</code></pre>
+<p>Top-p 的优势是<strong>动态的</strong>——当分布集中时（模型对答案很确定），选择的 Token 少；当分布分散时（模型不确定），选择的 Token 多。</p>
+</section>
+<section id="top-k静态选择候选-token" class="level4" data-number="14.3.5.4">
+<h4 data-number="14.3.5.4" class="anchored" data-anchor-id="top-k静态选择候选-token"><span class="header-section-number">14.3.5.4</span> Top-k：静态选择候选 Token</h4>
+<p>Top-k 更简单：只保留概率最高的 k 个 Token，其余概率置零，然后重归一化：</p>
+<pre class="text"><code>Top-k = 40 的例子：
+
+概率排序前 40 的 Token 被保留
+概率排序 41+ 的 Token 被丢弃
+保留下来的 40 个 Token 重归一化后采样。</code></pre>
+</section>
+<section id="实际中的组合使用" class="level4" data-number="14.3.5.5">
+<h4 data-number="14.3.5.5" class="anchored" data-anchor-id="实际中的组合使用"><span class="header-section-number">14.3.5.5</span> 实际中的组合使用</h4>
+<p>大多数生产级模型调用会同时设置 Temperature、Top-p 和 Top-k：</p>
+<pre class="text"><code>一个典型的 Chat 配置：
+  temperature = 0.7
+  top_p = 0.9
+  top_k = 50
+
+执行顺序：
+  1. 应用 Temperature 缩放 logits
+  2. 按 Top-k 过滤（只保留前 50）
+  3. 按 Top-p 过滤（动态截断）
+  4. 在剩余的候选 Token 中采样</code></pre>
+</section>
+<section id="更多采样策略" class="level4" data-number="14.3.5.6">
+<h4 data-number="14.3.5.6" class="anchored" data-anchor-id="更多采样策略"><span class="header-section-number">14.3.5.6</span> 更多采样策略</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 28%">
+<col style="width: 28%">
+<col style="width: 42%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>策略</th>
+<th>说明</th>
+<th>系统影响</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Greedy (argmax)</td>
+<td>每次选最高分 Token</td>
+<td>最快，但质量低</td>
+</tr>
+<tr class="even">
+<td>Temperature Sampling</td>
+<td>概率采样</td>
+<td>计算量极小</td>
+</tr>
+<tr class="odd">
+<td>Top-k</td>
+<td>截断到 Top-k</td>
+<td>需要排序，少量开销</td>
+</tr>
+<tr class="even">
+<td>Top-p (Nucleus)</td>
+<td>动态截断</td>
+<td>和 Top-k 类似</td>
+</tr>
+<tr class="odd">
+<td>Beam Search</td>
+<td>维护多个候选序列</td>
+<td>延迟高，需要 N 倍计算量，很少用于 LLM 推理</td>
+</tr>
+<tr class="even">
+<td>Min-p</td>
+<td>保留概率 ≥ p × max_prob 的 Token</td>
+<td>比 Top-p 更平滑</td>
+</tr>
+</tbody>
+</table>
+<p><strong>系统工程师需要注意</strong>：Sampling 发生在 CPU 上还是 GPU 上？在大多数推理引擎中，Logits 在 GPU 上计算，然后传给 CPU 做采样。这引入了<strong>GPU→CPU 传输延迟</strong>——虽然通常只有几百微秒，但在极端延迟敏感的场景中（如实时对话），这个传输可能成为瓶颈。现代推理引擎（如 vLLM）把所有采样步骤放在 GPU 上完成以减少传输。</p>
+</section>
+</section>
+<section id="stop-token何时停止生成" class="level3" data-number="14.3.6">
+<h3 data-number="14.3.6" class="anchored" data-anchor-id="stop-token何时停止生成"><span class="header-section-number">14.3.6</span> Stop Token：何时停止生成</h3>
+<section id="模型如何知道停止了" class="level4" data-number="14.3.6.1">
+<h4 data-number="14.3.6.1" class="anchored" data-anchor-id="模型如何知道停止了"><span class="header-section-number">14.3.6.1</span> 模型如何知道停止了</h4>
+<p>LLM 不是”输出完整句子后停止”的——它在生成过程中并不理解”句子已经完整了”。停止机制是 Token 级别的：词汇表中有一个或多个<strong>特殊 Token</strong>，当模型生成它们时，推理过程停止。</p>
+<p>最常见的停止 Token 是 <strong>EOS (End of Sequence)</strong>：</p>
+<pre class="text"><code>词汇表中的特殊 Token：
+  &lt;|endoftext|&gt;  → GPT 系列的 EOS
+  &lt;|eos|&gt;        → LLaMA/ChatGLM 的 EOS
+  &lt;/s&gt;           → 某些模型的 EOS
+  &lt;|im_end|&gt;     → Chat Template 的分隔符</code></pre>
+<p>当模型生成的 Token ID 等于 EOS Token 的 ID 时，推理停止。</p>
+</section>
+<section id="多个-stop-token-stop-sequences" class="level4" data-number="14.3.6.2">
+<h4 data-number="14.3.6.2" class="anchored" data-anchor-id="多个-stop-token-stop-sequences"><span class="header-section-number">14.3.6.2</span> 多个 Stop Token / Stop Sequences</h4>
+<p>在实际系统中，你通常会配置多个停止条件：</p>
+<pre class="text"><code>OpenAI API 的 stop 参数：
+  stop = ["\n", "Human:", "---"]
+
+模型在生成过程中：
+  第 1 步：生成 "The"
+  第 2 步：生成 " answer"
+  第 3 步：生成 " is"
+  第 4 步：生成 " 4"
+  第 5 步：生成 "\n" ← 匹配 stop 序列中的 "\n" → 停止</code></pre>
+<p><strong>Stop Sequences</strong> 匹配的是 Token 序列，不是单个 Token。系统需要检测当前输出是否以某个 stop sequence 结尾。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_stop_condition(output_ids: <span class="bu">list</span>[<span class="bu">int</span>], </span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>                         stop_sequences: <span class="bu">list</span>[<span class="bu">list</span>[<span class="bu">int</span>]],</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>                         tokenizer) <span class="op">-&gt;</span> <span class="bu">bool</span>:</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="co">    检查当前输出是否匹配任意 stop sequence。</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    current_text <span class="op">=</span> tokenizer.decode(output_ids)</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> stop_seq <span class="kw">in</span> stop_sequences:</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>        stop_text <span class="op">=</span> tokenizer.decode(stop_seq)</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> current_text.endswith(stop_text):</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="va">False</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="stop-token-对系统工程师的影响" class="level4" data-number="14.3.6.3">
+<h4 data-number="14.3.6.3" class="anchored" data-anchor-id="stop-token-对系统工程师的影响"><span class="header-section-number">14.3.6.3</span> Stop Token 对系统工程师的影响</h4>
+<ol type="1">
+<li><p><strong>Stop Token 和 Tokenizer 强相关</strong>：不同模型的 Stop Token 不同。在切换模型时（如从 GPT-4 切到 LLaMA），Stop Token 也必须跟着切换。</p></li>
+<li><p><strong>Stop Sequence 匹配需要额外的计算</strong>：每次生成新的 Token 后，系统需要检查是否命中停止条件。对于长 Stop Sequence 列表，这个检查可能累加延迟。实践中，Stop Sequence 的数量通常不超过 10 个。</p></li>
+<li><p><strong>不配置 Stop Token 的后果</strong>：模型会一直生成直到达到 <code>max_tokens</code> 限制——浪费 Token、增加延迟和成本。<strong>永远不要在生产中调用模型而不配置 Stop Token。</strong></p></li>
+</ol>
+</section>
+</section>
+</section>
+<section id="例子追踪一次完整推理" class="level2" data-number="14.4">
+<h2 data-number="14.4" class="anchored" data-anchor-id="例子追踪一次完整推理"><span class="header-section-number">14.4</span> 例子：追踪一次完整推理</h2>
+<p>我们用最简单的例子走完全部 6 个阶段。输入：“Q: 2+2=?:”（模型应该输出 “4”）。</p>
+<section id="使用的模型假设" class="level3" data-number="14.4.1">
+<h3 data-number="14.4.1" class="anchored" data-anchor-id="使用的模型假设"><span class="header-section-number">14.4.1</span> 使用的模型假设</h3>
+<ul>
+<li>词汇表：简单示例词汇表（仅用于说明）</li>
+<li>模型：2 层 Transformer，d_model=8</li>
+<li>词汇表大小：20 个 Token</li>
+</ul>
+</section>
+<section id="阶段一tokenization" class="level3" data-number="14.4.2">
+<h3 data-number="14.4.2" class="anchored" data-anchor-id="阶段一tokenization"><span class="header-section-number">14.4.2</span> 阶段一：Tokenization</h3>
+<pre class="text"><code>输入文本："Q: 2+2=?\nA:"
+    ↓
+Tokenizer（假设 BPE）
+    ↓
+Token IDs: [3, 7, 12, 7, 14, 1, 4, 7]
+
+词汇表映射（假设）：
+  "Q"    → 3
+  ":"    → 7
+  "2"    → 12
+  "+"    → 14
+  "=?"   → 1  （常见组合作为一个 Token）
+  "\n"   → 4  （换行符）
+  "A"    → 9  （等一下，"A"去哪了？哦，"A:"被拆为 "A" + ":"）
+  ":"    → 7  （第二个冒号）
+
+实际：Token 序列为 [3, 7, 12, 7, 12, 14, 1, 4, 9, 7]</code></pre>
+<p>Token 数 = 10（包括 “A:”），消耗 10 个 Token。这就是模型的输入。</p>
+</section>
+<section id="阶段二embedding" class="level3" data-number="14.4.3">
+<h3 data-number="14.4.3" class="anchored" data-anchor-id="阶段二embedding"><span class="header-section-number">14.4.3</span> 阶段二：Embedding</h3>
+<pre class="text"><code>Token IDs: [3, 7, 12, 7, 12, 14, 1, 4, 9, 7]
+    ↓
+Embedding Layer（查表，vocab_size=20, d_model=8）
+    ↓
+Embedding 输出：10 × 8 矩阵
+
+每行是一个 8 维向量：
+  Token 3 → [0.21, -0.54, 0.13, 0.87, -0.32, 0.66, -0.11, 0.44]
+  Token 7 → [-0.33, 0.12, 0.78, -0.45, 0.91, -0.22, 0.55, -0.67]
+  Token 12 → [0.45, 0.67, -0.89, 0.12, -0.34, 0.56, 0.78, -0.23]
+  ...（每个 Token 一行）</code></pre>
+<p>显存：10 × 8 × 2 bytes (FP16) = 160 bytes（微不足道，实际模型是 4096+ 维）。</p>
+</section>
+<section id="阶段三transformer-block简化" class="level3" data-number="14.4.4">
+<h3 data-number="14.4.4" class="anchored" data-anchor-id="阶段三transformer-block简化"><span class="header-section-number">14.4.4</span> 阶段三：Transformer Block（简化）</h3>
+<p><strong>Block 1：</strong></p>
+<p>Attention 子层——每个 Token 看到所有 Token（被因果掩码限制只能看前面的）：</p>
+<pre class="text"><code>当处理 Token 12（第二个 "2"）时：
+  Q_12 · K_3  → 分数：0.23  ("2" 看 "Q"——弱相关，因为问题开头)
+  Q_12 · K_7  → 分数：0.45  ("2" 看 ":"——语法关联)
+  Q_12 · K_12 → 分数：0.89  ("2" 看自己——最强)
+  Q_12 · K_12 → 分数：0.87  ("2" 看第二个 "2"——相同词，强相关)
+
+  FFN 处理 Attention 的输出，每个 Token 独立做非线性变换。</code></pre>
+<p><strong>Block 2：</strong></p>
+<p>第二个 Block 进一步精化表示。最后一个 Token（“:”在 “A:” 中的冒号）的向量现在包含了”这是一个数学问题，答案应该是一个数字”的上下文信息。</p>
+</section>
+<section id="阶段四logits" class="level3" data-number="14.4.5">
+<h3 data-number="14.4.5" class="anchored" data-anchor-id="阶段四logits"><span class="header-section-number">14.4.5</span> 阶段四：Logits</h3>
+<pre class="text"><code>最后一个 Transformer Block 的输出（最后一个 Token 的向量）：
+  z_last = [0.56, -0.23, 0.89, 0.12, -0.67, 0.34, -0.45, 0.78]
+
+LM Head（8 × 20 矩阵）：
+  W_lm_head × z_last → logits（20 维向量）
+
+Logits:
+  Token 0 (&lt;pad&gt;):   -8.23
+  Token 1 (=?):      -5.10
+  Token 2 (4):        12.45  ← 最高分！
+  Token 3 (Q):        -3.56
+  Token 4 (\n):        8.90
+  Token 5 (yes):      2.34
+  Token 6 (no):       1.23
+  ...（其他 Token）
+
+模型认为 "4" 是最可能的下一个 Token，但 "\n" 也有较高分数。</code></pre>
+</section>
+<section id="阶段五sampling" class="level3" data-number="14.4.6">
+<h3 data-number="14.4.6" class="anchored" data-anchor-id="阶段五sampling"><span class="header-section-number">14.4.6</span> 阶段五：Sampling</h3>
+<pre class="text"><code>Temperature = 0.3（代码/数学任务，确定性高）
+Top-p = 0.95
+
+1. 应用 Temperature: logits / 0.3 → 分布更尖
+   Token 2 (4):  41.50 → softmax → 0.92
+   Token 4 (\n): 29.67 → softmax → 0.06
+   Token 5:      7.80  → softmax → 0.01
+   ...
+
+2. Top-p = 0.95:
+   累积概率: Token 2(0.92) + Token 4(0.06) = 0.98 &gt; 0.95
+   所以只有 Token 2 和 Token 4 进入候选集
+
+3. 采样：
+   92% 概率选 Token 2 ("4")
+   6% 概率选 Token 4 ("\n")
+   
+   选 Token 2 → 输出 "4" ✓
+
+4. 如果选了 Token 2：
+   输出 Token ID = 2
+   Detokenize → "4"
+   不是 Stop Token → 继续生成</code></pre>
+</section>
+<section id="阶段六detokenization-stop" class="level3" data-number="14.4.7">
+<h3 data-number="14.4.7" class="anchored" data-anchor-id="阶段六detokenization-stop"><span class="header-section-number">14.4.7</span> 阶段六：Detokenization + Stop</h3>
+<pre class="text"><code>生成的 Token ID 序列: [3, 7, 12, 7, 12, 14, 1, 4, 9, 7, 2]
+                             原始输入 (10 个) ↑ ↑ ↑ ↑ ↑ ↑
+
+Detokenize:
+  [3] → "Q"
+  [7] → ":"
+  [12] → "2"
+  [7] → ":"
+  ... → "Q: 2+2=?\nA:4"
+
+检测 Stop:
+  Token 2 是 EOS Token 吗？
+  假设 EOS Token ID = 0，Token 2 不是 EOS → 继续生成
+
+  模型继续生成：
+    第 11 步：生成 Token 4 ("\n") → 输出 "\n"
+    第 12 步：生成 Token 0 ("&lt;|endoftext|&gt;") → 这是 EOS Token → 停止！
+
+最终输出文本：
+  "Q: 2+2=?\nA:4\n"</code></pre>
+</section>
+<section id="推理全过程的成本分解" class="level3" data-number="14.4.8">
+<h3 data-number="14.4.8" class="anchored" data-anchor-id="推理全过程的成本分解"><span class="header-section-number">14.4.8</span> 推理全过程的成本分解</h3>
+<pre class="text"><code>一次完整推理（10 input tokens, 3 output tokens）：
+
+① Tokenization（CPU）：~0.01ms
+                              ← 输入文本 → Token IDs（10 个）
+② Embedding（GPU，查表）：~0.01ms
+                              ← Token IDs → 10×d_model 向量
+③ Transformer Block × N 层（GPU，核心计算）：
+   - Attention：N × O(10² × d_model) → 输入短，计算量小
+   - FFN：N × O(10 × d_model × intermediate_dim) → 主要计算量
+   耗时：~5ms（2 层）到 ~100ms（32 层）
+                              ← 10×d_model 向量 → 精化后 10×d_model 向量
+④ Logits（GPU，矩阵乘法）：~0.1ms
+                              ← 最后一个 Token 向量 → 20 维 logits
+⑤ Sampling（GPU 或 CPU）：~0.01ms
+                              ← 20 维 logits → Token ID "4"
+   重复③-⑤ 2 次（生成 "\n" 和 "&lt;|endoftext|&gt;"）
+⑥ Detokenization（CPU）：~0.001ms
+                              ← Token IDs → 最终文本</code></pre>
+<p>在实际模型中，由于 Token 数量多、模型层数多、d_model 大，③ 的耗时占绝对主导——通常占总推理时间的 95%+。</p>
+</section>
+</section>
+<section id="小结" class="level2" data-number="14.5">
+<h2 data-number="14.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">14.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>一次模型生成是一条 6 阶段的流水线</strong>——从文本到 Token IDs，到向量，经过多层 Transformer Block 精化，到 Logits 分数，到采样选出输出 Token，再到 Detokenize 回文本。每个阶段的输入输出清晰，不是黑盒。</p></li>
+<li><p><strong>Tokenizer 是系统的门卫</strong>——它决定了输入输出 Token 的数量和质量，直接影响成本、延迟和有效上下文窗口。不同语言的 Token 效率差异显著。</p></li>
+<li><p><strong>Embedding 查表虽然简单，但占据可观显存</strong>——对于 100K 词汇表的大模型，仅 Embedding 和 LM Head 就占据数 GB 显存。</p></li>
+<li><p><strong>Transformer Block 是推理的核心战场</strong>——Attention 的 O(n²) 复杂度决定了长上下文的成本，FFN 占据参数和计算的大头。这两个设计决策直接影响了所有推理优化技术的方向。</p></li>
+<li><p><strong>Logits 把向量翻译回词汇表的语言</strong>——LM Head 的计算量和词汇表大小成正比。大词汇表模型（128K+）的 Logits 计算不可忽视。</p></li>
+<li><p><strong>Sampling 是生成策略的控制面板</strong>——Temperature、Top-p、Top-k 的组合控制了输出的确定性与多样性的平衡，但不显著影响推理速度。</p></li>
+<li><p><strong>Stop Token 防止模型无限生成</strong>——每次推理必须配置停止条件，否则模型会一直生成到 <code>max_tokens</code> 上限。</p></li>
+</ol>
+<section id="关键边界一次生成-vs-自回归生成" class="level3" data-number="14.5.1">
+<h3 data-number="14.5.1" class="anchored" data-anchor-id="关键边界一次生成-vs-自回归生成"><span class="header-section-number">14.5.1</span> 关键边界：一次生成 vs 自回归生成</h3>
+<p>本章描述了<strong>一次 Token 生成</strong>的完整流程。但在实际推理中，模型需要<strong>自回归地多次执行这个流程</strong>——先基于输入文本生成第一个 Token，然后把输入文本 + 已生成的 Token 作为新输入，生成第二个 Token，依次类推，直到生成 Stop Token。</p>
+<pre class="text"><code>自回归生成的过程：
+  Step 1: input = "Q: 2+2=?\nA:"           → output = "4"
+  Step 2: input = "Q: 2+2=?\nA:4"          → output = "\n"
+  Step 3: input = "Q: 2+2=?\nA:4\n"        → output = "&lt;|endoftext|&gt;" → STOP</code></pre>
+<p>每次自回归步骤都执行本章描述的 6 阶段流水线。这就是为什么输出长度直接影响推理延迟——<strong>生成长文本需要更多自回归步骤</strong>。</p>
+<p>第 14 章将深入这个自回归过程，揭示 <strong>Prefill</strong>（处理输入 Token）、<strong>Decode</strong>（逐 Token 生成）和 <strong>KV Cache</strong>（避免重复计算 Attention）的核心机制。</p>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="14.6">
+<h2 data-number="14.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">14.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 分析一次推理的 Token 分布</strong></p>
+<p>针对你的一个典型应用场景：</p>
+<pre class="text"><code>选择一个样本输入，用 tokenizer 编码：
+- 输入文本的 Token 数是多少？
+- 输出文本的 Token 数是多少？
+- 输入中每个 Token 对应的文本是什么？有没有"意外"的 Token 拆分？
+
+比较不同语言/格式：
+- 同样的内容用中文和英文分别需要多少 Token？
+- 代码 vs 自然语言的 Token 效率差异？</code></pre>
+<p><strong>2. 估算模型的显存分布</strong></p>
+<p>选择一个模型（如 LLaMA 7B），计算：</p>
+<pre class="text"><code>模型总参数 = vocab_size × d_model (Embedding)
+            + N × (4 × d_model² + 2 × d_model × ffn_dim) (Transformer)
+            + d_model × vocab_size (LM Head)
+
+实际估算：
+- Embedding + LM Head 占多少 GB？
+- Attention 参数（QKV + output）占多少？
+- FFN 参数占多少？
+- FP16 和 INT4 下的总显存需求？</code></pre>
+<p><strong>3. 理解采样参数对输出的影响</strong></p>
+<p>用同一个模型和同一个 Prompt，测试不同采样参数组合：</p>
+<pre class="text"><code>temperature = 0, 0.3, 0.7, 1.0, 1.5
+top_p = 0.5, 0.9, 1.0
+top_k = 10, 50, 200
+
+观察：
+- Temperature 太低 → 重复？
+- Temperature 太高 → 发散？
+- Top-p 太小 → 缺失合理的候选 Token？
+- Top-k + Top-p 组合效果？</code></pre>
+<p><strong>4. 检查你的模型调用是否配置了 Stop Token</strong></p>
+<pre class="text"><code>- 你的所有模型 API 调用是否都设置了 stop 参数？
+- Stop Token / Stop Sequence 是否和模型匹配？
+- 如果不设置，你的系统如何处理"模型一直生成"的情况？
+  （不要只靠 max_tokens 硬截断——那会产生被截断的不完整输出）</code></pre>
+<p><strong>5. 绘制你的推理管线图</strong></p>
+<p>用本章的 6 阶段框架，绘制你使用的推理引擎或 API 的内部管线图：</p>
+<pre class="text"><code>Tokenizer (你的输入文本 → Token IDs)
+  → Embedding (查表)
+  → Transformer × N 层 (Attention + FFN)
+  → Logits (LM Head)
+  → Sampling (Temperature/ Top-p / Top-k)
+  → Stop Check
+  → Detokenizer (Token IDs → 输出文本)
+  → 重复直到 Stop Token
+
+标出每个步骤的位置：
+- 哪些在 GPU 上执行？（Transformer、Embedding、Logits、部分 Sampling）
+- 哪些在 CPU 上执行？（Tokenizer、Detokenizer、部分 Sampling、Stop Check）
+- 哪些是我可以配置的？（Sampling 参数、Stop Token、Token 预算）</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-12-context-compression.html" class="pagination-link" aria-label="Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-14-prefill-decode-kvcache.html" class="pagination-link" aria-label="Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

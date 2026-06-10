@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>5&nbsp; Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-05-workflow.html" rel="next">
+<link href="./chapter-03-request-lifecycle.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">5.1</span> 本章问题</a></li>
+  <li><a href="#背景从请求到任务" id="toc-背景从请求到任务" class="nav-link" data-scroll-target="#背景从请求到任务"><span class="header-section-number">5.2</span> 背景：从请求到任务</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">5.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#什么是-task" id="toc-什么是-task" class="nav-link" data-scroll-target="#什么是-task"><span class="header-section-number">5.3.1</span> 什么是 Task</a></li>
+  <li><a href="#用户意图识别intent-recognition" id="toc-用户意图识别intent-recognition" class="nav-link" data-scroll-target="#用户意图识别intent-recognition"><span class="header-section-number">5.3.2</span> 用户意图识别（Intent Recognition）</a></li>
+  <li><a href="#任务边界定义task-boundary" id="toc-任务边界定义task-boundary" class="nav-link" data-scroll-target="#任务边界定义task-boundary"><span class="header-section-number">5.3.3</span> 任务边界定义（Task Boundary）</a></li>
+  <li><a href="#任务的-schematask-schema" id="toc-任务的-schematask-schema" class="nav-link" data-scroll-target="#任务的-schematask-schema"><span class="header-section-number">5.3.4</span> 任务的 Schema（Task Schema）</a></li>
+  <li><a href="#任务复杂度判断task-complexity" id="toc-任务复杂度判断task-complexity" class="nav-link" data-scroll-target="#任务复杂度判断task-complexity"><span class="header-section-number">5.3.5</span> 任务复杂度判断（Task Complexity）</a></li>
+  <li><a href="#任务分发task-dispatch" id="toc-任务分发task-dispatch" class="nav-link" data-scroll-target="#任务分发task-dispatch"><span class="header-section-number">5.3.6</span> 任务分发（Task Dispatch）</a></li>
+  </ul></li>
+  <li><a href="#例子与实践ai-代码审查的任务建模" id="toc-例子与实践ai-代码审查的任务建模" class="nav-link" data-scroll-target="#例子与实践ai-代码审查的任务建模"><span class="header-section-number">5.4</span> 例子与实践：AI 代码审查的任务建模</a></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">5.5</span> 小结</a></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">5.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">5.1</span> 本章问题</h2>
+<p>“帮我看一下这个 PR 有没有问题”——这是一句典型的用户请求：模糊、简短、隐含了大量未说出口的假设。</p>
+<p>用户的”看一下”是什么意思？是检查语法错误、安全隐患、性能问题，还是代码风格？“这个 PR”有多大？是 3 行变量重命名还是 3000 行架构重构？“有没有问题”的判断标准是什么？是团队编码规范、行业最佳实践、还是特定框架的使用规则？</p>
+<p>如果系统不先回答这些问题就直接调用模型，会发生什么？模型会自主猜测用户意图——可能猜对，更可能猜偏。这就是为什么很多 LLM 系统给人的感觉是”时而聪明、时而不靠谱”：不是因为模型时好时坏，而是因为系统从未真正把用户请求翻译为可执行的任务定义。</p>
+<p>本章回答一个核心问题：<strong>如何把用户的模糊请求变成系统可以执行的任务？</strong></p>
+</section>
+<section id="背景从请求到任务" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="背景从请求到任务"><span class="header-section-number">5.2</span> 背景：从请求到任务</h2>
+<p>第 3 章追踪了一次请求的完整生命周期，其中阶段二（Task Parsing）有这样一个描述：</p>
+<blockquote class="blockquote">
+<p>“任务解析出错有两种：解析失败和误解析。前者比后者好——因为解析失败可以返回明确错误让用户修正输入。误解析是静默错误，后续阶段的处理都会在错误的方向上运行。”</p>
+</blockquote>
+<p>这个判断引出了一个问题：如何确保解析的正确性？答案不是”训练一个更好的模型”，而是建立一个结构化的任务建模（Task Modeling）体系。</p>
+<p><strong>从第 2 章的架构视角来看</strong>，Task Layer 位于 Product Layer 之下、Workflow/Agent Layer 之上：</p>
+<pre class="text"><code>Product Layer     → 接收用户请求（URL、文本、事件）
+    ↓
+Task Layer        → 把请求翻译为结构化任务定义 ★ 本章
+    ↓
+Workflow/Agent Layer → 选择执行策略并运行</code></pre>
+<p>Task Layer 不做具体执行——它只做一件事：<strong>定义”做什么”，不关心”怎么做”</strong>。执行的职责在下一层。</p>
+<p><strong>从第 1 章的系统视角来看</strong>，任务建模是任务编排子系统的一部分，但它是编排的第一步、也是最关键的一步——编排的质量天花板在任务定义那一刻就已经确定。</p>
+<p><strong>从用户视角来看</strong>，用户说的不是任务——用户说的是意图。意图像一块未经切割的石料，Task Layer 的工作是把这块石料切割成尺寸精确的构件，让下游的 Workflow Engine 或 Agent Runtime 可以直接使用。</p>
+</section>
+<section id="核心内容" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">5.3</span> 核心内容</h2>
+<section id="什么是-task" class="level3" data-number="5.3.1">
+<h3 data-number="5.3.1" class="anchored" data-anchor-id="什么是-task"><span class="header-section-number">5.3.1</span> 什么是 Task</h3>
+<p>在深入具体方法之前，先明确一个核心定义：在 LLM 系统中，<strong>Task（任务）不等于 Prompt（提示词）</strong>。</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 30%">
+<col style="width: 40%">
+<col style="width: 30%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>Prompt</th>
+<th>Task</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>本质</td>
+<td>一段文本，告诉模型”怎么回答”</td>
+<td>一个结构化定义，告诉系统”要做什么”</td>
+</tr>
+<tr class="even">
+<td>消费方</td>
+<td>模型（Model）</td>
+<td>系统（Workflow Engine / Agent Runtime）</td>
+</tr>
+<tr class="odd">
+<td>格式</td>
+<td>自然语言</td>
+<td>结构化数据（JSON、Schema）</td>
+</tr>
+<tr class="even">
+<td>可变性</td>
+<td>每次调用可完全不同</td>
+<td>有固定的 Schema 和类型系统</td>
+</tr>
+<tr class="odd">
+<td>归属层</td>
+<td>Context Layer</td>
+<td>Task Layer</td>
+</tr>
+</tbody>
+</table>
+<p>很多团队把 Prompt 当任务用：写一段 System Prompt 描述要做什么，用户输入补充细节，直接发给模型。这在简单场景下可行，但一旦任务变复杂，问题就暴露了：</p>
+<ul>
+<li>Prompt 没有约束力——模型可能忽略部分指令</li>
+<li>Prompt 没有结构化——无法程序化地校验输入输出</li>
+<li>Prompt 不区分意图和执行——模型既要理解用户意图又要完成推理</li>
+<li>Prompt 没有类型——“帮我总结 PDF”和”帮我分析项目”用的是同一个 Prompt Template，但它们的输入、输出、复杂度完全不同</li>
+</ul>
+<p><strong>Task 的本质是四个要素的组合</strong>：</p>
+<pre class="text"><code>Task = Goal（目标） + Input（输入） + Output Spec（输出约束） + Boundary（边界条件）</code></pre>
+<p><strong>Goal（目标）</strong>：要完成什么。不是”分析一下这段代码”，而是”检测这段代码中是否存在 SQL 注入漏洞”——后者比前者精确了一个量级。</p>
+<p><strong>Input（输入）</strong>：系统可以使用的原始材料。用户提供的数据、系统已有的数据、工具可以获取的数据。</p>
+<p><strong>Output Spec（输出约束）</strong>：期望的输出格式和内容范围。自由文本、结构化 JSON、还是直接更新 GitHub PR 状态？</p>
+<p><strong>Boundary（边界条件）</strong>：什么归这个任务管、什么不归。例如”只分析变更代码，不分析未变更部分”或”只检查 API 路由的安全性，不检查前端代码”。</p>
+<p>当这四个要素都明确定义后，任务才算”可执行”。任何一个要素缺失，下游的 Workflow 或 Agent 都需要自己猜测——而猜测正是系统不一致的根源。</p>
+</section>
+<section id="用户意图识别intent-recognition" class="level3" data-number="5.3.2">
+<h3 data-number="5.3.2" class="anchored" data-anchor-id="用户意图识别intent-recognition"><span class="header-section-number">5.3.2</span> 用户意图识别（Intent Recognition）</h3>
+<p>用户说”帮我看一下这个 PR 有没有问题”，表达的是一种意图（Intent），而不是一个任务。意图识别是把模糊的自然语言映射到系统已知任务类型的过程。</p>
+<p><strong>显式意图（Explicit Intent） vs 隐式意图（Implicit Intent）</strong></p>
+<p>显式意图是用户明确说出来的需求。例如： - “帮我检查这个 PR 的代码风格” - “分析这个 PR 有没有安全漏洞” - “总结一下这个 PR 改了哪些内容”</p>
+<p>这些请求已经包含了明确的 Scope（范围）和 Focus（关注点）。Task Parser 只需要做<strong>匹配</strong>——把用户的关键词映射到预设的任务模板。</p>
+<p>隐式意图是用户没说但隐含的需求。例如： - “帮我看一下这个 PR 有没有问题”——隐含了”用团队编码规范为标准” - “这个改动会不会影响性能”——隐含了”对比改动前后的性能特征” - “帮我 review 一下”——隐含了”检查语法、逻辑、安全、风格四个维度”</p>
+<p>隐式意图是模糊请求中最难处理的部分。它要求 Task Parser 同时做两件事：<strong>理解用户的原始表述</strong>和<strong>推断用户的上下文背景</strong>。</p>
+<p><strong>意图识别的三种方法</strong></p>
+<p><strong>方法一：关键词匹配（Keyword Matching）</strong></p>
+<p>最简单、最快、最确定的方法。定义一组规则把用户输入映射到任务类型：</p>
+<pre class="text"><code>"review" OR "代码审查" OR "帮我看看" → 任务类型: code_review
+"安全" OR "security" OR "漏洞" → 关注点: security
+"总结" OR "摘要" OR "summarize" → 任务类型: summarize</code></pre>
+<p>适用于任务类型有限、关键词明确的场景。优点是延迟极低（&lt; 5ms），缺点是灵活性差——“帮我看看这段代码写得咋样”不会被匹配到”review”。</p>
+<p><strong>方法二：模型分类（Model-based Classification）</strong></p>
+<p>用一个轻量模型（或一次小型模型调用）做意图分类。给定用户输入，模型从预设类别列表中选择最匹配的一个：</p>
+<pre class="text"><code>系统预设类别列表：
+  - code_review（代码审查）
+  - bug_detection（Bug 检测）
+  - security_audit（安全审计）  
+  - performance_analysis（性能分析）
+  - style_check（风格检查）
+  - summarize（总结）
+  - unknown（无法识别）
+
+用户输入："帮我看一下这个 PR 有没有问题"
+模型输出：code_review（置信度 0.92）</code></pre>
+<p>模型分类比关键词匹配灵活得多，但有两个风险：一是误分类（把”帮我检查代码风格”分类为 security_audit），二是”幻觉类别”（模型输出了一个不存在的类别）。因此实际系统中，模型分类的结果通常<strong>经过验证规则</strong>——只采纳置信度高于阈值的分类结果，低于阈值则降级为规则匹配或请求人工确认。</p>
+<p><strong>方法三：混合方法（Hybrid Approach）</strong></p>
+<p>生产系统几乎不会单独使用以上任何一种。常见的混合策略是：</p>
+<pre class="text"><code>用户输入
+    ↓
+① 规则层：关键词快速匹配
+  ├─ 匹配成功 → 直接输出任务类型（延迟 &lt; 5ms）
+  └─ 匹配失败 →
+        ↓
+② 模型层：轻量模型分类
+  ├─ 置信度 &gt; 0.9 → 输出任务类型
+  ├─ 0.7 &lt; 置信度 &lt; 0.9 → 输出并标记"待确认"
+  └─ 置信度 &lt; 0.7 →
+        ↓
+③ 降级层：默认任务类型 + 人类确认</code></pre>
+<p>第一层规则保证速度和确定性的保底，第二层模型提供灵活性的扩展。第三层是最坏情况的兜底——宁可让用户确认，也不要让系统在错误的方向上执行。</p>
+<p><strong>意图识别的输出</strong></p>
+<p>不论用哪种方法，意图识别的最终输出是一个结构化的意图对象：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"raw_input"</span><span class="fu">:</span> <span class="st">"帮我看一下这个 PR 有没有问题"</span><span class="fu">,</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"intent"</span><span class="fu">:</span> <span class="st">"code_review"</span><span class="fu">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"confidence"</span><span class="fu">:</span> <span class="fl">0.92</span><span class="fu">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"detection_method"</span><span class="fu">:</span> <span class="st">"model_classification"</span><span class="fu">,</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"focus_areas"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"security"</span><span class="ot">,</span> <span class="st">"logic"</span><span class="ot">,</span> <span class="st">"style"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"inferred_assumptions"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"审查标准为团队编码规范"</span><span class="ot">,</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"变更范围为 PR 内所有文件"</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>其中的 <code>inferred_assumptions</code> 是关键输出——它把隐式意图显式化。当用户的假设与系统的假设不一致时，这个字段是后续修正的入口点。</p>
+</section>
+<section id="任务边界定义task-boundary" class="level3" data-number="5.3.3">
+<h3 data-number="5.3.3" class="anchored" data-anchor-id="任务边界定义task-boundary"><span class="header-section-number">5.3.3</span> 任务边界定义（Task Boundary）</h3>
+<p>意图识别回答了”用户要做什么”。任务边界定义回答了”这件事的范围是什么”。</p>
+<p><strong>边界问题是 LLM 系统最常见的错误来源之一</strong>。一个没有明确边界的任务，执行时可能无限扩展。比如用户说”帮我看一下这个 PR 有没有问题”——“看一下”可以扩展到：</p>
+<ul>
+<li>只分析 PR 变更的代码（最窄边界）</li>
+<li>分析变更代码 + 关联文件（中等边界）</li>
+<li>分析整个项目的代码质量（最宽边界）</li>
+<li>分析完还要给修改建议、写文档、提优化计划（执行范围溢出）</li>
+</ul>
+<p>Task Layer 最重要的职责之一就是<strong>设置边界约束</strong>。</p>
+<p><strong>边界的三个维度</strong></p>
+<p><strong>Scope 边界（范围边界）</strong>：任务作用在什么对象上？ - 文件级别：“只分析 PR 变更的 3 个文件” - 行级别：“只分析第 10-50 行的变更” - 仓库级别：“对比当前版本与上一版本的差异”</p>
+<p><strong>Focus 边界（关注点边界）</strong>：任务关注什么维度？ - 代码审查可能关注：安全性、性能、可维护性、正确性、风格 - 用户说”看一下”——到底看哪个？默认是所有，但要允许用户子集指定</p>
+<p><strong>Action 边界（行动边界）</strong>：任务允许做什么？ - “只生成报告，不修改代码”（只读） - “生成报告并创建 GitHub Issues”（写入） - “生成报告、创建 Issues、分配负责人、添加标签”（多行动）</p>
+<p>对于 AI 代码审查助手来说，边界的默认设置是：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"scope"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"pr_changes"</span><span class="fu">,</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"include_related_files"</span><span class="fu">:</span> <span class="kw">false</span><span class="fu">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_files"</span><span class="fu">:</span> <span class="dv">20</span><span class="fu">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_lines_per_file"</span><span class="fu">:</span> <span class="dv">500</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"focus"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"dimensions"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"security"</span><span class="ot">,</span> <span class="st">"correctness"</span><span class="ot">,</span> <span class="st">"performance"</span><span class="ot">,</span> <span class="st">"style"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"exclude"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"documentation"</span><span class="ot">,</span> <span class="st">"test_coverage"</span><span class="ot">]</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"action"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"allowed"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"create_comment"</span><span class="ot">,</span> <span class="st">"update_check_run"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"forbidden"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"create_issue"</span><span class="ot">,</span> <span class="st">"modify_code"</span><span class="ot">,</span> <span class="st">"merge_pr"</span><span class="ot">]</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>当变更文件数超过 <code>max_files</code> 或变更行数超过 <code>max_lines_per_file</code> 时，系统应该意识到”这个任务可能超出默认边界”，然后采取行动——或截断（只分析前 N 个文件），或分片（分成多个子任务），或通知用户”变更量过大，需要确认”。</p>
+</section>
+<section id="任务的-schematask-schema" class="level3" data-number="5.3.4">
+<h3 data-number="5.3.4" class="anchored" data-anchor-id="任务的-schematask-schema"><span class="header-section-number">5.3.4</span> 任务的 Schema（Task Schema）</h3>
+<p>意图和边界确定后，需要把它们转化为一个结构化的任务定义。这就是 <strong>Task Schema（任务 Schema）</strong>——它是 Task Layer 的最终输出，也是下游 Workflow/Agent Layer 的输入。</p>
+<p>一个完整的 Task Schema 包含六个核心字段：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"task_id"</span><span class="fu">:</span> <span class="st">"review-pr-42-20260610"</span><span class="fu">,</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"goal"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"code_review"</span><span class="fu">,</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"审查 PR #42 的代码变更"</span><span class="fu">,</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"success_criteria"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>      <span class="st">"覆盖所有变更文件的审查"</span><span class="ot">,</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>      <span class="st">"每条评论附带具体的行号和问题描述"</span><span class="ot">,</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>      <span class="st">"误报率低于 5%"</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"input_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"diff"</span><span class="fu">,</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"git_diff"</span><span class="fu">,</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span><span class="fu">,</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"PR 的变更差异"</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"changed_files"</span><span class="fu">,</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"file_list"</span><span class="fu">,</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span><span class="fu">,</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"变更文件列表"</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"optional"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"project_config"</span><span class="fu">,</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"file_content"</span><span class="fu">,</span></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"repo_lookup"</span><span class="fu">,</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"项目配置文件（.golangci.yml 等）"</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"commit_messages"</span><span class="fu">,</span></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"text_list"</span><span class="fu">,</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span><span class="fu">,</span></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"关联的提交信息"</span></span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"output_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"structured"</span><span class="fu">,</span></span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"comments"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"array"</span><span class="fu">,</span></span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"items"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"file"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"line"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"integer"</span> <span class="fu">},</span></span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"severity"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"error"</span><span class="ot">,</span> <span class="st">"warning"</span><span class="ot">,</span> <span class="st">"suggestion"</span><span class="ot">,</span> <span class="st">"info"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"category"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"security"</span><span class="ot">,</span> <span class="st">"correctness"</span><span class="ot">,</span> <span class="st">"performance"</span><span class="ot">,</span> <span class="st">"style"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"message"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">}</span></span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>            <span class="fu">},</span></span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"file"</span><span class="ot">,</span> <span class="st">"line"</span><span class="ot">,</span> <span class="st">"severity"</span><span class="ot">,</span> <span class="st">"category"</span><span class="ot">,</span> <span class="st">"message"</span><span class="ot">]</span></span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>          <span class="fu">}</span></span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>        <span class="fu">},</span></span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"summary"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"overall_verdict"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"approved"</span><span class="ot">,</span> <span class="st">"needs_changes"</span><span class="ot">,</span> <span class="st">"requires_discussion"</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a>      <span class="fu">},</span></span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"comments"</span><span class="ot">,</span> <span class="st">"summary"</span><span class="ot">,</span> <span class="st">"overall_verdict"</span><span class="ot">]</span></span>
+<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"constraints"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_steps"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tool_calls"</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span></span>
+<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_input"</span><span class="fu">:</span> <span class="dv">32000</span><span class="fu">,</span></span>
+<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_output"</span><span class="fu">:</span> <span class="dv">4096</span><span class="fu">,</span></span>
+<span id="cb8-72"><a href="#cb8-72" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"timeout_seconds"</span><span class="fu">:</span> <span class="dv">60</span><span class="fu">,</span></span>
+<span id="cb8-73"><a href="#cb8-73" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"cost_budget_usd"</span><span class="fu">:</span> <span class="fl">0.01</span></span>
+<span id="cb8-74"><a href="#cb8-74" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb8-75"><a href="#cb8-75" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"complexity"</span><span class="fu">:</span> <span class="st">"simple"</span></span>
+<span id="cb8-76"><a href="#cb8-76" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Goal（目标）</strong>：任务的最终目标。<code>success_criteria</code> 是容易被忽略但极其重要的字段——它定义了”什么算做好了”。有了成功标准，Evaluation Layer 才能客观判断任务完成质量。</p>
+<p><strong>Input Spec（输入规格）</strong>：任务需要的所有输入数据。区分 <code>required</code>（必须）和 <code>optional</code>（可选），每个输入定义了名称、类型、来源和描述。输入规格让 Context Layer 知道需要获取什么数据，也让 Workflow/Agent Layer 知道在缺少某些输入时该怎么办。</p>
+<p><strong>Output Spec（输出规格）</strong>：任务期望的输出格式。用 JSON Schema 定义结构化输出，让下游可以直接验证模型输出是否符合预期。这是 Phase 4 系统区别于早期系统的关键特征——输出是<strong>可校验的</strong>，而不是”模型说什么就是什么”。</p>
+<p><strong>Constraints（约束条件）</strong>：任务执行时的限制条件。包括时间约束（最大执行时间）、计算约束（最大 Token 数、最大工具调用数）、成本约束（预算上限）和数量约束（最多评论数）。约束是 LLM 系统<strong>可靠性</strong>的基础——没有约束的 Agent 会一直思考、一直调用工具、一直消耗 Token。</p>
+<p><strong>Complexity（复杂度）</strong>：任务的复杂度评级。它决定了后续的执行策略选择——简单任务走 Workflow，复杂任务走 Agent。复杂度判断是下一节的重点。</p>
+</section>
+<section id="任务复杂度判断task-complexity" class="level3" data-number="5.3.5">
+<h3 data-number="5.3.5" class="anchored" data-anchor-id="任务复杂度判断task-complexity"><span class="header-section-number">5.3.5</span> 任务复杂度判断（Task Complexity）</h3>
+<p>不是所有任务都需要 Agent。实际上，大多数任务不应该用 Agent——Agent 的灵活性带来的代价是不可预测性和高昂成本。Task Layer 需要用复杂度判断来决定”这个任务应该怎么执行”。</p>
+<p><strong>三种复杂度等级</strong></p>
+<p><strong>简单任务（Simple Task）</strong>：单次模型调用即可完成。输入输出结构明确，不需要工具调用，不需要多步骤推理。</p>
+<p>典型场景： - “帮我总结一下这个 PR 的变更内容” - “检查这段代码的命名规范” - “给这个函数添加注释”</p>
+<p>执行策略：<strong>直接模型调用（Direct Inference）</strong>。Task Layer 直接构造上下文，调用一次模型，输出结果。不需要 Workflow Engine，不需要 Agent Runtime。</p>
+<p><strong>多步任务（Multi-step Task）</strong>：需要多个步骤完成，但步骤顺序和依赖关系是确定的。需要工具调用，但决策路径是已知的。</p>
+<p>典型场景： - “分析这个 PR 的安全风险”（① 获取 diff → ② 运行 SAST 工具 → ③ 模型综合分析） - “审查重构 PR”（① 获取 diff → ② 获取关联文件 → ③ 模型分析变更影响范围 → ④ 输出报告）</p>
+<p>执行策略：<strong>Workflow（确定性流程）</strong>。Workflow Engine 按预定义步骤执行。每一步的输出是下一步的输入，整个过程可预测、可调试。</p>
+<p><strong>复杂任务（Complex / Open-ended Task）</strong>：需要多步骤执行，且步骤顺序和选择取决于中间结果。Agent 需要自主决定每一步做什么。</p>
+<p>典型场景： - “全面审查这个项目的代码质量，给出改进路线图” - “分析这个 Bug 的根因并修复”</p>
+<p>执行策略：<strong>Agent（自主决策）</strong>。Agent Runtime 启动一个思考-行动-观察循环，每一步根据当前状态决定下一步动作。</p>
+<p><strong>复杂度判断方法</strong></p>
+<p>和意图识别类似，复杂度判断可以用规则或模型：</p>
+<pre class="text"><code>规则方法：
+  - 变更文件数 &gt; 10 → "complex"
+  - 变更行数 &gt; 200 → "complex"
+  - 涉及依赖升级 → "multi_step"
+  - 仅修改变量名 → "simple"
+  - ...（累计规则集）
+
+模型方法：
+  - 输入用户请求 + 变更元数据
+  - 模型输出复杂度评级 + 理由
+
+混合方法：
+  - 先规则判断，快速覆盖常见模式
+  - 规则无法判断的，交给模型</code></pre>
+<p><strong>复杂度与执行策略的映射</strong></p>
+<pre class="text"><code>Task
+  ├─ complexity: "simple"
+  │    → 执行策略: Direct Inference（单次模型调用）
+  │    → 适用: 命名检查、格式校验、简单问答
+  │
+  ├─ complexity: "multi_step"
+  │    → 执行策略: Workflow（确定性流程）
+  │    → 适用: PR 审查（获取 diff → 运行工具 → 模型审查）
+  │
+  └─ complexity: "complex"
+       → 执行策略: Agent（自主决策循环）
+       → 适用: 架构重构分析、Bug 根因定位</code></pre>
+<p>这个映射不是绝对的一一对应——一个 complex 任务也可以选择用 Workflow 来增强可预测性，一个 simple 任务也可以选择用 Agent 来做实验。但默认映射遵循一个关键原则：<strong>不要用不必要的复杂度</strong>。</p>
+<p><strong>一个常见的反模式</strong>：团队搭建了一个 Agent 系统来处理”帮我 review 一下代码”这个请求。Agent 系统确实工作——但它用了一个多步规划-执行-观察循环来完成一件只需要一次模型调用的事情。结果：三倍延迟、四倍 Token 消耗，而审查质量并没有提升。原因是系统把”简单任务”拿到了 Agent 层来执行。</p>
+<p>更好的设计：Task Layer 先判断”这是一个简单命名审查”，直接路由到 Inference Pipeline（Context Assembly → Model Call → Output Validation），全流程 5 秒完成，成本 $0.0005。只在遇到”这是一个架构重构审查”时才启用 Agent Runtime。</p>
+</section>
+<section id="任务分发task-dispatch" class="level3" data-number="5.3.6">
+<h3 data-number="5.3.6" class="anchored" data-anchor-id="任务分发task-dispatch"><span class="header-section-number">5.3.6</span> 任务分发（Task Dispatch）</h3>
+<p>任务定义完成后，Task Layer 的最后一个职责是：<strong>把这个任务交给正确的执行引擎</strong>。</p>
+<p>这是 Task Layer 和 Workflow/Agent Layer 之间的边界。Task Layer 定义了”做什么”，现在需要告诉下层”怎么去执行”。</p>
+<p>分发逻辑取决于复杂度判断：</p>
+<pre class="text"><code>Task Layer 输出:
+  { goal, input_spec, output_spec, constraints, complexity }
+
+分发决策:
+  ┌─ complexity == "simple"
+  │    └─→ Routing: Task → Context Assembly → Model Service → Validation → Response
+  │         这是一个"快速路径"（Fast Path）：不需要编排层介入。
+  │
+  ├─ complexity == "multi_step"
+  │    └─→ Routing: Task → Workflow Engine
+  │         Workflow Engine 根据 goal.type 选择预定义的 Workflow 模板。
+  │         例如 code_review → Review Workflow（Step 1: Get Diff → Step 2: Run Lint → Step 3: LLM Review）
+  │
+  └─ complexity == "complex"
+       └─→ Routing: Task → Agent Runtime
+            Agent Runtime 接收任务定义，初始化 Agent 状态，开始自主执行循环。</code></pre>
+<p><strong>为什么要做这个分发</strong>？原因在于<strong>执行模型不同</strong>：</p>
+<ul>
+<li>Direct Inference（单次模型调用）要的是<strong>快和省</strong>——没有编排开销，一次调用完成。</li>
+<li>Workflow 要的是<strong>确定性和可观测性</strong>——每一步都预定义，每一步都可记录。</li>
+<li>Agent 要的是<strong>灵活性和适应性</strong>——能处理未知路径，但付出不确定性的代价。</li>
+</ul>
+<p>把这三个执行模型放在同一个系统里，并根据任务复杂度动态选择——这是 Phase 4 系统的基本能力。</p>
+<p><strong>两个需要注意的边缘情况</strong></p>
+<p><strong>任务升级（Task Escalation）</strong>：如果一个简单任务在执行中发现比预期复杂（例如，模型调用后发现上下文冲突需要额外的工具调用），任务可以”升级”执行模式——从 Direct Inference 升级为 Workflow，或从 Workflow 升级为 Agent。</p>
+<p><strong>任务分片（Task Sharding）</strong>：如果一个复杂任务可以被拆分为多个独立子任务（例如，“审查整个项目”可以按模块拆分为多个独立审查任务），Task Layer 可以输出一个任务组（Task Group），每个子任务独立分发到不同的执行引擎。</p>
+</section>
+</section>
+<section id="例子与实践ai-代码审查的任务建模" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="例子与实践ai-代码审查的任务建模"><span class="header-section-number">5.4</span> 例子与实践：AI 代码审查的任务建模</h2>
+<p>现在把前面的所有概念串起来，用一个完整的例子展示从模糊请求到结构化任务的完整过程。</p>
+<p><strong>场景</strong>：AI 代码审查助手收到一个 GitHub Webhook——PR #42 被创建。用户没有写任何额外的审查指令，默认请求是”帮我看一下这个 PR 有没有问题”。</p>
+<p><strong>Step 1：入口接收</strong></p>
+<p>Webhook 包含 PR 元数据： - 变更文件：<code>internal/handler/user.go</code>、<code>internal/service/user.go</code>、<code>internal/repository/user.go</code> - 变更行数：+120, -45（共 165 行变更） - 涉及：API 接口修改、Service 逻辑变更、Repository 新增查询方法</p>
+<p>Product Layer 接收事件，创建请求对象，传递给 Task Layer。</p>
+<p><strong>Step 2：意图识别</strong></p>
+<p>Task Parser 开始处理：</p>
+<p>① <strong>规则层匹配</strong>：没有用户输入文本。默认审查请求 → <code>intent: code_review</code>。</p>
+<p>② <strong>关联上下文提取</strong>：从 PR 描述和 commit messages 中提取： - PR 描述：“重构 User 模块，引入 Repository 模式” - Commit messages：[“feat: add FindByEmail query”, “refactor: extract repository interface”]</p>
+<p>③ <strong>隐式意图推断</strong>： - “重构”暗示变更不完全是新增——需要检查新模式是否正确落地 - “引入 Repository 模式”暗示需要检查模式一致性 - API 接口修改暗示需要检查向后兼容性</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"intent"</span><span class="fu">:</span> <span class="st">"code_review"</span><span class="fu">,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"confidence"</span><span class="fu">:</span> <span class="fl">0.95</span><span class="fu">,</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"focus_areas"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"correctness"</span><span class="ot">,</span> <span class="st">"design_patterns"</span><span class="ot">,</span> <span class="st">"api_compatibility"</span><span class="ot">,</span> <span class="st">"readability"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"inferred_assumptions"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"审查标准为项目 go 编码规范"</span><span class="ot">,</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"需要特别关注 Repository 模式的正确性"</span><span class="ot">,</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"API 接口变更需要检查向后兼容性"</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 3：边界定义</strong></p>
+<p>根据 PR 规模和意图推断结果，定义任务边界：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"scope"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"pr_changes"</span><span class="fu">,</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"include_related_files"</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"related_file_depth"</span><span class="fu">:</span> <span class="st">"direct_callers"</span><span class="fu">,</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_files"</span><span class="fu">:</span> <span class="dv">10</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"focus"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"dimensions"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"correctness"</span><span class="ot">,</span> <span class="st">"design_patterns"</span><span class="ot">,</span> <span class="st">"api_compatibility"</span><span class="ot">,</span> <span class="st">"readability"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"exclude"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"test_coverage"</span><span class="ot">,</span> <span class="st">"documentation"</span><span class="ot">]</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"action"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"allowed"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"create_comment"</span><span class="ot">,</span> <span class="st">"update_check_run"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"forbidden"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"modify_code"</span><span class="ot">,</span> <span class="st">"merge_pr"</span><span class="ot">,</span> <span class="st">"assign_reviewers"</span><span class="ot">]</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>设置了 <code>include_related_files: true</code>——因为这是一个涉及架构模式变更的 PR，不仅需要分析变更文件，还需要分析这些文件被哪些代码调用，以验证接口变更是否兼容。</p>
+<p><strong>Step 4：复杂度判断</strong></p>
+<p>变更分析： - 变更文件数：3（超过简单任务阈值 2） - 变更行数：165（中等规模） - 涉及模式变更（Repository）：是非简单增删改 - 需要检查 API 兼容性：需要获取关联调用方</p>
+<p>→ 复杂度判断：<code>multi_step</code>（多步任务）</p>
+<p><strong>Step 5：生成 Task Schema</strong></p>
+<p>综合以上所有信息，Task Parser 输出最终的任务定义：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"task_id"</span><span class="fu">:</span> <span class="st">"review-pr-42-user-module-refactor"</span><span class="fu">,</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"goal"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"code_review"</span><span class="fu">,</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"审查 PR #42 的用户模块重构——引入 Repository 模式"</span><span class="fu">,</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"success_criteria"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>      <span class="st">"覆盖 3 个变更文件及关联调用方"</span><span class="ot">,</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>      <span class="st">"验证 Repository 模式实现一致"</span><span class="ot">,</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>      <span class="st">"检查 API 向后兼容性"</span><span class="ot">,</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>      <span class="st">"每条评论附带行号和可操作建议"</span><span class="ot">,</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>      <span class="st">"误报率低于 5%"</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"input_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"diff"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"git_diff"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"changed_files"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"file_list"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span> <span class="fu">}</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"optional"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"caller_files"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"file_list"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"repo_scan"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"project_config"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"file_content"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"repo_lookup"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"commit_messages"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"text_list"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"github_api"</span> <span class="fu">}</span></span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"output_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"structured"</span><span class="fu">,</span></span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"comments"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"array"</span><span class="fu">,</span></span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"items"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"file"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"line"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"integer"</span> <span class="fu">},</span></span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"severity"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"error"</span><span class="ot">,</span> <span class="st">"warning"</span><span class="ot">,</span> <span class="st">"suggestion"</span><span class="ot">,</span> <span class="st">"info"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"category"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"correctness"</span><span class="ot">,</span> <span class="st">"design_patterns"</span><span class="ot">,</span> <span class="st">"api_compatibility"</span><span class="ot">,</span> <span class="st">"readability"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"message"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">}</span></span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>            <span class="fu">},</span></span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"file"</span><span class="ot">,</span> <span class="st">"line"</span><span class="ot">,</span> <span class="st">"severity"</span><span class="ot">,</span> <span class="st">"category"</span><span class="ot">,</span> <span class="st">"message"</span><span class="ot">]</span></span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>          <span class="fu">}</span></span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a>        <span class="fu">},</span></span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"summary"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"overall_verdict"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"approved"</span><span class="ot">,</span> <span class="st">"needs_changes"</span><span class="ot">,</span> <span class="st">"requires_discussion"</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a>      <span class="fu">},</span></span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"comments"</span><span class="ot">,</span> <span class="st">"summary"</span><span class="ot">,</span> <span class="st">"overall_verdict"</span><span class="ot">]</span></span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb14-49"><a href="#cb14-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb14-50"><a href="#cb14-50" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"constraints"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb14-51"><a href="#cb14-51" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_steps"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb14-52"><a href="#cb14-52" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tool_calls"</span><span class="fu">:</span> <span class="dv">8</span><span class="fu">,</span></span>
+<span id="cb14-53"><a href="#cb14-53" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_input"</span><span class="fu">:</span> <span class="dv">48000</span><span class="fu">,</span></span>
+<span id="cb14-54"><a href="#cb14-54" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_output"</span><span class="fu">:</span> <span class="dv">4096</span><span class="fu">,</span></span>
+<span id="cb14-55"><a href="#cb14-55" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"timeout_seconds"</span><span class="fu">:</span> <span class="dv">120</span><span class="fu">,</span></span>
+<span id="cb14-56"><a href="#cb14-56" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"cost_budget_usd"</span><span class="fu">:</span> <span class="fl">0.05</span></span>
+<span id="cb14-57"><a href="#cb14-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb14-58"><a href="#cb14-58" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"complexity"</span><span class="fu">:</span> <span class="st">"multi_step"</span></span>
+<span id="cb14-59"><a href="#cb14-59" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 6：任务分发</strong></p>
+<p><code>complexity: "multi_step"</code> → Task Layer 将任务发送给 Workflow Engine。</p>
+<p>Workflow Engine 根据 <code>goal.type: "code_review"</code> 选择 Review Workflow 模板。模板定义了一个 4 步流程：</p>
+<pre class="text"><code>Step 1: 获取 Git Diff → 获取变更文件 diff 和关联调用方文件
+Step 2: 运行 Lint 检查 → 静态代码分析
+Step 3: 运行 SAST 扫描 → 安全漏洞检查
+Step 4: 模型综合审查 → 整合所有工具结果 + 项目规范 → 输出 Review Report</code></pre>
+<p>每一步的输入输出由 Task Schema 的 <code>input_spec</code> 和 <code>output_spec</code> 来约束。Context Layer 根据 Workflow 当前步骤的输入需求构造模型上下文。Output Validation 完成后，结果通过 GitHub API 发布到 PR 评论。</p>
+<p><strong>这个例子的关键启示</strong>：同样的用户请求”帮我看一下这个 PR 有没有问题”，针对不同的 PR 产生了完全不同的任务定义。一个 3 行变量重命名 PR 和一个 165 行架构重构 PR，它们的意图识别结果、边界设置、复杂度判断、分发目标都不同。<strong>这就是 Task Modeling 的核心价值——不是所有”看一下”都是一样的”看一下”。</strong></p>
+</section>
+<section id="小结" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">5.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>Task 不等于 Prompt</strong>——Task 是结构化定义，告诉系统”要做什么”；Prompt 是模型输入，告诉模型”怎么回答”。Task 是 Prompt 的上游，决定了 Prompt 的内容和目标。</p></li>
+<li><p><strong>意图识别（Intent Recognition）把模糊请求变成明确意图</strong>——通过规则匹配、模型分类或混合方法，将用户输入映射到系统已知的任务类型。隐式意图的显式化是关键难点，也是系统间差异化的来源。</p></li>
+<li><p><strong>边界定义（Boundary Definition）防止任务无限扩散</strong>——范围、关注点、行动三个维度的边界约束，让任务的执行范围可控。没有边界的任务是执行时最容易失控的任务。</p></li>
+<li><p><strong>Task Schema 是 Task Layer 的最终输出</strong>——六个核心字段（Goal、Input Spec、Output Spec、Constraints、Complexity 加上 Task ID）构成了一个完整的、可校验、可执行的任务定义。下游的 Workflow Engine、Agent Runtime、Context Layer、Evaluation Layer 都依赖这个 Schema。</p></li>
+<li><p><strong>复杂度判断（Complexity Assessment）决定了执行策略</strong>——简单任务直接调模型（快和省），多步任务用 Workflow（确定性和可观测性），复杂任务用 Agent（灵活性和适应性）。不要把简单任务交给 Agent，也不要把复杂任务强行塞进 Workflow。</p></li>
+<li><p><strong>任务分发（Task Dispatch）是 Task Layer 的最后一步</strong>——根据复杂度把任务路由到合适的执行引擎。执行过程中可以升级（Escalation）或分片（Sharding）以应对边界情况。</p></li>
+</ol>
+<p>现在任务已经定义清楚了，下一章将深入 <strong>Workflow（第 5 章）</strong>——一个任务被定义为”多步”之后，如何通过确定性的步骤序列来可靠地执行它？这是比 Agent 更基础、更常用的执行形态。</p>
+</section>
+<section id="从业者输出" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">5.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 为一个模糊请求设计 Task Schema</strong></p>
+<p>选择你常见的一个用户请求（例如”帮我分析一下这个项目”）。按本章的框架写出它的 Task Schema：Goal 是什么、Input 需要什么、Output 应该长什么样、Constraints 有哪些、Complexity 是什么等级。</p>
+<p><strong>2. 分析你的系统当前是”Prompt 驱动”还是”Task 驱动”</strong></p>
+<p>检查你的系统：用户请求进入后是直接组成 Prompt 发给模型，还是先经过 Task Layer 转换。如果是前者——你能不能在系统中插入一个 Task Parser？不需要一开始就做完整的 Schema 化，先做一个简单的意图分类也能大幅改善后续的上下文构造质量。</p>
+<p><strong>3. 为你的系统建立复杂度判断规则</strong></p>
+<p>回顾过去一周的所有请求，按复杂度分类（Simple / Multi-step / Complex）。你会发现大多数请求其实是 Simple 或 Multi-step。然后检查：这些 Simple 请求是否被路由到了不必要的复杂执行流程？</p>
+<p><strong>4. 检查你的任务边界</strong></p>
+<p>在某个任务执行过程中，是否有过”它怎么做了超出预期的事”的困惑？如果有，说明边界定义不清晰。对照 Scope/Focus/Action 三个维度，补全你的任务边界定义。</p>
+<p><strong>5. 模拟一个 Escalation 场景</strong></p>
+<p>设计一个场景：一个任务最初被分类为 Simple，但执行到一半发现需要工具调用或更多步骤。你的系统应该如何处理这个升级？这需要 Task Layer 和 Workflow/Agent Layer 之间有双向通信的能力（不只是 Task → 执行引擎，还有执行引擎 → Task 的”这个任务比预想的复杂”反馈）。</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-03-request-lifecycle.html" class="pagination-link" aria-label="Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-05-workflow.html" class="pagination-link" aria-label="Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）">
+        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

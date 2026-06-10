@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Chapter 6：Agent 的基本结构（The Basic Structure of an Agent） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-07-agent-runtime.html" rel="next">
+<link href="./chapter-05-workflow.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-06-agent-basics.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">7.1</span> 本章问题</a></li>
+  <li><a href="#背景从确定性-workflow-到自主-agent" id="toc-背景从确定性-workflow-到自主-agent" class="nav-link" data-scroll-target="#背景从确定性-workflow-到自主-agent"><span class="header-section-number">7.2</span> 背景：从确定性 Workflow 到自主 Agent</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">7.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#agent-的定义" id="toc-agent-的定义" class="nav-link" data-scroll-target="#agent-的定义"><span class="header-section-number">7.3.1</span> Agent 的定义</a></li>
+  <li><a href="#agent-八大组件" id="toc-agent-八大组件" class="nav-link" data-scroll-target="#agent-八大组件"><span class="header-section-number">7.3.2</span> Agent 八大组件</a></li>
+  <li><a href="#agent-的八大组件之间的关系" id="toc-agent-的八大组件之间的关系" class="nav-link" data-scroll-target="#agent-的八大组件之间的关系"><span class="header-section-number">7.3.3</span> Agent 的八大组件之间的关系</a></li>
+  <li><a href="#agent-与普通-prompt-的本质区别" id="toc-agent-与普通-prompt-的本质区别" class="nav-link" data-scroll-target="#agent-与普通-prompt-的本质区别"><span class="header-section-number">7.3.4</span> Agent 与普通 Prompt 的本质区别</a></li>
+  </ul></li>
+  <li><a href="#agent-的思维框架选择" id="toc-agent-的思维框架选择" class="nav-link" data-scroll-target="#agent-的思维框架选择"><span class="header-section-number">7.4</span> Agent 的思维框架选择</a>
+  <ul class="collapse">
+  <li><a href="#react思考-行动循环" id="toc-react思考-行动循环" class="nav-link" data-scroll-target="#react思考-行动循环"><span class="header-section-number">7.4.1</span> ReAct：思考-行动循环</a></li>
+  <li><a href="#plan-and-execute先计划后执行" id="toc-plan-and-execute先计划后执行" class="nav-link" data-scroll-target="#plan-and-execute先计划后执行"><span class="header-section-number">7.4.2</span> Plan-and-Execute：先计划，后执行</a></li>
+  <li><a href="#reflexion从经验中学习" id="toc-reflexion从经验中学习" class="nav-link" data-scroll-target="#reflexion从经验中学习"><span class="header-section-number">7.4.3</span> Reflexion：从经验中学习</a></li>
+  <li><a href="#选择决策指南" id="toc-选择决策指南" class="nav-link" data-scroll-target="#选择决策指南"><span class="header-section-number">7.4.4</span> 选择决策指南</a></li>
+  </ul></li>
+  <li><a href="#例子与实践ai-代码审查-agent" id="toc-例子与实践ai-代码审查-agent" class="nav-link" data-scroll-target="#例子与实践ai-代码审查-agent"><span class="header-section-number">7.5</span> 例子与实践：AI 代码审查 Agent</a>
+  <ul class="collapse">
+  <li><a href="#场景" id="toc-场景" class="nav-link" data-scroll-target="#场景"><span class="header-section-number">7.5.1</span> 场景</a></li>
+  <li><a href="#组件初始化" id="toc-组件初始化" class="nav-link" data-scroll-target="#组件初始化"><span class="header-section-number">7.5.2</span> 组件初始化</a></li>
+  <li><a href="#执行过程" id="toc-执行过程" class="nav-link" data-scroll-target="#执行过程"><span class="header-section-number">7.5.3</span> 执行过程</a></li>
+  <li><a href="#最终输出简略" id="toc-最终输出简略" class="nav-link" data-scroll-target="#最终输出简略"><span class="header-section-number">7.5.4</span> 最终输出（简略）</a></li>
+  <li><a href="#这个例子的关键启示" id="toc-这个例子的关键启示" class="nav-link" data-scroll-target="#这个例子的关键启示"><span class="header-section-number">7.5.5</span> 这个例子的关键启示</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">7.6</span> 小结</a></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">7.7</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-06-agent-basics.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">7.1</span> 本章问题</h2>
+<p>“用 Agent 做”——这大概是 2024-2026 年间 LLM 系统设计中最常听到的一句话。但当一个开发团队说”我们在用 Agent”时，他们往往在描述截然不同的东西：</p>
+<ul>
+<li>有人做了个 <code>while True: model.chat()</code> 循环，就说是 Agent</li>
+<li>有人在 System Prompt 里写了”你是一个 AI Agent”，就说是 Agent</li>
+<li>有人接入了 Function Calling，能调用几个工具，就说是 Agent</li>
+<li>有人搭建了完整的规划-执行-观察循环，有状态管理、记忆系统和工具协议——这才是真正的 Agent</li>
+</ul>
+<p>Agent 到底是什么？如果一个普通 Prompt 也能”调用工具”（Function Calling），那 Agent 和 Prompt 的区别在哪里？</p>
+<p>本章回答两个核心问题：</p>
+<ol type="1">
+<li><strong>Agent 到底是什么？</strong></li>
+<li><strong>它和普通 Prompt 有什么区别？</strong></li>
+</ol>
+<p>答案是：<strong>Agent 不是”更聪明的 Prompt”，而是一个包含八个组件的系统架构</strong>。一个真正的 Agent 是一个完整的计算系统——它有目标、有状态、有记忆、有工具、有策略、有执行运行时。Prompt 只是这个系统中 Context 组件的一部分。</p>
+</section>
+<section id="背景从确定性-workflow-到自主-agent" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="背景从确定性-workflow-到自主-agent"><span class="header-section-number">7.2</span> 背景：从确定性 Workflow 到自主 Agent</h2>
+<p>第 5 章结束时，我们建立了一个清晰的认知：当任务的步骤和依赖关系可以预先确定时，用 Workflow。Workflow 提供确定性、可预测性和可观测性——这对于生产系统至关重要。</p>
+<p>但存在另一类任务：<strong>步骤无法预先确定，每一步做什么取决于上一步的结果</strong>。</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 48%">
+<col style="width: 35%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>Workflow（第 5 章）</th>
+<th>Agent（本章）</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>执行路径</td>
+<td>开发者预定义</td>
+<td>模型根据状态动态决定</td>
+</tr>
+<tr class="even">
+<td>决策方式</td>
+<td>代码逻辑（if/else、分支）</td>
+<td>模型推理（“下一步应该做什么”）</td>
+</tr>
+<tr class="odd">
+<td>步骤数量</td>
+<td>固定</td>
+<td>可变（可能 3 步，也可能 30 步）</td>
+</tr>
+<tr class="even">
+<td>工具调用</td>
+<td>系统步骤中硬编码</td>
+<td>模型自主选择工具</td>
+</tr>
+<tr class="odd">
+<td>错误恢复</td>
+<td>预定义降级/重试策略</td>
+<td>模型自主判断如何恢复</td>
+</tr>
+<tr class="even">
+<td>失败模式</td>
+<td>步骤失败 → 降级或终止</td>
+<td>循环失控 / 决策偏差 / 工具误用</td>
+</tr>
+<tr class="odd">
+<td>典型场景</td>
+<td>PR 审查、RAG、文档处理</td>
+<td>复杂分析、Bug 根因定位、架构评估</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键区分</strong>：第 5 章的选择框架（“什么时候用 Workflow，什么时候用 Agent”）已经回答了”要不要用 Agent”的问题。本章不重复这个判断——<strong>本章回答的是”决定了要用 Agent 之后，Agent 内部的结构是什么”</strong>。</p>
+<p>当任务被判定为 <code>complex</code> 时，Task Layer 把任务交给 Agent Runtime。Agent Runtime 不再像 Workflow Engine 那样按预定义步骤执行——它启动一个”思考-行动-观察”循环，每次循环中模型自主决定下一步做什么。</p>
+<p>回到 AI 代码审查助手。前两章的 PR 审查（review-pr-42-user-module-refactor）被 Task Layer 判定为 <code>multi_step</code>，因此走了 Workflow。但当同一个系统接到一个<strong>全项目安全审计</strong>任务时，任务复杂度被判定为 <code>complex</code>——因为安全审计的步骤无法预先确定（审查结果会决定下一步审查哪个模块），需要 Agent 自主决策。本节以这个安全审计场景为例，展示 Agent 的 8 个组件如何工作。</p>
+</section>
+<section id="核心内容" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">7.3</span> 核心内容</h2>
+<section id="agent-的定义" class="level3" data-number="7.3.1">
+<h3 data-number="7.3.1" class="anchored" data-anchor-id="agent-的定义"><span class="header-section-number">7.3.1</span> Agent 的定义</h3>
+<p><strong>Agent（智能体）</strong> 是一个具有明确目标、能够自主感知环境状态、做出决策并执行行动的计算系统。在 LLM 系统的语境中，Agent 的核心是 <strong>LLM 驱动的推理-行动循环</strong>。</p>
+<p>这只是定义。更实用的理解是：</p>
+<pre class="text"><code>Agent ≠ "一个会说话的模型"
+Agent ≠ "一个带 Prompt 的 API 调用"
+Agent ≠ "一个能调工具的聊天框"</code></pre>
+<p>Agent 是一个<strong>系统</strong>——它包含八个关键组件：</p>
+<pre class="text"><code>Agent =
+       Goal（目标）     让 Agent 知道自己要完成什么
+     + State（状态）     让 Agent 知道自己到了哪一步
+     + Context（上下文）  让 Agent 看到当前世界的全貌
+     + Memory（记忆）    让 Agent 记住过去做过什么
+     + Tools（工具）     让 Agent 能对外部世界产生影响
+     + Policy（策略）    让 Agent 决定下一步做什么的规则
+     + LLM（模型）       让 Agent 能推理、能生成、能理解
+     + Runtime（运行时）  让 Agent 能真正跑起来</code></pre>
+<p>这八个组件缺一不可。缺少任何一个，你得到的不是一个 Agent，而是一个<strong>残缺的系统</strong>：</p>
+<pre class="text"><code>没有 Goal         → 一个无目的的对话模型
+没有 State        → 一个不知道自己进行到哪一步的循环
+没有 Context      → 一个只看得到当前消息的盲人
+没有 Memory       → 一个做一步忘一步的失忆者
+没有 Tools        → 一个只能说话不能行动的评论家
+没有 Policy       → 一个没有行为准则的随机决策者
+没有 LLM          → 一个没有推理能力的执行引擎
+没有 Runtime      → 一个永远不会被执行的架构蓝图</code></pre>
+</section>
+<section id="agent-八大组件" class="level3" data-number="7.3.2">
+<h3 data-number="7.3.2" class="anchored" data-anchor-id="agent-八大组件"><span class="header-section-number">7.3.2</span> Agent 八大组件</h3>
+<section id="goal目标" class="level4" data-number="7.3.2.1">
+<h4 data-number="7.3.2.1" class="anchored" data-anchor-id="goal目标"><span class="header-section-number">7.3.2.1</span> 1. Goal（目标）</h4>
+<p><strong>是什么</strong>：Goal 是 Agent 存在的理由。它是一个明确的任务目标，定义了”完成什么才算成功”。</p>
+<p><strong>解决什么问题</strong>：没有 Goal 的 Agent 像一个没有目的地的探险者——它可能走得很远，但永远到不了正确的地方。一个完整的 Goal 包含：</p>
+<pre class="text"><code>Goal =
+  Mission（任务描述）     + 
+  Success Criteria（成功标准） +
+  Termination Condition（终止条件）</code></pre>
+<p><strong>Mission</strong> 定义了”要做什么”——不是模糊的”分析代码”，而是”全面分析这个项目的安全风险，输出一个按严重程度排序的漏洞清单，每个漏洞附带修复建议”。</p>
+<p><strong>Success Criteria</strong> 定义了”什么算做好了”。例如： - 覆盖了项目所有关键模块 - 每个安全风险都有证据链（代码位置 + 攻击路径） - 修复建议可执行且有优先级</p>
+<p><strong>Termination Condition</strong> 定义了”什么时候停止”。Agent 需要知道自己什么时候可以停下来——而不是一直分析下去。终止条件可能是： - 任务完成（所有模块都已分析） - 资源耗尽（Token 预算用完、超时） - 遇到不可逾越的障碍（关键工具不可用） - 需要人类介入（碰到需要人工判断的问题）</p>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：Task Schema 中的 goal 字段（来自 Task Layer）
+输出：Agent 内部的一个不可变常量，所有组件共用</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p>Goal 的明确程度是双刃剑。<strong>Goal 越明确，Agent 的执行效率越高，但灵活性越低</strong>——一个严格定义了”只检查 SQL 注入”的 Goal，会让 Agent 在遇到 XSS 漏洞时选择忽略。反之，一个过于宽泛的 Goal（“分析所有安全问题”）可能导致 Agent 在广度上分散注意力。</p>
+<p><strong>实践经验</strong>：在 Task Layer 中设置一个适中的 Goal 边界，允许 Agent 在边界内自主决策，但限制其不要越界。如果 Agent 在任务中发现需要超出原 Goal 范围的工作，它应该”请求扩展”而不是”自主扩展”。</p>
+</section>
+<section id="state状态" class="level4" data-number="7.3.2.2">
+<h4 data-number="7.3.2.2" class="anchored" data-anchor-id="state状态"><span class="header-section-number">7.3.2.2</span> 2. State（状态）</h4>
+<p><strong>是什么</strong>：State 是 Agent 当前所处位置的全景快照。它记录了”我已经完成了什么”、“我还有什么没做”、“我现在拥有什么信息”。</p>
+<p><strong>解决什么问题</strong>：Agent 不是一次模型调用——它是一个多步骤的执行过程。每一步之间，Agent 需要知道自己的进度和上下文发生了哪些变化。没有 State，Agent 就是一个”每次从头开始思考”的循环——既无效率，也无连续性。</p>
+<p><strong>State 的核心字段</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> AgentState:</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    task: TaskSchema              <span class="co"># 原始任务定义</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    step_count: <span class="bu">int</span>               <span class="co"># 当前步数</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    completed_items: <span class="bu">list</span>[<span class="bu">str</span>]    <span class="co"># 已完成的分析项</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    pending_items: <span class="bu">list</span>[<span class="bu">str</span>]      <span class="co"># 待完成的分析项</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    current_observation: <span class="bu">str</span>      <span class="co"># 当前观察结果</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    accumulated_findings: <span class="bu">list</span>    <span class="co"># 积累的发现</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    errors: <span class="bu">list</span>[AgentError]      <span class="co"># 执行中的错误</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    resource_usage: <span class="bu">dict</span>          <span class="co"># Token 消耗、耗时等</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    termination_reason: <span class="bu">str</span>       <span class="co"># 终止时的原因</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：初始 State（基于 Goal 初始化）+ 每一步执行后的更新
+输出：每一步 Policy 做决策时的输入</code></pre>
+<p><strong>State 的流转</strong>：</p>
+<pre class="text"><code>初始状态：state = { task: TaskSchema, step_count: 0, ... }
+                ↓
+Step 1 执行 → State Update: state.completed_items += ["分析模块 A"]
+                ↓
+Step 2 执行 → State Update: state.accumulated_findings += [发现 SQL 注入]
+                ↓
+...（直到终止条件满足）</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p><strong>State 的粒度</strong>：State 应该详细到什么程度？太细→每一步都要花 Token 来读取和更新；太粗→Agent 无法做出精确决策。好的实践是：<strong>State 只记录对下一步决策有影响的信息</strong>。Agent 不需要知道”我第 3 步花了 1.2 秒”——这对决策没有影响。但 Agent 需要知道”我已经分析了 auth 模块的安全风险”——这决定了下一步是否还需要分析它。</p>
+<p><strong>State 的持久化</strong>：长时间运行的 Agent（小时级）需要把 State 持久化到外部存储，而不是仅仅保存在内存中。否则系统一旦重启，Agent 会丢失所有进度。</p>
+</section>
+<section id="context上下文" class="level4" data-number="7.3.2.3">
+<h4 data-number="7.3.2.3" class="anchored" data-anchor-id="context上下文"><span class="header-section-number">7.3.2.3</span> 3. Context（上下文）</h4>
+<p><strong>是什么</strong>：Context 是每一轮循环中，Agent 发送给 LLM 的全部信息。它是 Agent 在当前步骤中”看到的世界”。</p>
+<p><strong>解决什么问题</strong>：一个”普通 Prompt”把固定的 system instruction + 用户输入发给模型，然后等待回答。Agent 的 Context 要复杂得多——它需要动态包含当前 State、历史记忆、工具调用结果、以及最新的观察。</p>
+<p><strong>Context 的结构</strong>：</p>
+<pre class="text"><code>Agent Context =
+    System Instruction（系统指令：角色 + 行为规则）
+  + Goal（当前任务目标）
+  + Current State（当前状态：已完成的、待完成的）
+  + Memory History（历史记忆：过去的行动和结果）
+  + Tool Descriptions（可用的工具列表和调用方式）
+  + Latest Observation（最新的观察：工具返回了什么）
+  + Output Format（期望的输出格式）</code></pre>
+<p><strong>和”普通 Prompt”的区别</strong>：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>普通 Prompt</th>
+<th>Agent Context</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>内容</td>
+<td>固定指令 + 用户输入</td>
+<td>动态组装（状态 + 记忆 + 观察）</td>
+</tr>
+<tr class="even">
+<td>长度</td>
+<td>相对固定</td>
+<td>随步骤增加而增长</td>
+</tr>
+<tr class="odd">
+<td>结构</td>
+<td>自由文本</td>
+<td>结构化分段（每个部分有明确角色）</td>
+</tr>
+<tr class="even">
+<td>动态性</td>
+<td>每次调用都是独立的</td>
+<td>前后步骤共享同一个上下文演进过程</td>
+</tr>
+<tr class="odd">
+<td>消费方</td>
+<td>一次模型调用</td>
+<td>多轮循环中的每一步</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键洞察</strong>：Agent 的每一轮循环中，Context 都在增长——新的工具调用结果被追加、新的观察被记录。Context 的管理（不让它无限膨胀、不让它丢失关键信息）是 Agent 系统设计中最困难的问题之一。这个问题的完整讨论在第 12 章（Context Compression）。</p>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：State + Memory + Tool Results + Latest Observation
+输出：一个结构化的消息列表（messages），发送给 LLM</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p>Context 的完整性和长度之间存在根本性矛盾。Context 越完整，Agent 的决策就越准确；但 Context 越长，Token 消耗越高、模型延迟越大、注意力越分散。Context Engineering（第三部分）会详细讨论这个问题。</p>
+</section>
+<section id="memory记忆" class="level4" data-number="7.3.2.4">
+<h4 data-number="7.3.2.4" class="anchored" data-anchor-id="memory记忆"><span class="header-section-number">7.3.2.4</span> 4. Memory（记忆）</h4>
+<p><strong>是什么</strong>：Memory 是 Agent 跨步骤保持信息的能力。它不同于 Context——Context 是”当前步骤看到的”，Memory 是”从之前步骤保留下来以备后续使用的”。</p>
+<p><strong>解决什么问题</strong>：模型本身没有”记忆”——每次模型调用都是独立的。Agent 通过把过去的信息放到当前 Context 中来模拟记忆。但”把所有历史都放进 Context”在步骤增多时会变得不可行（Token 超限、成本爆炸）。Memory 解决的是”如何在有限空间里保留最有价值的信息”。</p>
+<p><strong>Memory 的三种形态</strong>：</p>
+<p><strong>短期记忆（Short-term Memory）</strong>：最近几步的执行记录。通常以完整的消息历史存在。适用于步骤在 10 步以内的短任务。</p>
+<p><strong>工作记忆（Working Memory）</strong>：当前任务中积累的关键信息——已经发现的安全问题、待分析的模块列表、尚未解决的疑惑。这是 Agent 当前”在思考的内容”，需要精确保留。</p>
+<p><strong>长期记忆（Long-term Memory）</strong>：跨任务的知识积累。例如项目的架构信息、常见安全漏洞模式、上次审查的结论。长期记忆通常存储在外部的向量数据库或结构化存储中，需要时检索。</p>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：每一步执行后产生的新的观察和结论
+输出：在每一步 Context 构建时，Memory 被检索并注入</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p><strong>记忆的精度 vs 压缩率</strong>：精确记忆每一条历史记录（高精度）需要大量 Token；用摘要压缩历史（高压缩率）可能丢失细节。不同的任务需要不同的记忆策略——安全审计需要精确记忆（每一行代码都要审查），而架构分析可以用摘要（只关心整体结论）。</p>
+<p><strong>哪些信息进入 Memory 而不是 Context</strong>：不是所有信息都值得进入长期记忆。一条经验法则是：<strong>会影响到未来决策的信息才进入记忆</strong>。“第 3 步分析完成”是 State 的事，不进入记忆。“发现了一个严重漏洞，未来分析其他模块时需要参考这个发现模式”——这个信息进入记忆。</p>
+</section>
+<section id="tools工具" class="level4" data-number="7.3.2.5">
+<h4 data-number="7.3.2.5" class="anchored" data-anchor-id="tools工具"><span class="header-section-number">7.3.2.5</span> 5. Tools（工具）</h4>
+<p><strong>是什么</strong>：Tools 是 Agent 能与外部世界交互的接口。没有工具，Agent 只是一个”会说话的模型”——它能分析问题、给出建议，但不能执行任何实际操作。</p>
+<p><strong>解决什么问题</strong>：一个安全审查 Agent 需要分析代码——它需要工具来读取文件、搜索代码模式、运行静态分析、查询漏洞数据库。没有这些工具，Agent 只能基于自己的训练数据（可能过时、可能不准确）给出泛泛的建议。</p>
+<p><strong>工具的形态</strong>：</p>
+<pre class="text"><code>Tool =
+    Name（工具名称：get_file_content）
+  + Description（描述：读取指定文件的完整内容）
+  + Input Schema（输入参数：file_path, start_line, end_line）
+  + Output Schema（输出格式：文件内容字符串）
+  + Permission（权限：只读 / 写入 / 管理）</code></pre>
+<p><strong>Agent 中的工具分类</strong>：</p>
+<pre class="text"><code>文件工具：     read_file, search_files, list_directory
+代码工具：     grep_code, read_function, get_code_structure
+网络工具：     fetch_url, search_web, query_api
+分析工具：     run_linter, static_analysis, get_dependencies
+存储工具：     save_finding, query_knowledge_base
+通信工具：     notify_human, ask_clarification</code></pre>
+<p><strong>工具调用的过程</strong>（第 8 章完整讨论）：</p>
+<pre class="text"><code>Agent 推理 → 决定调用 tool_a(params)
+         ↓
+Runtime 根据 Tool Schema 格式化调用请求
+         ↓
+将调用请求发给 LLM 的 tool calling API
+         ↓
+LLM 返回 tool call 指令
+         ↓
+Runtime 执行实际工具调用
+         ↓
+工具返回结果
+         ↓
+结果注入 Context
+         ↓
+Agent 继续推理...</code></pre>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：Agent 决定调用的工具名 + 参数（由 LLM 输出）
+输出：工具执行结果（结构化数据或错误信息），注入到下一步 Context</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p><strong>工具的多 vs 精</strong>：给 Agent 越多工具，它就越灵活，但也越容易选错工具。10 个精心设计的工具比 50 个工具更有效。一个常见的错误是把所有可能的 API 都注册为工具——Agent 花了大量 Token 在”选择正确的工具”上，而不是”完成目标”。</p>
+<p><strong>工具的失败模式</strong>：工具可能失败（超时、返回错误、数据不完整）。Agent 需要能处理工具失败——重试、降级、或改变策略。这要求工具的返回值包含清晰的错误信息，而不是静默失败。</p>
+</section>
+<section id="policy行动策略" class="level4" data-number="7.3.2.6">
+<h4 data-number="7.3.2.6" class="anchored" data-anchor-id="policy行动策略"><span class="header-section-number">7.3.2.6</span> 6. Policy（行动策略）</h4>
+<p><strong>是什么</strong>：Policy 是 Agent 决定”下一步做什么”的规则。它是 Agent 的”大脑皮层”——定义了 Agent 如何分析当前状态、如何选择行动、如何评估结果。</p>
+<p><strong>解决什么问题</strong>：Agent 不是一个”模型自动会做的事情”。没有 Policy，一个 Agent 就是一个”无限循环的模型调用”——每次调用都一样，只是 Context 不同。Policy 决定了 Agent 是否、以及如何<strong>思考</strong>。</p>
+<p><strong>三种主流 Policy</strong></p>
+<p><strong>ReAct（Reasoning + Acting，思考-行动循环）</strong></p>
+<p>ReAct 是最基础的 Agent Policy。每一步 Agent 先”思考”（reasoning），然后”行动”（acting），然后”观察”（observation），循环直到任务完成。</p>
+<pre class="text"><code>ReAct 循环：
+  Step 1: Thought（思考当前情况，决定下一步做什么）
+  Step 2: Action（执行一个行动——可能是工具调用，可能是回答）
+  Step 3: Observation（观察行动结果）
+  Step 4: 回到 Step 1（继续思考）
+  ...直到 Agent 决定给出 Final Answer</code></pre>
+<p><strong>结构</strong>：</p>
+<pre class="text"><code>Input: "全面分析这个项目的安全风险"
+  Thought: "我需要先了解项目的整体结构。先看看项目目录。"
+  Action: list_directory("/app")
+  Observation: ["src/", "config/", "docker-compose.yml", "requirements.txt"]
+                              ↓
+  Thought: "项目使用 Python。我需要分析 src/ 目录。先从入口开始。"
+  Action: read_file("src/main.py")
+  Observation: "Flask app, 有 5 个路由: /login, /user, /search, /admin, /api"
+                              ↓
+  Thought: "登录和搜索路由可能存在安全风险。先查看 login 路由的实现。"
+  Action: read_function("src/main.py", "login")
+  Observation: "使用 raw SQL 拼接..."（发现 SQL 注入）
+                              ↓
+  Thought: "确认 SQL 注入漏洞。记录为 finding。继续检查 search 路由。"
+  ...
+         ↓
+  Final Answer: "发现 3 个安全漏洞：1. SQL 注入（/login）..."</code></pre>
+<p>ReAct 的特性：<strong>每次只做一步，每一步都思考</strong>。简单直接，适合步骤不太多的任务（10-20 步以内）。</p>
+<p><strong>Plan-and-Execute（计划-执行模式）</strong></p>
+<p>Plan-and-Execute 把 Agent 的过程分为两个阶段：先制定一个完整计划，然后按计划执行。</p>
+<pre class="text"><code>Phase 1: Plan（计划）
+  模型分析 Goal，制定一个多步骤计划
+  Plan:
+    Step 1: 收集项目信息（目录结构、配置文件、依赖）
+    Step 2: 分析认证模块（login, register, token）
+    Step 3: 分析数据访问层（SQL 查询、ORM 使用）
+    Step 4: 分析 API 路由（输入验证、权限检查）
+    Step 5: 输出综合报告
+
+Phase 2: Execute（执行）
+  按计划执行每一步，可能需要调整
+  Step 1: list_directory, read_config → 完成
+  Step 2: read_file, grep_code → 发现 /login 有 SQL 注入
+  Step 3: read_file → 发现 ORM 使用一致，无额外风险
+  Step 4: read_file → 发现 /admin 缺少权限检查
+  Step 5: 汇总所有发现 → 输出最终报告</code></pre>
+<p>Plan-and-Execute 的特性：<strong>先想好再做</strong>。适合长任务（20+ 步）或需要全局视角的任务——Agent 在开始执行之前已经了解了整体图景。</p>
+<p><strong>优势和风险</strong>：计划让 Agent 的执行路径更清晰，每一步都知道自己在计划中的位置。但计划可能不准确——Agent 可能在制定计划时遗漏了关键步骤，导致执行中发现计划不够用。好的 Plan-and-Execute 实现允许 Agent 在执行过程中修改计划。</p>
+<p><strong>Reflexion（反思模式）</strong></p>
+<p>Reflexion 在 ReAct 的基础上增加了一个”反思”阶段：Agent 在多次尝试后，分析自己的失败模式，调整后续策略。</p>
+<pre class="text"><code>Reflexion 的三种粒度：
+
+Reflexion Level 1: 步骤级反思
+  Thought: "我试了直接读取文件，但文件太大导致 Token 超限。
+           下次我应该先读取文件头部，确认需要的内容在什么位置。"
+
+Reflexion Level 2: 任务级反思
+  Task: "全面分析项目安全风险"
+  Reflection after 10 steps:
+    "我已经分析了 auth 和 data 模块，发现主要风险集中在用户输入处理。
+    剩余模块（admin, search）与用户输入相关度低，分析优先级应降低。
+    我应该花更多时间在验证已知漏洞的可利用性上。"
+
+Reflexion Level 3: 跨任务反思（需要长期记忆）
+  "上次分析 Python 项目时，我花了太多时间在配置文件的审查上。
+    经验表明配置文件的安全风险通常较低。这次我应该优先分析代码逻辑。"</code></pre>
+<p>Reflexion 的特性：<strong>会学习的 Agent</strong>。Reflexion 让 Agent 不只是”做任务”，还能”优化做任务的方式”。但 Reflexion 需要额外的 Token（每次反思都是一次模型调用），且可能矫枉过正——从过去的错误中学到错误的”经验”。</p>
+<p><strong>如何选择 Policy</strong></p>
+<pre class="text"><code>任务长度：
+  &lt; 10 步    → ReAct（简单直接，每一步思考）
+  10-30 步   → Plan-and-Execute（需要全局规划）
+  &gt; 30 步    → Plan-and-Execute + 阶段性 Reflexion
+
+任务复杂度：
+  单维度（只检查 SQL 注入）       → ReAct
+  多维度（检查安全 + 性能 + 架构）  → Plan-and-Execute（按维度分阶段）
+
+失败容忍度：
+  高（错了可以重来） → ReAct（快速迭代）
+  低（浪费 Token）   → Plan-and-Execute（减少无效步骤）
+
+环境变化：
+  稳定（工具行为可预测）        → Plan-and-Execute
+  不稳定（工具可能失败/超时）    → ReAct + Reflexion（灵活应对变化）</code></pre>
+<p><strong>核心原则</strong>：不要默认使用最复杂的 Policy。<strong>从 ReAct 开始</strong>——它是通用性最好、实现最简单的 Policy。只有当 ReAct 的效果不够时（步骤过多导致 Context 爆炸、缺少全局视角导致决策短视），再升级到 Plan-and-Execute 或 Reflexion。</p>
+</section>
+<section id="llm模型" class="level4" data-number="7.3.2.7">
+<h4 data-number="7.3.2.7" class="anchored" data-anchor-id="llm模型"><span class="header-section-number">7.3.2.7</span> 7. LLM（模型）</h4>
+<p><strong>是什么</strong>：LLM 是 Agent 的”大脑”——所有推理、决策、内容生成的核心引擎。</p>
+<p><strong>解决什么问题</strong>：Agent 的每一步行动选择都依赖于模型的能力。模型决定了 Agent 的天花板——一个弱模型无法做出复杂的多步推理，一个强模型可以处理更复杂的任务。</p>
+<p><strong>Agent 对 LLM 的特殊要求</strong>：</p>
+<pre class="text"><code>推理能力（Reasoning）：    是否能进行多步推理和因果分析
+工具调用（Tool Calling）：  是否能准确生成工具调用格式
+上下文长度（Context Length）：能处理多长的输入
+指令遵循（Instruction Following）：是否能准确执行 Policy 规则
+结构化输出（Structured Output）：是否能输出符合 Schema 的响应
+一致性（Consistency）：     同样的输入是否给出类似的输出</code></pre>
+<p><strong>Agent 中的模型选择</strong>：</p>
+<pre class="text"><code>任务简单、步骤少 → 小型模型（如 GPT-4o-mini、Claude Haiku）
+  - 低成本、低延迟
+  - 适合 ReAct 中不需要精确推理的步骤
+
+任务复杂、步骤多 → 大型模型（如 GPT-4o、Claude Sonnet）
+  - 高推理能力
+  - 适合规划、反思、复杂决策
+
+混合使用（最常用）→ 小模型做简单步骤，大模型做复杂决策
+  - Plan-and-Execute 中的计划阶段 → 大模型
+  - 执行阶段的简单工具调用 → 小模型
+  - Reflexion 的反思阶段 → 大模型</code></pre>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：Context Assembly 输出的消息列表
+输出：模型响应（包含工具调用指令、或自然语言回复、或结构化数据）</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<p><strong>模型是 Agent 的最大成本</strong>。每一步 Agent 循环都至少调用一次模型（有些 Policy 如 Reflexion 需要多次调用）。一个 30 步的 Agent 任务，如果每一步都调用顶级模型，成本可能在 $1-5 甚至更高。混合模型策略是控制成本的关键。</p>
+<p><strong>模型是 Agent 的最大风险</strong>。Agent 的每一步都依赖模型能力——模型一个”错误的推理”可能导致 Agent 走向完全错误的方向。而 Workflow 中，模型只在一个步骤中被调用，其他步骤由确定性的代码控制。这是 Agent 比 Workflow 更脆弱的核心原因。</p>
+</section>
+<section id="runtime运行时" class="level4" data-number="7.3.2.8">
+<h4 data-number="7.3.2.8" class="anchored" data-anchor-id="runtime运行时"><span class="header-section-number">7.3.2.8</span> 8. Runtime（运行时）</h4>
+<p><strong>是什么</strong>：Runtime 是支撑 Agent 运行的执行环境。它负责管理组件之间的交互、执行循环的执行、资源的分配和释放。</p>
+<p><strong>解决什么问题</strong>：Agent 的八个组件不是独立存在的——它们需要通过一个执行环境协调工作。Runtime 就是那个”让所有组件跑起来”的引擎。</p>
+<p><strong>Runtime 的核心职责</strong>：</p>
+<pre class="text"><code>Runtime 职责：
+  1. Agent 初始化
+     读取 Task Schema 创建 Agent 实例
+     初始化 State、加载 Tool 列表、设置 Goal
+
+  2. 执行循环管理
+     循环: 构造 Context → 调用 LLM → 解析响应 → 执行行动 → 更新 State
+     处理 Policy 的指令（ReAct、Plan-and-Execute 等模式切换）
+
+  3. 工具调用管理
+     接收 LLM 的工具调用请求 → 执行工具 → 注入结果
+     处理工具失败、超时、权限检查
+
+  4. 资源管理
+     Token 预算跟踪、步骤计数、超时控制
+     当资源超限时触发终止逻辑
+
+  5. 中断与恢复
+     持久化 State 和 Memory
+     支持 Agent 执行中途暂停和重启
+
+  6. 停止条件判断
+     检查 Goal 的 Termination Condition
+     检查资源约束是否耗尽
+     检查是否遇到不可恢复的错误
+
+  7. 输出组装
+     当 Agent 决定给出 Final Answer 时，组装最终输出
+     输出格式校验和 Schema 验证</code></pre>
+<p><strong>运行时不只是”循环”</strong>：很多”Agent 框架”把一个简单的 while 循环封装一下就叫做 Runtime。但这远远不够。真正的 Runtime 需要管理状态、工具、记忆、资源、错误、中断——一个完整的执行引擎。第 7 章会深入讨论 Runtime 的具体设计和实现。</p>
+<p><strong>输入/输出</strong>：</p>
+<pre class="text"><code>输入：Task Schema（来自 Task Layer）
+输出：Agent 执行结果（符合 Output Spec 的结构化数据）</code></pre>
+</section>
+</section>
+<section id="agent-的八大组件之间的关系" class="level3" data-number="7.3.3">
+<h3 data-number="7.3.3" class="anchored" data-anchor-id="agent-的八大组件之间的关系"><span class="header-section-number">7.3.3</span> Agent 的八大组件之间的关系</h3>
+<p>八个组件不是并列的——它们之间存在明确的依赖关系：</p>
+<pre class="text"><code>        Goal（任务目标）
+          │
+          ▼
+        Policy（行动策略：用什么方式执行）
+          │
+          ├── State（当前状态） ←──→ Memory（历史记忆）
+          │     │                         │
+          │     ▼                         │
+          │  Context（当前步骤的输入）──────┘
+          │     │
+          │     ▼
+          │    LLM（推理引擎）
+          │     │
+          │     ▼
+          ├── Tools（工具：行动的执行端）
+          │
+          └── Runtime（执行引擎：让一切跑起来）</code></pre>
+<p><strong>Goal 是起点</strong>——没有目标，Agent 就没有存在的理由。</p>
+<p><strong>Policy 是策略层</strong>——它定义了”如何根据 Goal 和 State 决定下一步”。</p>
+<p><strong>State、Memory、Context 是信息层</strong>——它们为 Policy 提供决策所需的信息。</p>
+<p><strong>LLM 是推理层</strong>——它接收 Context，执行 Policy 定义的思考过程，输出决策。</p>
+<p><strong>Tools 是行动层</strong>——决策的结果通过工具影响外部世界。</p>
+<p><strong>Runtime 是基础设施</strong>——它让所有组件协同工作。</p>
+</section>
+<section id="agent-与普通-prompt-的本质区别" class="level3" data-number="7.3.4">
+<h3 data-number="7.3.4" class="anchored" data-anchor-id="agent-与普通-prompt-的本质区别"><span class="header-section-number">7.3.4</span> Agent 与普通 Prompt 的本质区别</h3>
+<p>现在我们可以回到本章开头的问题：Agent 和普通 Prompt 有什么区别？</p>
+<pre class="text"><code>普通 Prompt：
+  System Prompt + User Input → Model → Text Output
+
+Agent：
+  Goal + State + Context + Memory + Tools
+    + Policy(ReAct/Plan-and-Execute/Reflexion)
+    + LLM + Runtime
+  → 多步骤循环
+  → 最终输出</code></pre>
+<p>两者的区别不是”Agent 用了更强的模型”或”Agent 的 Prompt 写得更好”——这是<strong>结构性的本质区别</strong>：</p>
+<pre class="text"><code>普通 Prompt                          Agent
+─────────────────────────            ─────────────────────────
+单次模型调用                          多步循环执行
+无状态（每次调用独立）                  维护 State 和 Memory
+只能生成文本                           可以调用工具
+不决定自己的行为路径                     自主选择每一步做什么
+没有终止条件                           有明确的 Goal 和 Termination</code></pre>
+<p>一个”带 Function Calling 的 Prompt”不等于 Agent。Function Calling 只是一个工具调用能力——Agent 需要在这个能力之上构建完整的推理-行动循环。</p>
+</section>
+</section>
+<section id="agent-的思维框架选择" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="agent-的思维框架选择"><span class="header-section-number">7.4</span> Agent 的思维框架选择</h2>
+<p>有一个常见的误解：Agent 的”思维框架”就是 Policy。实际上，Policy 是抽象层次更高的概念，它决定了 Agent 的整体行为模式。这里讨论三种经过验证的思维框架（Policy 的具体实现模式）。</p>
+<section id="react思考-行动循环" class="level3" data-number="7.4.1">
+<h3 data-number="7.4.1" class="anchored" data-anchor-id="react思考-行动循环"><span class="header-section-number">7.4.1</span> ReAct：思考-行动循环</h3>
+<p>ReAct 的核心思想是：<strong>每个步骤都要思考</strong>。Agent 不会盲目行动——每次行动之前，它都会分析当前情况、考虑可能的选项、选择最佳方案。</p>
+<p><strong>实现结构</strong>：</p>
+<pre class="text"><code>System: "你是安全分析 Agent。思考当前情况，然后行动。"
+User:   "分析这个项目的安全风险"
+
+Round 1:
+  Assistant: 
+    {
+      "thought": "我需要先了解项目结构，看看有哪些入口点",
+      "action": {
+        "tool": "read_file",
+        "params": {"path": "src/main.py"}
+      }
+    }
+
+Round 2 (after tool result):
+  Assistant:
+    {
+      "thought": "src/main.py 有 Flask 路由 /login 和 /search。
+                  先检查 login 是否有 SQL 注入风险。",
+      "action": {
+        "tool": "grep_code",
+        "params": {"pattern": "SELECT .* WHERE", "path": "src/"}
+      }
+    }</code></pre>
+<p><strong>什么时候用 ReAct</strong>： - 步骤在 10 步以内 - 每一步的选择依赖于上一步的精确结果 - 任务不需要全局规划（每一步做好就够了）</p>
+<p><strong>什么时候不用</strong>： - 步骤超过 15 步（Context 太长，Agent 可能丢失早期信息） - 任务需要全局视角才能做决定（如”先规划再执行”更合适）</p>
+</section>
+<section id="plan-and-execute先计划后执行" class="level3" data-number="7.4.2">
+<h3 data-number="7.4.2" class="anchored" data-anchor-id="plan-and-execute先计划后执行"><span class="header-section-number">7.4.2</span> Plan-and-Execute：先计划，后执行</h3>
+<p><strong>实现结构</strong>：</p>
+<pre class="text"><code>Phase 1: Plan
+  Assistant:
+    {
+      "plan": [
+        {"step": 1, "action": "扫描项目目录结构", "goal": "了解项目模块组成"},
+        {"step": 2, "action": "分析认证模块", "goal": "检查身份验证和授权"},
+        {"step": 3, "action": "分析数据存储模块", "goal": "检查数据访问安全"},
+        {"step": 4, "action": "分析 API 路由", "goal": "检查输入验证"},
+        {"step": 5, "action": "汇总报告", "goal": "输出完整安全评估"}
+      ]
+    }
+
+Phase 2: Execute
+  Step 1: ✓ 扫描完成 → 发现 4 个模块
+  Step 2: ✓ 认证模块 → 发现 Token 硬编码（严重）
+  Step 3: ...（按计划执行，必要时调整）</code></pre>
+<p><strong>什么时候用 Plan-and-Execute</strong>： - 步骤在 10-30 步 - 任务有明显的层次结构（可以按模块/维度分阶段） - 全局视角对决策有帮助</p>
+<p><strong>什么时候不用</strong>： - 任务路径完全不可预测（制定了计划也无法执行） - 环境变化快（计划很快过时）</p>
+<p><strong>关键设计</strong>：好的 Plan-and-Execute 实现允许在 Phase 2 中修改计划。“发现了 Token 硬编码，这是一个严重问题，我需要新增一步来分析它的影响范围”——Agent 应该能这样做。</p>
+</section>
+<section id="reflexion从经验中学习" class="level3" data-number="7.4.3">
+<h3 data-number="7.4.3" class="anchored" data-anchor-id="reflexion从经验中学习"><span class="header-section-number">7.4.3</span> Reflexion：从经验中学习</h3>
+<p>Reflexion 不是替代 ReAct 或 Plan-and-Execute——它是<strong>叠加</strong>在它们之上的反思层。</p>
+<p><strong>结构</strong>：</p>
+<pre class="text"><code>Step N: Agent 执行行动
+Step N+1: Agent 发现行动结果不理想（工具超时、推理错误）
+Step N+2: Agent 反思
+  "我选择了 read_file 来获取大文件内容，但文件太大导致 Token 超限。
+  下次我应该先用 head_file 读取文件头部确定内容位置。"
+Step N+3: Agent 调整策略继续执行</code></pre>
+<p><strong>Reflexion 的触发时机</strong>： - 工具调用失败后 - 模型推理结果自相矛盾时 - 完成一个子任务后（阶段性总结） - 整体任务完成后（回顾性反思）</p>
+<p><strong>什么时候用 Reflexion</strong>： - 任务需要高精度（反思可以减少错误） - 任务环境有噪声（工具可能不稳定） - Agent 在同类任务上反复执行（反思积累为长期记忆）</p>
+<p><strong>什么时候不用</strong>： - Token 预算紧张（每次反思都需要模型调用） - 任务简单且直截了当（反思的收益 &lt; 成本）</p>
+</section>
+<section id="选择决策指南" class="level3" data-number="7.4.4">
+<h3 data-number="7.4.4" class="anchored" data-anchor-id="选择决策指南"><span class="header-section-number">7.4.4</span> 选择决策指南</h3>
+<pre class="text"><code>你的 Agent 步骤大概多少？
+  ├─ &lt; 10 步 → ReAct（简单高效）
+  ├─ 10-30 步 → Plan-and-Execute（需要全局规划）
+  └─ &gt; 30 步 → Plan-and-Execute + 阶段性 Reflexion
+
+你的任务需不需要全局视角？
+  ├─ 不需要（每步独立决策） → ReAct
+  └─ 需要（决策依赖全局理解） → Plan-and-Execute
+
+你的 Agent 需要从错误中学习吗？
+  ├─ 不需要（错误容忍度高） → 不叠加 Reflexion
+  └─ 需要（高精度要求） → 叠加 Reflexion
+
+你的 Token 预算？
+  ├─ 充足 → 可以用 Plan-and-Execute + Reflexion
+  └─ 紧张 → 从 ReAct 开始，必要时才升级</code></pre>
+<p><strong>最重要的原则</strong>: ⚠️ <strong>从 ReAct 开始。</strong> 大多数 Agent 任务用 ReAct 就能解决。Plan-and-Execute 和 Reflexion 只在需要时才引入。不要在一开始就搭建一个复杂的 Plan-and-Execute + Reflexion 系统——你很可能发现 ReAct 已经够用了。</p>
+</section>
+</section>
+<section id="例子与实践ai-代码审查-agent" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="例子与实践ai-代码审查-agent"><span class="header-section-number">7.5</span> 例子与实践：AI 代码审查 Agent</h2>
+<p>现在用一个完整的例子展示八个组件如何协同工作。</p>
+<section id="场景" class="level3" data-number="7.5.1">
+<h3 data-number="7.5.1" class="anchored" data-anchor-id="场景"><span class="header-section-number">7.5.1</span> 场景</h3>
+<p>Task Layer 输出一个 <code>complex</code> 任务：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"task_id"</span><span class="fu">:</span> <span class="st">"security-audit-full-project-20260610"</span><span class="fu">,</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"goal"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"security_audit"</span><span class="fu">,</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"全面分析项目架构中的安全风险，输出按严重程度排序的漏洞列表"</span><span class="fu">,</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"success_criteria"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>      <span class="st">"覆盖所有可执行代码模块（src/ 下所有文件）"</span><span class="ot">,</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>      <span class="st">"每个安全风险附带代码位置和入侵路径描述"</span><span class="ot">,</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>      <span class="st">"修复建议明确、可执行、有优先级"</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"termination_condition"</span><span class="fu">:</span> <span class="st">"所有模块分析完成 或 Token 预算耗尽 或 遇到不可恢复错误"</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"input_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"project_path"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"path"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"task_input"</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"project_language"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"task_input"</span><span class="fu">,</span> <span class="dt">"value"</span><span class="fu">:</span> <span class="st">"Python"</span> <span class="fu">}</span></span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"optional"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">"name"</span><span class="fu">:</span> <span class="st">"config_path"</span><span class="fu">,</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"path"</span><span class="fu">,</span> <span class="dt">"source"</span><span class="fu">:</span> <span class="st">"auto_detect"</span> <span class="fu">}</span></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"output_spec"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"format"</span><span class="fu">:</span> <span class="st">"structured"</span><span class="fu">,</span></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"schema"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"findings"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"array"</span><span class="fu">,</span></span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>          <span class="dt">"items"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-30"><a href="#cb33-30" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"object"</span><span class="fu">,</span></span>
+<span id="cb33-31"><a href="#cb33-31" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"properties"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-32"><a href="#cb33-32" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"module"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb33-33"><a href="#cb33-33" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"type"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"sql_injection"</span><span class="ot">,</span> <span class="st">"xss"</span><span class="ot">,</span> <span class="st">"auth_bypass"</span><span class="ot">,</span> <span class="st">"data_exposure"</span><span class="ot">,</span> <span class="st">"insecure_config"</span><span class="ot">,</span> <span class="st">"dependency_vuln"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb33-34"><a href="#cb33-34" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"severity"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span><span class="fu">,</span> <span class="dt">"enum"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"critical"</span><span class="ot">,</span> <span class="st">"high"</span><span class="ot">,</span> <span class="st">"medium"</span><span class="ot">,</span> <span class="st">"low"</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb33-35"><a href="#cb33-35" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"location"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb33-36"><a href="#cb33-36" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"description"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb33-37"><a href="#cb33-37" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"attack_path"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb33-38"><a href="#cb33-38" aria-hidden="true" tabindex="-1"></a>              <span class="dt">"fix_suggestion"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">}</span></span>
+<span id="cb33-39"><a href="#cb33-39" aria-hidden="true" tabindex="-1"></a>            <span class="fu">},</span></span>
+<span id="cb33-40"><a href="#cb33-40" aria-hidden="true" tabindex="-1"></a>            <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"module"</span><span class="ot">,</span> <span class="st">"type"</span><span class="ot">,</span> <span class="st">"severity"</span><span class="ot">,</span> <span class="st">"location"</span><span class="ot">,</span> <span class="st">"description"</span><span class="ot">,</span> <span class="st">"fix_suggestion"</span><span class="ot">]</span></span>
+<span id="cb33-41"><a href="#cb33-41" aria-hidden="true" tabindex="-1"></a>          <span class="fu">}</span></span>
+<span id="cb33-42"><a href="#cb33-42" aria-hidden="true" tabindex="-1"></a>        <span class="fu">},</span></span>
+<span id="cb33-43"><a href="#cb33-43" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"summary"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"string"</span> <span class="fu">},</span></span>
+<span id="cb33-44"><a href="#cb33-44" aria-hidden="true" tabindex="-1"></a>        <span class="dt">"risk_score"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"number"</span> <span class="fu">}</span></span>
+<span id="cb33-45"><a href="#cb33-45" aria-hidden="true" tabindex="-1"></a>      <span class="fu">},</span></span>
+<span id="cb33-46"><a href="#cb33-46" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"required"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"findings"</span><span class="ot">,</span> <span class="st">"summary"</span><span class="ot">,</span> <span class="st">"risk_score"</span><span class="ot">]</span></span>
+<span id="cb33-47"><a href="#cb33-47" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb33-48"><a href="#cb33-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb33-49"><a href="#cb33-49" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"constraints"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-50"><a href="#cb33-50" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_steps"</span><span class="fu">:</span> <span class="dv">30</span><span class="fu">,</span></span>
+<span id="cb33-51"><a href="#cb33-51" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tool_calls"</span><span class="fu">:</span> <span class="dv">50</span><span class="fu">,</span></span>
+<span id="cb33-52"><a href="#cb33-52" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_input"</span><span class="fu">:</span> <span class="dv">64000</span><span class="fu">,</span></span>
+<span id="cb33-53"><a href="#cb33-53" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_tokens_output"</span><span class="fu">:</span> <span class="dv">8192</span><span class="fu">,</span></span>
+<span id="cb33-54"><a href="#cb33-54" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"timeout_seconds"</span><span class="fu">:</span> <span class="dv">300</span><span class="fu">,</span></span>
+<span id="cb33-55"><a href="#cb33-55" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"cost_budget_usd"</span><span class="fu">:</span> <span class="fl">0.50</span></span>
+<span id="cb33-56"><a href="#cb33-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb33-57"><a href="#cb33-57" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"complexity"</span><span class="fu">:</span> <span class="st">"complex"</span></span>
+<span id="cb33-58"><a href="#cb33-58" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>这个任务无法用 Workflow 完成——分析路径取决于代码中发现的问题，System Designer 在任务定义时无法预知 Agent 需要多少步、每一步做什么。</p>
+</section>
+<section id="组件初始化" class="level3" data-number="7.5.2">
+<h3 data-number="7.5.2" class="anchored" data-anchor-id="组件初始化"><span class="header-section-number">7.5.2</span> 组件初始化</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Runtime 根据 Task Schema 初始化 Agent</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SecurityAuditAgent:</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, task: TaskSchema):</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 1. Goal：直接从 Task Schema 读取</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.goal <span class="op">=</span> task.goal</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 2. State：初始状态</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.state <span class="op">=</span> AgentState(</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>            task<span class="op">=</span>task,</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>            step_count<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>            completed_items<span class="op">=</span>[],</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>            pending_items<span class="op">=</span>[<span class="st">"project_discovery"</span>, <span class="st">"module_analysis"</span>, <span class="st">"summary"</span>],</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>            accumulated_findings<span class="op">=</span>[],</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>            errors<span class="op">=</span>[],</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>            resource_usage<span class="op">=</span>{<span class="st">"tokens"</span>: <span class="dv">0</span>, <span class="st">"cost"</span>: <span class="fl">0.0</span>, <span class="st">"calls"</span>: <span class="dv">0</span>}</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. Memory：初始化空记忆</span></span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.memory <span class="op">=</span> AgentMemory(</span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>            working<span class="op">=</span>{},</span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>            long_term<span class="op">=</span>KnowledgeBase(...)</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 4. Context：由 Runtime 在每一步动态构造</span></span>
+<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.context_builder <span class="op">=</span> ContextBuilder(</span>
+<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>            system_prompt<span class="op">=</span><span class="va">self</span>._build_system_prompt(),</span>
+<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>            output_schema<span class="op">=</span>task.output_spec.schema</span>
+<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 5. Tools：注册可用工具</span></span>
+<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.tools <span class="op">=</span> ToolRegistry([</span>
+<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>            FileTool(),          <span class="co"># 读取文件、搜索文件</span></span>
+<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>            GrepTool(),          <span class="co"># 代码搜索</span></span>
+<span id="cb34-34"><a href="#cb34-34" aria-hidden="true" tabindex="-1"></a>            StaticAnalysisTool(), <span class="co"># 运行安全扫描</span></span>
+<span id="cb34-35"><a href="#cb34-35" aria-hidden="true" tabindex="-1"></a>            DependencyCheckTool(),<span class="co"># 检查依赖漏洞</span></span>
+<span id="cb34-36"><a href="#cb34-36" aria-hidden="true" tabindex="-1"></a>            SaveFindingTool(),   <span class="co"># 保存发现的漏洞</span></span>
+<span id="cb34-37"><a href="#cb34-37" aria-hidden="true" tabindex="-1"></a>            NotifyHumanTool(),   <span class="co"># 需要时通知人工</span></span>
+<span id="cb34-38"><a href="#cb34-38" aria-hidden="true" tabindex="-1"></a>        ])</span>
+<span id="cb34-39"><a href="#cb34-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-40"><a href="#cb34-40" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 6. Policy：选择 Plan-and-Execute</span></span>
+<span id="cb34-41"><a href="#cb34-41" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.policy <span class="op">=</span> PlanAndExecutePolicy(</span>
+<span id="cb34-42"><a href="#cb34-42" aria-hidden="true" tabindex="-1"></a>            llm<span class="op">=</span>LLMBackend(model<span class="op">=</span><span class="st">"claude-sonnet-4-20250514"</span>),</span>
+<span id="cb34-43"><a href="#cb34-43" aria-hidden="true" tabindex="-1"></a>            max_plan_steps<span class="op">=</span><span class="dv">5</span></span>
+<span id="cb34-44"><a href="#cb34-44" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb34-45"><a href="#cb34-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-46"><a href="#cb34-46" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 7. LLM：模型后端</span></span>
+<span id="cb34-47"><a href="#cb34-47" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.llm <span class="op">=</span> LLMBackend(model<span class="op">=</span><span class="st">"claude-sonnet-4-20250514"</span>)</span>
+<span id="cb34-48"><a href="#cb34-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-49"><a href="#cb34-49" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 8. Runtime：执行引擎</span></span>
+<span id="cb34-50"><a href="#cb34-50" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.runtime <span class="op">=</span> AgentRuntime(</span>
+<span id="cb34-51"><a href="#cb34-51" aria-hidden="true" tabindex="-1"></a>            state<span class="op">=</span><span class="va">self</span>.state,</span>
+<span id="cb34-52"><a href="#cb34-52" aria-hidden="true" tabindex="-1"></a>            context_builder<span class="op">=</span><span class="va">self</span>.context_builder,</span>
+<span id="cb34-53"><a href="#cb34-53" aria-hidden="true" tabindex="-1"></a>            policy<span class="op">=</span><span class="va">self</span>.policy,</span>
+<span id="cb34-54"><a href="#cb34-54" aria-hidden="true" tabindex="-1"></a>            tools<span class="op">=</span><span class="va">self</span>.tools,</span>
+<span id="cb34-55"><a href="#cb34-55" aria-hidden="true" tabindex="-1"></a>            llm<span class="op">=</span><span class="va">self</span>.llm,</span>
+<span id="cb34-56"><a href="#cb34-56" aria-hidden="true" tabindex="-1"></a>            constraints<span class="op">=</span>task.constraints</span>
+<span id="cb34-57"><a href="#cb34-57" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="执行过程" class="level3" data-number="7.5.3">
+<h3 data-number="7.5.3" class="anchored" data-anchor-id="执行过程"><span class="header-section-number">7.5.3</span> 执行过程</h3>
+<p>当 Agent 运行时，每一步的输出都取决于上一步的发现。以下是前几步的实际执行路径：</p>
+<pre class="text"><code>Step 0: [初始化]
+  State: pending_items=["project_discovery"]
+  Agent 准备开始执行。
+
+Step 1: [Policy 决定：先了解项目结构]
+  Policy 选择：通过探索项目目录了解整体架构
+  Action: read_file("project_structure.txt")
+  Observation: 
+    src/
+      ├── main.py          (Flask 应用入口)
+      ├── auth/            (认证模块)
+      │   ├── login.py
+      │   ├── register.py
+      │   └── token.py
+      ├── api/             (API 路由)
+      │   ├── user.py
+      │   ├── search.py
+      │   └── admin.py
+      ├── db/              (数据访问层)
+      │   ├── models.py
+      │   └── queries.py
+      └── config.py        (配置文件)
+  State Update: completed_items=["project_discovery"]
+                pending_items=["auth_analysis", "api_analysis", "db_analysis"]
+
+Step 2: [Policy 决定：先分析认证模块——这是安全风险高发区]
+  Policy 选择：从最高风险模块开始
+  Action: read_file("src/auth/login.py")
+  Observation:
+    def login(username, password):
+        query = f"SELECT * FROM users WHERE username='{username}'"
+        # 直接字符串拼接——SQL 注入风险
+        user = db.execute(query)
+        if user and user.password == password:
+            return create_token(user.id)
+        return None
+  State Update: accumulated_findings += [SQL 注入在 login.py:3]
+
+Step 3: [Policy 决定：确认 SQL 注入的可利用性]
+  Action: read_file("src/db/queries.py")
+  Observation:
+    def execute(query):
+        cursor = connection.cursor()
+        cursor.execute(query)  # 直接执行——无参数化查询
+        return cursor.fetchone()
+  State Update: 确认 SQL 注入可利用（不只是在 login 中使用拼接，底层也没有预防）
+
+Step 4: [Policy 决定：检查认证模块中其他文件]
+  Action: read_file("src/auth/token.py")
+  Observation:
+    SECRET_KEY = "dev-secret-key-123"
+    # 硬编码密钥在生产环境中是严重安全问题
+  State Update: accumulated_findings += [硬编码密钥在 token.py:1]
+
+Step 5: [Policy 决定：将两个严重漏洞保存为 formal finding]
+  Action: SaveFinding({
+    "module": "auth",
+    "type": "sql_injection",
+    "severity": "critical",
+    "location": "src/auth/login.py:3",
+    "description": "用户名直接拼接到 SQL 查询中",
+    "attack_path": "攻击者可以在 username 字段输入 ' OR '1'='1",
+    "fix_suggestion": "使用参数化查询: cursor.execute('SELECT * FROM users WHERE username=?', [username])"
+  })
+  Action: SaveFinding({
+    "module": "auth",
+    "type": "insecure_config",
+    "severity": "high",
+    "location": "src/auth/token.py:1",
+    "description": "JWT 密钥硬编码在源码中",
+    "attack_path": "获取源码的攻击者可以伪造任意 JWT Token",
+    "fix_suggestion": "从环境变量读取密钥: os.environ['JWT_SECRET']"
+  })
+
+Step 6: [Policy 决策转向：auth 模块分析完成，转向 API 模块]
+  State Update: completed_items=["auth_analysis"]
+                pending_items=["api_analysis", "db_analysis"]
+  Action: read_file("src/api/admin.py")
+  Observation:
+    @app.route('/admin')
+    def admin_panel():
+        # 缺少权限检查——任何用户都可以访问管理员面板
+        return render_template('admin.html')
+  State Update: accumulated_findings += [缺少权限检查在 admin.py:3]
+
+...</code></pre>
+<p>完整的执行路径会一直持续，直到： - 所有模块分析完成 → Agent 输出最终报告 - Token 预算耗尽 → Agent 输出已有发现，标记”分析不完整” - 遇到不可恢复错误 → Agent 输出错误报告</p>
+</section>
+<section id="最终输出简略" class="level3" data-number="7.5.4">
+<h3 data-number="7.5.4" class="anchored" data-anchor-id="最终输出简略"><span class="header-section-number">7.5.4</span> 最终输出（简略）</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"findings"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"module"</span><span class="fu">:</span> <span class="st">"auth"</span><span class="fu">,</span></span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"sql_injection"</span><span class="fu">,</span></span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"critical"</span><span class="fu">,</span></span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"location"</span><span class="fu">:</span> <span class="st">"src/auth/login.py:3"</span><span class="fu">,</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"登录接口存在 SQL 注入漏洞，用户名参数直接拼接到查询语句中"</span><span class="fu">,</span></span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"attack_path"</span><span class="fu">:</span> <span class="st">"攻击者在 username 字段提交 ' OR '1'='1 可绕过认证"</span><span class="fu">,</span></span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"fix_suggestion"</span><span class="fu">:</span> <span class="st">"替换为参数化查询"</span></span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"module"</span><span class="fu">:</span> <span class="st">"auth"</span><span class="fu">,</span></span>
+<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"insecure_config"</span><span class="fu">,</span></span>
+<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"high"</span><span class="fu">,</span></span>
+<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"location"</span><span class="fu">:</span> <span class="st">"src/auth/token.py:1"</span><span class="fu">,</span></span>
+<span id="cb36-17"><a href="#cb36-17" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"JWT 签名密钥硬编码在源代码中"</span><span class="fu">,</span></span>
+<span id="cb36-18"><a href="#cb36-18" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"attack_path"</span><span class="fu">:</span> <span class="st">"任何获取源码的攻击者可伪造任意身份 Token"</span><span class="fu">,</span></span>
+<span id="cb36-19"><a href="#cb36-19" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"fix_suggestion"</span><span class="fu">:</span> <span class="st">"从环境变量或密钥管理服务读取"</span></span>
+<span id="cb36-20"><a href="#cb36-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb36-21"><a href="#cb36-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb36-22"><a href="#cb36-22" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"module"</span><span class="fu">:</span> <span class="st">"api"</span><span class="fu">,</span></span>
+<span id="cb36-23"><a href="#cb36-23" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"auth_bypass"</span><span class="fu">,</span></span>
+<span id="cb36-24"><a href="#cb36-24" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"critical"</span><span class="fu">,</span></span>
+<span id="cb36-25"><a href="#cb36-25" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"location"</span><span class="fu">:</span> <span class="st">"src/api/admin.py:3"</span><span class="fu">,</span></span>
+<span id="cb36-26"><a href="#cb36-26" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"管理员面板未做任何身份验证和授权检查"</span><span class="fu">,</span></span>
+<span id="cb36-27"><a href="#cb36-27" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"attack_path"</span><span class="fu">:</span> <span class="st">"直接访问 /admin 路由即可获取管理功能"</span><span class="fu">,</span></span>
+<span id="cb36-28"><a href="#cb36-28" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"fix_suggestion"</span><span class="fu">:</span> <span class="st">"添加 @login_required 装饰器"</span></span>
+<span id="cb36-29"><a href="#cb36-29" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb36-30"><a href="#cb36-30" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb36-31"><a href="#cb36-31" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"summary"</span><span class="fu">:</span> <span class="st">"发现 3 个漏洞，其中 2 个 critical、1 个 high。</span><span class="ch">\n</span><span class="st">认证模块问题最为严重。"</span><span class="fu">,</span></span>
+<span id="cb36-32"><a href="#cb36-32" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"risk_score"</span><span class="fu">:</span> <span class="fl">8.5</span></span>
+<span id="cb36-33"><a href="#cb36-33" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="这个例子的关键启示" class="level3" data-number="7.5.5">
+<h3 data-number="7.5.5" class="anchored" data-anchor-id="这个例子的关键启示"><span class="header-section-number">7.5.5</span> 这个例子的关键启示</h3>
+<ol type="1">
+<li><p><strong>Agent 的执行路径不是设计时决定的</strong>——上面的 6 步路径是 Agent 在执行中自主选择的。如果代码中没有 SQL 注入，Agent 不会去读 db/queries.py；如果 admin.py 有权限检查，Agent 不会把缺少权限检查作为发现。</p></li>
+<li><p><strong>Policy 的选择影响了执行效率</strong>——这个例子用了 Plan-and-Execute（先按模块制定计划）。如果用了 ReAct，Agent 会在每一步思考”下一步做什么”——对于这种多模块任务，Plan-and-Execute 更高效。</p></li>
+<li><p><strong>Memory 的作用</strong>——Agent 在分析 auth 模块时发现的 SQL 注入模式，会影响它对 db 模块的分析方式（在 step 3 中，Agent 专门检查了底层查询是否有预防）。</p></li>
+<li><p><strong>这不可能用 Workflow 完成</strong>——如果这个任务用 Workflow 实现，你需要预定义”如果发现 SQL 注入，下一步检查查询层；如果发现硬编码密钥，下一步检查配置管理；如果…“——但你在定义 Workflow 时并不知道会发现什么，所以不可能枚举所有路径。这就是 Agent 的价值。</p></li>
+</ol>
+</section>
+</section>
+<section id="小结" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="小结"><span class="header-section-number">7.6</span> 小结</h2>
+<ol type="1">
+<li><p><strong>Agent 不是一个”更聪明的 Prompt”，而是一个包含八个组件的系统架构</strong>——Goal、State、Context、Memory、Tools、Policy、LLM、Runtime。这八个组件缺一不可，任何一个组件的缺失都意味着你运行的不是一个完整的 Agent 系统。</p></li>
+<li><p><strong>Goal 是 Agent 存在的理由</strong>——没有明确的 Goal（包含 Mission + Success Criteria + Termination Condition），Agent 就是一个无目的的执行循环。</p></li>
+<li><p><strong>State 和 Memory 是 Agent 区别于”无状态模型调用”的核心</strong>——State 告诉 Agent”我在哪”，Memory 告诉 Agent”我到过哪”。没有这两者，Agent 每一步都从零开始。</p></li>
+<li><p><strong>Policy 是 Agent 的”大脑皮层”</strong>——它定义了 Agent 如何决定”下一步做什么”。ReAct 适合短任务，Plan-and-Execute 适合长任务，Reflexion 适合需要高精度的任务。<strong>从 ReAct 开始，必要时再升级。</strong></p></li>
+<li><p><strong>Tools 是 Agent 从”能说话”到”能做事”的桥梁</strong>——没有工具的 Agent 是评论家，不是执行者。但工具不是越多越好——10 个精心设计的工具比 50 个杂乱的工具更有效。</p></li>
+<li><p><strong>Agent 的核心开销在循环本身</strong>——每一步都需要一次模型调用。一个 20 步的 Agent 任务比一次模型调用贵 20 倍（考虑到 Context 增长和 Reflexion 调用，可能更多）。这是 Agent 相对于 Workflow 的根本代价。</p></li>
+<li><p><strong>Agent 不是 Workflow 的替代品，而是 Workflow 在不确定性场景下的延伸</strong>——能用 Workflow 解决的用 Workflow（第 5 章），必须用 Agent 的用 Agent（本章）。两者可以组合（Workflow-with-Agent 模式）。</p></li>
+</ol>
+<p>现在你理解了 Agent 的八个组件。下一章将深入<strong>运行时（第 7 章：Agent Runtime）</strong>——Agent 不只是”有这些组件就够了”，关键是如何让这些组件协同工作：初始化、执行循环、刹车机制、错误恢复。Runtime 是让 Agent 从”架构图上好看”变成”实际上能跑”的关键。</p>
+</section>
+<section id="从业者输出" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">7.7</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 拆解一个现有的 Agent 系统</strong></p>
+<p>选择一个你熟悉的 Agent 系统（自己搭建的或开源的）。对照八个组件逐个检查： - 它有明确的 Goal 吗？有 Success Criteria 和 Termination Condition 吗？ - 它有 State 吗？State 包含了对下一步决策有用的信息吗？ - 它的 Context 是如何构造的？包含哪些部分？ - 它有 Memory 吗？是短期记忆还是长期记忆？ - 它有哪些工具？工具是精心设计的还是随意添加的？ - 它用的是什么 Policy？ReAct、Plan-and-Execute、还是其他？ - 它用的什么模型？模型选择合理吗？ - 它的 Runtime 是完整的执行引擎，还是一个简单的 while 循环？</p>
+<p>你可能会发现：很多”Agent”系统只实现了 3-4 个组件。找到缺失的组件，你就能找到系统的瓶颈。</p>
+<p><strong>2. 为你的 Agent 选择 Policy</strong></p>
+<p>取一个你正在设计的 Agent 任务。估算它需要的步骤数（&lt;10、10-30、还是 &gt;30），判断它是否需要全局视角，然后选择 Policy。</p>
+<p><strong>3. 设计一个 Agent 的 State 结构</strong></p>
+<p>不用实现，先设计你的 Agent State 应该包含什么。问自己：Agent 的每一步决策需要知道什么信息？把这些信息列出来，这就是 State 的核心字段。</p>
+<p><strong>4. 审查你的工具列表</strong></p>
+<p>把你 Agent 目前可用的工具列出来。对每个工具问三个问题： - 这个工具对完成 Goal 是必要的吗？ - 这个工具的描述是否足够精确，让模型不会误选？ - 这个工具失败时，Agent 会知道为什么失败吗？</p>
+<p>删除不必要的工具，优化不明确的描述，补充失败处理。</p>
+<p><strong>5. 画一个组件的依赖关系图</strong></p>
+<p>画一张图显示你的 Agent 系统中八个组件之间的数据流和依赖关系。这张图应该清晰地显示：数据从哪来到哪去、每一步的决策依赖什么信息。这是你实现 Agent Runtime 的蓝图。</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-05-workflow.html" class="pagination-link" aria-label="Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-07-agent-runtime.html" class="pagination-link" aria-label="Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

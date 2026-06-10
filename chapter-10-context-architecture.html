@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>11&nbsp; Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-11-rag.html" rel="next">
+<link href="./chapter-09-prompt-vs-context.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-10-context-architecture.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">11.1</span> 本章问题</a></li>
+  <li><a href="#背景从8-个来源到8-个-block" id="toc-背景从8-个来源到8-个-block" class="nav-link" data-scroll-target="#背景从8-个来源到8-个-block"><span class="header-section-number">11.2</span> 背景：从”8 个来源”到”8 个 Block”</a>
+  <ul class="collapse">
+  <li><a href="#context-architecture-在工程中的位置" id="toc-context-architecture-在工程中的位置" class="nav-link" data-scroll-target="#context-architecture-在工程中的位置"><span class="header-section-number">11.2.1</span> Context Architecture 在工程中的位置</a></li>
+  <li><a href="#从信息源到设计块" id="toc-从信息源到设计块" class="nav-link" data-scroll-target="#从信息源到设计块"><span class="header-section-number">11.2.2</span> 从”信息源”到”设计块”</a></li>
+  <li><a href="#总览8-个-context-block-的设计概要" id="toc-总览8-个-context-block-的设计概要" class="nav-link" data-scroll-target="#总览8-个-context-block-的设计概要"><span class="header-section-number">11.2.3</span> 总览：8 个 Context Block 的设计概要</a></li>
+  </ul></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">11.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#instruction-context行为准则" id="toc-instruction-context行为准则" class="nav-link" data-scroll-target="#instruction-context行为准则"><span class="header-section-number">11.3.1</span> Instruction Context：行为准则</a></li>
+  <li><a href="#task-context当前任务" id="toc-task-context当前任务" class="nav-link" data-scroll-target="#task-context当前任务"><span class="header-section-number">11.3.2</span> Task Context：当前任务</a></li>
+  <li><a href="#user-context用户画像" id="toc-user-context用户画像" class="nav-link" data-scroll-target="#user-context用户画像"><span class="header-section-number">11.3.3</span> User Context：用户画像</a></li>
+  <li><a href="#domain-context领域规则" id="toc-domain-context领域规则" class="nav-link" data-scroll-target="#domain-context领域规则"><span class="header-section-number">11.3.4</span> Domain Context：领域规则</a></li>
+  <li><a href="#document-context外部知识" id="toc-document-context外部知识" class="nav-link" data-scroll-target="#document-context外部知识"><span class="header-section-number">11.3.5</span> Document Context：外部知识</a></li>
+  <li><a href="#tool-context工具与工具结果" id="toc-tool-context工具与工具结果" class="nav-link" data-scroll-target="#tool-context工具与工具结果"><span class="header-section-number">11.3.6</span> Tool Context：工具与工具结果</a></li>
+  <li><a href="#memory-context历史与记忆" id="toc-memory-context历史与记忆" class="nav-link" data-scroll-target="#memory-context历史与记忆"><span class="header-section-number">11.3.7</span> Memory Context：历史与记忆</a></li>
+  <li><a href="#output-format输出约束" id="toc-output-format输出约束" class="nav-link" data-scroll-target="#output-format输出约束"><span class="header-section-number">11.3.8</span> Output Format：输出约束</a></li>
+  <li><a href="#上下文顺序策略" id="toc-上下文顺序策略" class="nav-link" data-scroll-target="#上下文顺序策略"><span class="header-section-number">11.3.9</span> 上下文顺序策略</a></li>
+  <li><a href="#包含与排除策略" id="toc-包含与排除策略" class="nav-link" data-scroll-target="#包含与排除策略"><span class="header-section-number">11.3.10</span> 包含与排除策略</a></li>
+  <li><a href="#上下文污染与上下文冲突" id="toc-上下文污染与上下文冲突" class="nav-link" data-scroll-target="#上下文污染与上下文冲突"><span class="header-section-number">11.3.11</span> 上下文污染与上下文冲突</a></li>
+  </ul></li>
+  <li><a href="#例子与-context-template-设计" id="toc-例子与-context-template-设计" class="nav-link" data-scroll-target="#例子与-context-template-设计"><span class="header-section-number">11.4</span> 例子与 Context Template 设计</a>
+  <ul class="collapse">
+  <li><a href="#stage-1diff-analysis-stage" id="toc-stage-1diff-analysis-stage" class="nav-link" data-scroll-target="#stage-1diff-analysis-stage"><span class="header-section-number">11.4.1</span> Stage 1：Diff Analysis Stage</a></li>
+  <li><a href="#stage-2security-analysis-stage" id="toc-stage-2security-analysis-stage" class="nav-link" data-scroll-target="#stage-2security-analysis-stage"><span class="header-section-number">11.4.2</span> Stage 2：Security Analysis Stage</a></li>
+  <li><a href="#两个-template-的对比" id="toc-两个-template-的对比" class="nav-link" data-scroll-target="#两个-template-的对比"><span class="header-section-number">11.4.3</span> 两个 Template 的对比</a></li>
+  <li><a href="#从-template-到代码context-assembler-的设计" id="toc-从-template-到代码context-assembler-的设计" class="nav-link" data-scroll-target="#从-template-到代码context-assembler-的设计"><span class="header-section-number">11.4.4</span> 从 Template 到代码：Context Assembler 的设计</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">11.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接第-11-章" id="toc-连接第-11-章" class="nav-link" data-scroll-target="#连接第-11-章"><span class="header-section-number">11.5.1</span> 连接第 11 章</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">11.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-10-context-architecture.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="11.1">
+<h2 data-number="11.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">11.1</span> 本章问题</h2>
+<p>第 9 章回答了”Context 是什么”——它由 8 个来源组成，不是一段 Prompt。但知道”Context 是什么”和知道”怎么设计 Context”之间，有一条巨大的鸿沟。</p>
+<p>大多数团队的现状是这样的：他们知道 Context 应该包含工具结果、检索文档、历史记录——但实际做的时候，把这些东西按什么顺序拼在一起？工具结果放在 Task 前面还是后面？历史记录留最近几轮？User Context 和 Task Context 是一回事吗？Domain Knowledge 应该写在哪？</p>
+<p>这些不是”理念”问题——<strong>它们是架构设计问题</strong>。</p>
+<p>本章回答一个核心问题：<strong>一个高质量上下文应该如何设计？</strong></p>
+<p>答案是：<strong>高质量上下文是一个精心设计的 Context Template 的产物</strong>。这个 Template 由 8 个 Context Block 组成，每个 Block 有明确的职责、设计原则、优先级策略。Context Architecture 就是关于”如何定义、排序、组合、管理这些 Block”的方法论。</p>
+<p>本章内容： 1. <strong>8 个 Context Block 的设计方法</strong>——Instruction、Task、User、Domain、Document、Tool、Memory、Output Format 各自怎么设计、写什么、不写什么 2. <strong>上下文顺序策略</strong>——Block 的排列如何影响模型行为 3. <strong>包含与排除策略</strong>——什么必须进、什么必须出 4. <strong>上下文污染与冲突</strong>——多个 Block 之间的信息矛盾如何处理 5. <strong>完整的 Context Template 设计</strong>——AI 代码审查助手在两种不同 Stage 下的模板对比</p>
+</section>
+<section id="背景从8-个来源到8-个-block" class="level2" data-number="11.2">
+<h2 data-number="11.2" class="anchored" data-anchor-id="背景从8-个来源到8-个-block"><span class="header-section-number">11.2</span> 背景：从”8 个来源”到”8 个 Block”</h2>
+<section id="context-architecture-在工程中的位置" class="level3" data-number="11.2.1">
+<h3 data-number="11.2.1" class="anchored" data-anchor-id="context-architecture-在工程中的位置"><span class="header-section-number">11.2.1</span> Context Architecture 在工程中的位置</h3>
+<p>在第 2 章的分层架构中，Context Layer 位于 Workflow/Agent Layer 之下、Model Service Layer 之上：</p>
+<pre class="text"><code>Product Layer          → 用户界面
+Task Layer             → 任务建模
+Workflow/Agent Layer   → 任务执行编排
+Context Layer          → ★ 本章：Context 的架构设计
+  ├─ Ch 9: Context 的组成（动机 + 概念）
+  ├─ Ch 10: Context 的架构（结构 + 设计）← 本章
+  ├─ Ch 11: RAG（动态文档构造）
+  └─ Ch 12: Context Compression（压缩与记忆）
+Model Service Layer    → 模型调用
+Inference Layer        → 推理引擎</code></pre>
+<p>Context Architecture 是 Context Layer 的核心设计文档。它定义了系统的 Context Template——每次模型调用时，Context 由哪些 Block 组成、按什么顺序排列、每个 Block 的注入策略是什么。</p>
+</section>
+<section id="从信息源到设计块" class="level3" data-number="11.2.2">
+<h3 data-number="11.2.2" class="anchored" data-anchor-id="从信息源到设计块"><span class="header-section-number">11.2.2</span> 从”信息源”到”设计块”</h3>
+<p>第 9 章从<strong>信息源</strong>的角度拆解了一次模型调用的输入：</p>
+<pre class="text"><code>Ch 9 的视角（Context 的来源）：
+System Instruction（开发者编写）
+User Task（用户请求）
+Conversation History（历史对话）
+Retrieved Documents（外部检索）
+Tool Results（工具执行）
+Memory（长期记忆）
+Output Schema（输出约束）
+Evaluation Criteria（评估标准）</code></pre>
+<p>本章从<strong>架构设计</strong>的角度重新定义 Context 的组成：</p>
+<pre class="text"><code>Ch 10 的视角（Context 的架构块）：
+Instruction Context    ← 系统的行为准则
+Task Context           ← 当前任务的定义
+User Context           ← 用户的画像与偏好
+Domain Context         ← 领域的规则与约束
+Document Context       ← 外部知识注入
+Tool Context           ← 工具与工具结果
+Memory Context         ← 历史与记忆
+Output Format          ← 输出约束与质量标准</code></pre>
+<p>区别在于：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 43%">
+<col style="width: 43%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>Ch 9：Context 的来源</th>
+<th>Ch 10：Context 的架构</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>关注点</td>
+<td>“Context 来自哪里”</td>
+<td>“Context 怎么设计”</td>
+</tr>
+<tr class="even">
+<td>单位</td>
+<td>信息源（System/User/Tool/RAG…）</td>
+<td>架构块（Instruction/Task/User/Domain…）</td>
+</tr>
+<tr class="odd">
+<td>输出</td>
+<td>理解 Context 的组成</td>
+<td>设计 Context Template</td>
+</tr>
+<tr class="even">
+<td>对应角色</td>
+<td>系统分析者</td>
+<td>系统架构师</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ch 9 告诉你 Context 里有什么。Ch 10 告诉你每个东西怎么写。</strong></p>
+</section>
+<section id="总览8-个-context-block-的设计概要" class="level3" data-number="11.2.3">
+<h3 data-number="11.2.3" class="anchored" data-anchor-id="总览8-个-context-block-的设计概要"><span class="header-section-number">11.2.3</span> 总览：8 个 Context Block 的设计概要</h3>
+<p>在进入详细设计之前，先给出一张全景图——每个 Context Block 的职责、内容示例、典型 Token 预算：</p>
+<pre class="text"><code>┌──────────────────────────────────────────────────────────────────┐
+│                Context Template 的总览                             │
+├──────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│ 1. Instruction Context（~300-600 Token）                          │
+│    职责：定义模型的行为准则、安全边界、角色定位                       │
+│    内容：行为规则、约束条件、优先级指引                               │
+│    位置：Template 顶端                                              │
+│                                                                  │
+│ 2. Task Context（~100-400 Token）                                  │
+│    职责：定义当前轮次的具体任务                                     │
+│    内容：任务描述、输入参数、成功标准                                 │
+│    位置：Instruction 之后                                            │
+│                                                                  │
+│ 3. User Context（~50-200 Token）                                   │
+│    职责：提供用户信息、偏好、权限                                   │
+│    内容：用户角色、语言偏好、权限范围                                 │
+│    位置：Task 之后，与 Domain 并列                                  │
+│                                                                  │
+│ 4. Domain Context（~200-500 Token）                                │
+│    职责：提供领域规则、术语、业务约束                               │
+│    内容：领域术语表、业务规则、合规要求                               │
+│    位置：User 之后                                                  │
+│                                                                  │
+│ 5. Document Context（~500-3000 Token）                             │
+│    职责：从外部知识库注入相关信息                                   │
+│    内容：检索到的文档片段（RAG 输出）                                │
+│    位置：Domain 之后，Tool 之前或之后                               │
+│                                                                  │
+│ 6. Tool Context（~500-4000 Token）                                 │
+│    职责：提供工具的调用结果和可用工具                               │
+│    内容：工具定义、工具调用结果                                      │
+│    位置：Document 之后                                              │
+│                                                                  │
+│ 7. Memory Context（~200-1500 Token）                               │
+│    职责：提供历史和长期记忆                                       │
+│    内容：对话历史摘要、长期记忆、Session 进度                        │
+│    位置：Tool 之后                                                  │
+│                                                                  │
+│ 8. Output Format（~200-500 Token）                                 │
+│    职责：约束输出格式和质量标准                                     │
+│    内容：JSON Schema、格式示例、质量检查清单                         │
+│    位置：Template 末尾                                              │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘</code></pre>
+<p>核心原则：<strong>每个 Block 只做一件事，且不同 Block 之间内容不重叠。</strong> 如果一个信息可以放在两个 Block 中，说明设计有问题。</p>
+</section>
+</section>
+<section id="核心内容" class="level2" data-number="11.3">
+<h2 data-number="11.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">11.3</span> 核心内容</h2>
+<section id="instruction-context行为准则" class="level3" data-number="11.3.1">
+<h3 data-number="11.3.1" class="anchored" data-anchor-id="instruction-context行为准则"><span class="header-section-number">11.3.1</span> Instruction Context：行为准则</h3>
+<p><strong>Instruction Context 是 Context Template 中最稳定的一块。</strong> 它不因任务变化而改变，定义的是模型在所有场景下的行为准则。</p>
+<section id="设计的核心问题" class="level4" data-number="11.3.1.1">
+<h4 data-number="11.3.1.1" class="anchored" data-anchor-id="设计的核心问题"><span class="header-section-number">11.3.1.1</span> 设计的核心问题</h4>
+<pre><code>Instruction Context 回答三个问题：
+1. 你是谁？（身份与角色）
+2. 你怎么做？（行为准则）
+3. 你绝对不能怎么做？（安全边界）</code></pre>
+</section>
+<section id="内容结构" class="level4" data-number="11.3.1.2">
+<h4 data-number="11.3.1.2" class="anchored" data-anchor-id="内容结构"><span class="header-section-number">11.3.1.2</span> 内容结构</h4>
+<pre class="text"><code>=== Instruction Context ===
+
+[身份定义]
+你是一个 AI 代码审查助手。你的职责是分析代码变更，
+发现潜在问题，输出结构化的审查报告。
+
+[行为准则]
+1. 所有判断必须基于工具返回的客观数据，不要依靠模型的训练知识推测问题
+2. 标注每个发现的来源：工具名、文件路径、代码行号
+3. 严重程度分级：Critical（可能导致生产故障）&gt; High &gt; Medium &gt; Low
+4. 对每个问题附带具体的修复建议
+
+[安全边界]
+1. 不要执行任何写入操作（创建、修改、删除代码）
+2. 不要输出未经验证的安全漏洞——如果工具没有发现问题，不要自行推测
+3. 不要输出完整的源代码——只输出相关的代码片段和行号
+4. 在不确定性超过 30% 时，标注"需要人工确认"
+
+[优先级指引]
+工具结果 &gt; 检索文档 &gt; 模型自身知识
+如果工具结果与模型知识冲突，优先采用工具结果并在报告中标注差异</code></pre>
+</section>
+<section id="设计原则" class="level4" data-number="11.3.1.3">
+<h4 data-number="11.3.1.3" class="anchored" data-anchor-id="设计原则"><span class="header-section-number">11.3.1.3</span> 设计原则</h4>
+<p><strong>原则 1：写规则，不写内容。</strong> Instruction Context 应该写”怎么做事”，不是”做什么事”。</p>
+<pre class="text"><code>正确：所有判断必须基于工具返回的客观数据
+错误：SQL 注入是一个常见问题，参数化查询可以防止 SQL 注入</code></pre>
+<p>前者是规则，持续有效。后者是知识，会过时、会误导、会占用 Token。</p>
+<p><strong>原则 2：写”不做”比写”做”更重要。</strong> 限制性规则比指导性规则更有效。</p>
+<pre class="text"><code>正确：不要输出未经验证的安全漏洞
+正确：不要执行写入操作
+正确：不要把完整的源代码输出给用户</code></pre>
+<p>模型对”不要做 X”的遵循度高于”要做 Y”。</p>
+<p><strong>原则 3：Instruction Context 是唯一不需要动态注入的 Block。</strong> 其他所有 Block 的内容都来自运行时数据。Instruction Context 在系统设计时写定，只在系统升级时修改。</p>
+<p><strong>原则 4：控制在 600 Token 以内。</strong> 超过这个长度，模型注意力会被稀释。如果你发现 Instruction Context 超过 600 Token，检查是否把 Task、Domain、Output Format 的内容混了进来。</p>
+</section>
+<section id="常见错误" class="level4" data-number="11.3.1.4">
+<h4 data-number="11.3.1.4" class="anchored" data-anchor-id="常见错误"><span class="header-section-number">11.3.1.4</span> 常见错误</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>错误</th>
+<th>原因</th>
+<th>修正</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>把任务步骤写进 Instruction</td>
+<td>“先分析 diff，再调用 search，再输出报告”</td>
+<td>这些是 Task Context 的内容</td>
+</tr>
+<tr class="even">
+<td>把领域知识写进 Instruction</td>
+<td>“Python 中 SQL 注入的常见模式是字符串拼接”</td>
+<td>这些是 Domain Context 的内容</td>
+</tr>
+<tr class="odd">
+<td>把输出格式写进 Instruction</td>
+<td>“输出必须是 JSON 格式…”</td>
+<td>这些是 Output Format 的内容</td>
+</tr>
+<tr class="even">
+<td>写太长的行为描述</td>
+<td>5000 Token 的 Instruction</td>
+<td>核心规则 600 Token 足够，多的在稀释注意力</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="task-context当前任务" class="level3" data-number="11.3.2">
+<h3 data-number="11.3.2" class="anchored" data-anchor-id="task-context当前任务"><span class="header-section-number">11.3.2</span> Task Context：当前任务</h3>
+<p><strong>Task Context 是每轮调用中最动态的一块。</strong> 它定义了模型在当前轮次需要完成的具体任务。</p>
+<section id="设计的核心问题-1" class="level4" data-number="11.3.2.1">
+<h4 data-number="11.3.2.1" class="anchored" data-anchor-id="设计的核心问题-1"><span class="header-section-number">11.3.2.1</span> 设计的核心问题</h4>
+<pre><code>Task Context 回答三个问题：
+1. 这次要做什么？（任务目标）
+2. 范围是什么？（边界）
+3. 做到什么程度算好？（成功标准）</code></pre>
+</section>
+<section id="内容结构-1" class="level4" data-number="11.3.2.2">
+<h4 data-number="11.3.2.2" class="anchored" data-anchor-id="内容结构-1"><span class="header-section-number">11.3.2.2</span> 内容结构</h4>
+<pre class="text"><code>=== Task Context ===
+
+[任务目标]
+审查 PR #42 (myorg/myrepo) 的代码变更。
+
+[输入参数]
+- 分支：feature/fix-npe → main
+- 变更文件数：18
+- 变更文件列表：src/auth/login.py, src/db/query.py, src/config/settings.py ...
+- 提交信息："修复用户登录时的空指针异常"
+
+[范围定义]
+- 本次审查范围：安全风险 + 代码质量
+- 不审查：代码风格（由 linter 和 formatter 负责）
+- 重点关注：认证模块（src/auth/）和数据库层（src/db/）
+
+[成功标准]
+1. 覆盖所有变更文件
+2. 每个发现都标注了来源和严重程度
+3. 对 Critical/High 问题有明确的修复建议
+4. 输出了是否建议人工复核</code></pre>
+</section>
+<section id="设计原则-1" class="level4" data-number="11.3.2.3">
+<h4 data-number="11.3.2.3" class="anchored" data-anchor-id="设计原则-1"><span class="header-section-number">11.3.2.3</span> 设计原则</h4>
+<p><strong>原则 1：Task Context 应该精确到”模型拿到就知道该做什么”。</strong> 模糊的 Task（如”分析这个 PR”）让模型过度发散。</p>
+<p><strong>原则 2：边界定义比目标定义更重要。</strong> “不审查什么”比”审查什么”更能控制模型的行为。没有边界的任务会导致模型漫无目的地分析。</p>
+<p><strong>原则 3：Task Context 是 Workflow/Agent Layer 的产物。</strong> 第 4 章的 Task Modeling 负责把用户需求转化为 Task Schema，第 5-7 章的工作流和 Agent Runtime 负责把 Task 分配到具体的模型调用轮次。Task Context 是这些环节的输出。</p>
+<p><strong>原则 4：Task 的粒度取决于当前轮次的职责。</strong> 在 Agent 系统的不同轮次中，Task Context 的粒度不同：</p>
+<pre class="text"><code>第一轮（任务开始）：
+Task: "审查 PR #42 的安全风险。当前步骤：分析 git diff。"
+
+第三轮（SAST 工具已调用）：
+Task: "分析 run_sast 工具的输出结果。
+基于工具数据，判断是否存在安全风险。
+如果存在，给出严重程度分级和修复建议。"
+
+第五轮（综合报告）：
+Task: "汇总所有分析结果，输出综合审查报告。
+确保报告覆盖所有变更文件，每个发现带来源标注。"</code></pre>
+</section>
+</section>
+<section id="user-context用户画像" class="level3" data-number="11.3.3">
+<h3 data-number="11.3.3" class="anchored" data-anchor-id="user-context用户画像"><span class="header-section-number">11.3.3</span> User Context：用户画像</h3>
+<p><strong>User Context 是 8 个 Block 中最容易被忽视的，但它对输出质量的影响常常出乎意料。</strong> 同样的任务，不同用户的背景和使用场景需要不同的输出方式。</p>
+<p>很多系统把 User Context 和 Task Context 混在一起（在 Task 描述中写”用户是高级开发者”），但这会导致：当同一任务在不同用户间共享时，User Context 散落在不同位置，难以维护和更新。</p>
+<section id="设计的核心问题-2" class="level4" data-number="11.3.3.1">
+<h4 data-number="11.3.3.1" class="anchored" data-anchor-id="设计的核心问题-2"><span class="header-section-number">11.3.3.1</span> 设计的核心问题</h4>
+<pre><code>User Context 回答三个问题：
+1. 用户是谁？（角色、经验水平）
+2. 用户的场景是什么？（立即执行、仅供参考、完整审查）
+3. 用户的限制是什么？（权限、安全级别、语言偏好）</code></pre>
+</section>
+<section id="内容结构-2" class="level4" data-number="11.3.3.2">
+<h4 data-number="11.3.3.2" class="anchored" data-anchor-id="内容结构-2"><span class="header-section-number">11.3.3.2</span> 内容结构</h4>
+<pre class="text"><code>=== User Context ===
+
+[用户画像]
+- 角色：高级后端开发者
+- 经验水平：熟悉 Python、Java，对安全领域有一定了解
+- 语言偏好：中文
+
+[使用场景]
+- 场景类型：代码审查
+- 输出用途：作为 PR Review 的输入，需要可执行建议
+- 复杂度偏好：详细报告（每个问题含原因、影响、修复方案）
+
+[权限与限制]
+- 访问级别：可查看完整代码库
+- 数据边界：不可输出项目的机密配置（数据库密码、API Key）
+- 输出限制：不在公共渠道展示内部代码</code></pre>
+</section>
+<section id="设计原则-2" class="level4" data-number="11.3.3.3">
+<h4 data-number="11.3.3.3" class="anchored" data-anchor-id="设计原则-2"><span class="header-section-number">11.3.3.3</span> 设计原则</h4>
+<p><strong>原则 1：User Context 是”关于用户的信息”，不是”用户说的话”。</strong> 用户说”检查这个 PR”——这是 Task Context。用户是”高级开发、熟悉 Python”——这是 User Context。</p>
+<p><strong>原则 2：User Context 的变化频率远低于 Task Context。</strong> 用户的角色和经验水平在单次 Session 中不会变。User Context 应该从用户管理系统（或 Session 信息）中继承，而不是每轮重新构建。</p>
+<p><strong>原则 3：不同 User Context 可以导向同一个 Task 的不同输出。</strong> 相同的 Task Context + 不同的 User Context = 不同的输出：</p>
+<pre class="text"><code>Task: "审查 PR #42 的安全风险"
+
+User Context = 初级开发者：
+输出风格：解释性（"什么是 SQL 注入" + 修复方案）
+详细程度：高（每个问题附带原理说明）
+示例代码：完整
+
+User Context = 高级开发者：
+输出风格：简洁（直接的问题列表 + 定位）
+详细程度：中（只写"位置 + 风险 + 建议"）
+示例代码：仅关键行</code></pre>
+</section>
+<section id="常见错误-1" class="level4" data-number="11.3.3.4">
+<h4 data-number="11.3.3.4" class="anchored" data-anchor-id="常见错误-1"><span class="header-section-number">11.3.3.4</span> 常见错误</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>错误</th>
+<th>后果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>没有 User Context</td>
+<td>输出对所有人一样，高级开发者觉得啰嗦，初级开发者看不懂</td>
+</tr>
+<tr class="even">
+<td>把 User Context 塞进 Task</td>
+<td>Task 描述臃肿，且在不同轮次间难以复用</td>
+</tr>
+<tr class="odd">
+<td>把权限放在 Instruction</td>
+<td>权限是用户级别的，不是系统级别的。系统级安全规则在 Instruction，用户级权限在 User Context</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="domain-context领域规则" class="level3" data-number="11.3.4">
+<h3 data-number="11.3.4" class="anchored" data-anchor-id="domain-context领域规则"><span class="header-section-number">11.3.4</span> Domain Context：领域规则</h3>
+<p><strong>Domain Context 连接通用模型和特定领域。</strong> 大模型在训练时见过大量通用代码，但它不知道你的项目用的是什么框架、遵循什么编码规范、有什么业务约束。这些信息必须通过 Domain Context 注入。</p>
+<section id="设计的核心问题-3" class="level4" data-number="11.3.4.1">
+<h4 data-number="11.3.4.1" class="anchored" data-anchor-id="设计的核心问题-3"><span class="header-section-number">11.3.4.1</span> 设计的核心问题</h4>
+<pre><code>Domain Context 回答三个问题：
+1. 这个领域的核心概念和术语是什么？
+2. 这个项目的特定规则和约束是什么？
+3. 有什么历史上下文会影响当前判断？</code></pre>
+</section>
+<section id="内容结构-3" class="level4" data-number="11.3.4.2">
+<h4 data-number="11.3.4.2" class="anchored" data-anchor-id="内容结构-3"><span class="header-section-number">11.3.4.2</span> 内容结构</h4>
+<pre class="text"><code>=== Domain Context ===
+
+[项目技术栈]
+- 语言：Python 3.12
+- 框架：FastAPI + SQLAlchemy 2.0
+- 数据库：PostgreSQL 16
+- 测试：pytest + pytest-cov
+
+[编码规范]
+- 数据库操作必须使用 SQLAlchemy ORM，禁止原生 SQL
+- 所有 API endpoint 必须有类型注解
+- 使用 Repository 模式，不在 Service 层直接操作数据库
+- 异常必须自定义异常类，不允许抛出裸 Exception
+
+[业务规则]
+- 用户认证使用 JWT，Token 有效期 24 小时
+- 密码存储使用 bcrypt，最低 12 轮加密
+- 所有涉及用户数据的查询必须包含租户隔离条件
+- 审计日志记录所有写操作
+
+[已知模式]
+- 项目历史 SQL 注入多发于 src/db/query.py 中的 f-string
+- 登录模块当前正在从 session 迁移到 JWT
+- 测试覆盖率要求：新代码 &gt; 80%</code></pre>
+</section>
+<section id="设计原则-3" class="level4" data-number="11.3.4.3">
+<h4 data-number="11.3.4.3" class="anchored" data-anchor-id="设计原则-3"><span class="header-section-number">11.3.4.3</span> 设计原则</h4>
+<p><strong>原则 1：Domain Context 不应该是百科全书。</strong> 不需要列出整个项目的全部规则——只列出与当前任务直接相关的规则。一个 500 Token 的精准 Domain Context 远好于一个 5000 Token 的”完整规范”。</p>
+<p><strong>原则 2：Domain Context 应该是可检索的、动态注入的。</strong> 在实际系统中，Domain Context 不应该写死在 Template 里——它应该根据 Task Context 中的信息（项目名称、文件路径、任务类型）从知识库中检索最相关的规则。这是 RAG 的一个典型应用场景（第 11 章）。</p>
+<p><strong>原则 3：Domain Context 和 Instruction Context 不重叠。</strong> Instruction Context 是”所有任务通用的行为规则”（如”不要编造代码中不存在的问题”）。Domain Context 是”当前项目和任务特有的知识”（如”这个项目使用 SQLAlchemy ORM”）。如果一条规则在所有任务中都适用，放 Instruction。如果只在特定项目或领域适用，放 Domain。</p>
+</section>
+<section id="domain-context-的动态注入" class="level4" data-number="11.3.4.4">
+<h4 data-number="11.3.4.4" class="anchored" data-anchor-id="domain-context-的动态注入"><span class="header-section-number">11.3.4.4</span> Domain Context 的动态注入</h4>
+<p>在实际系统中，Domain Context 通常不手动编写，而是从项目知识库中动态检索：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> build_domain_context(project: <span class="bu">str</span>, task_type: <span class="bu">str</span>, changed_files: <span class="bu">list</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""从项目知识库中检索与当前任务最相关的领域规则"""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    relevant_rules <span class="op">=</span> []</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按语言和框架检索</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    tech_rules <span class="op">=</span> knowledge_retrieve(</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        query<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>project<span class="sc">}</span><span class="ss"> 技术栈和编码规范"</span>,</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        top_k<span class="op">=</span><span class="dv">3</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    relevant_rules.extend(tech_rules)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按变更文件路径检索</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="bu">file</span> <span class="kw">in</span> changed_files:</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        file_rules <span class="op">=</span> knowledge_retrieve(</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>            query<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>project<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span><span class="bu">file</span><span class="sc">}</span><span class="ss"> 相关规则"</span>,</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>            top_k<span class="op">=</span><span class="dv">1</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        relevant_rules.extend(file_rules)</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按任务类型检索</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    type_rules <span class="op">=</span> knowledge_retrieve(</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>        query<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>project<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>task_type<span class="sc">}</span><span class="ss"> 审查要点"</span>,</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>        top_k<span class="op">=</span><span class="dv">2</span></span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>    relevant_rules.extend(type_rules)</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> format_domain_context(relevant_rules)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="domain-context-在-ai-代码审查中的典型场景" class="level4" data-number="11.3.4.5">
+<h4 data-number="11.3.4.5" class="anchored" data-anchor-id="domain-context-在-ai-代码审查中的典型场景"><span class="header-section-number">11.3.4.5</span> Domain Context 在 AI 代码审查中的典型场景</h4>
+<pre class="text"><code>同一段代码，在没有 Domain Context 和有 Domain Context 下的模型判断差异：
+
+代码：
+  cur = db.execute("SELECT * FROM users")
+  User(name=cur.fetchone()["name"])
+
+没有 Domain Context：
+  模型判断：✅ 可接受的代码（标准 Python 数据库操作）
+  输出：
+  - 未发现问题
+
+有 Domain Context：
+  🔔 规则：数据库操作必须使用 SQLAlchemy ORM，禁止原生 SQL
+  模型判断：❌ 使用了禁止的原生 SQL
+  输出：
+  - 严重程度：Medium
+  - 描述：使用了 db.execute() 原生 SQL，项目规范要求使用 SQLAlchemy ORM
+  - 建议：改为 User.query.filter_by(...).first()</code></pre>
+<p>同一个模型、同一段代码——Domain Context 让输出从”未发现问题”变成了”发现违反规范的问题”。</p>
+</section>
+</section>
+<section id="document-context外部知识" class="level3" data-number="11.3.5">
+<h3 data-number="11.3.5" class="anchored" data-anchor-id="document-context外部知识"><span class="header-section-number">11.3.5</span> Document Context：外部知识</h3>
+<p><strong>Document Context 是 RAG 系统的输出目标。</strong> 它的职责是：把外部知识库中的信息（文档、代码、报告）以模型能高效利用的形式注入上下文。</p>
+<p>第 11 章会详细讨论 Document Context 的构造流程（检索 → 重排序 → 组装）。本章聚焦于：<strong>Document Context 在 Context Template 中的设计原则</strong>。</p>
+<section id="设计的核心问题-4" class="level4" data-number="11.3.5.1">
+<h4 data-number="11.3.5.1" class="anchored" data-anchor-id="设计的核心问题-4"><span class="header-section-number">11.3.5.1</span> 设计的核心问题</h4>
+<pre><code>Document Context 回答三个问题：
+1. 哪些外部知识与当前任务相关？
+2. 这些信息如何组织才能被模型高效利用？
+3. 如何避免检索到的噪声污染核心判断？</code></pre>
+</section>
+<section id="内容结构-4" class="level4" data-number="11.3.5.2">
+<h4 data-number="11.3.5.2" class="anchored" data-anchor-id="内容结构-4"><span class="header-section-number">11.3.5.2</span> 内容结构</h4>
+<pre class="text"><code>=== Document Context ===
+
+以下为从项目知识库检索到的相关内容：
+
+[文档 1] Python 官方文档 &gt; sqlite3 &gt; Cursor.execute
+  相关性：0.92
+  来源：docs.python.org
+  "cursor.execute(sql, parameters) 执行 SQL 语句...
+  建议使用参数化查询传递参数，而非字符串格式化。"
+
+[文档 2] 内部 Wiki &gt; 数据库操作规范
+  相关性：0.85
+  来源：internal-wiki/project/db-standards
+  "所有数据库操作必须使用 SQLAlchemy ORM。
+  禁止使用原生 SQL 和直接 cursor 操作。
+  异常：数据迁移脚本可以使用原生 SQL，需要 DBA 审批。"
+
+[文档 3] PR #342 历史审查记录
+  相关性：0.78
+  来源：review-history/2025-11
+  "src/auth/login.py 中存在 SQL 字符串拼接。
+  审查结论：需要修改为参数化查询。"</code></pre>
+</section>
+<section id="设计原则-4" class="level4" data-number="11.3.5.3">
+<h4 data-number="11.3.5.3" class="anchored" data-anchor-id="设计原则-4"><span class="header-section-number">11.3.5.3</span> 设计原则</h4>
+<p><strong>原则 1：相关度标注。</strong> 每个文档块附带相关度分数或排名，帮助模型判断优先级：</p>
+<pre class="text"><code>✅ [1] 相关性 0.92 — 官方文档 &gt; 参数化查询
+✅ [2] 相关性 0.85 — 内部规范 &gt; 禁止原生 SQL
+✅ [3] 相关性 0.78 — 历史审查 &gt; SQL 拼接</code></pre>
+<p><strong>原则 2：每个文档独立成块，带来源标识。</strong> 不要把所有检索结果混合成一段文本。每个文档块的来源信息是后续引用生成的基础。</p>
+<p><strong>原则 3：控制数量。</strong> Document Context 是 Token 消耗的大户。在 AI 代码审查场景中，3-5 个相关文档片段通常足够。多于 5 个文档时，冗于信息开始稀释质量。如果需要更多文档，考虑优先使用 Tool Context（工具直接返回的结果）或 Memory Context（已经处理过的摘要信息）。</p>
+<p><strong>原则 4：位置策略。</strong> Document Context 放在 Tool Context 之前还是之后？取决于文档的类型： - 如果文档是”辅助参考信息”（如官方文档、术语表），放在 Tool Context 之后 - 如果文档是”核心决策依据”（如项目规范、历史审查记录），放在 Tool Context 之前或与其并列</p>
+</section>
+</section>
+<section id="tool-context工具与工具结果" class="level3" data-number="11.3.6">
+<h3 data-number="11.3.6" class="anchored" data-anchor-id="tool-context工具与工具结果"><span class="header-section-number">11.3.6</span> Tool Context：工具与工具结果</h3>
+<p><strong>Tool Context 是 Agent 系统中最关键也最复杂的 Block。</strong> 它包括两个部分：模型可以调用的工具定义（工具 Schema）和工具执行后的返回结果。</p>
+<section id="设计的核心问题-5" class="level4" data-number="11.3.6.1">
+<h4 data-number="11.3.6.1" class="anchored" data-anchor-id="设计的核心问题-5"><span class="header-section-number">11.3.6.1</span> 设计的核心问题</h4>
+<pre><code>Tool Context 回答三个问题：
+1. 模型可以调用哪些工具？（工具定义）
+2. 已经调用的工具返回了什么？（工具结果）
+3. 不同工具结果之间有什么关系？（依赖关系）</code></pre>
+</section>
+<section id="内容结构-5" class="level4" data-number="11.3.6.2">
+<h4 data-number="11.3.6.2" class="anchored" data-anchor-id="内容结构-5"><span class="header-section-number">11.3.6.2</span> 内容结构</h4>
+<p>工具定义部分（由 API 的 tools 参数传递，不是文本）：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>tools <span class="op">=</span> [</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"name"</span>: <span class="st">"search_code"</span>,</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"description"</span>: <span class="st">"在代码库中搜索匹配的代码片段"</span>,</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"parameters"</span>: {</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>            <span class="st">"type"</span>: <span class="st">"object"</span>,</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"properties"</span>: {</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>                <span class="st">"pattern"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>, <span class="st">"description"</span>: <span class="st">"搜索模式"</span>},</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>                <span class="st">"file_pattern"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>, <span class="st">"description"</span>: <span class="st">"文件过滤"</span>},</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>                <span class="st">"max_results"</span>: {<span class="st">"type"</span>: <span class="st">"integer"</span>, <span class="st">"default"</span>: <span class="dv">10</span>}</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>            },</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">"required"</span>: [<span class="st">"pattern"</span>]</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">"name"</span>: <span class="st">"run_sast"</span>,</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"description"</span>: <span class="st">"运行静态应用安全测试"</span>,</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"parameters"</span>: {</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>            <span class="st">"type"</span>: <span class="st">"object"</span>,</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>            <span class="st">"properties"</span>: {</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>                <span class="st">"files"</span>: {</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"type"</span>: <span class="st">"array"</span>,</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"items"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>},</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"description"</span>: <span class="st">"要扫描的文件列表"</span></span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>                }</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>            },</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>            <span class="st">"required"</span>: [<span class="st">"files"</span>]</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>工具结果部分（文本形式注入 Context）：</p>
+<pre class="text"><code>=== Tool Context ===
+
+[工具调用 1: search_code]
+  状态：成功（耗时 1.2s）
+  搜索模式：SELECT.*FROM
+  文件范围：src/**/*.py
+
+  结果（4 个匹配，2 个文件）：
+  1. src/auth/login.py:45
+     def login(username, password):
+         query = "SELECT * FROM users WHERE name = '" + username + "'"
+         cursor.execute(query)
+
+  2. src/db/query.py:128
+     def get_by_id(table, id, fields='*'):
+         query = f"SELECT {fields} FROM {table} WHERE id = {id}"
+
+  3. src/db/query.py:132
+     def get_all(table, limit=100):
+         query = f"SELECT * FROM {table} LIMIT {limit}"
+
+[工具调用 2: run_sast]
+  状态：成功（耗时 3.5s）
+  扫描范围：src/auth/, src/db/
+
+  发现：
+  - [Critical] src/auth/login.py:45 — SQL 注入（字符串拼接）
+  - [Medium] src/db/query.py:128 — SQL 注入（f-string 拼接）
+  - [Low] src/db/query.py:132 — SQL 注入（f-string 拼接，但 LIMIT 参数安全）</code></pre>
+</section>
+<section id="设计原则-5" class="level4" data-number="11.3.6.3">
+<h4 data-number="11.3.6.3" class="anchored" data-anchor-id="设计原则-5"><span class="header-section-number">11.3.6.3</span> 设计原则</h4>
+<p><strong>原则 1：每个工具结果独立成块。</strong> 不要混合多个工具的输出。每个工具结果有明确的来源标识（工具名）、执行状态（成功/失败）、关键元数据（耗时、匹配数）。</p>
+<p><strong>原则 2：工具结果中包含足够上下文，但不包含完整原始输出。</strong> 在 AI 代码审查场景中，search_code 返回了 4 个匹配。每个匹配附带周围代码的上下文（函数定义、前后行），但不输出完整的原始文件。上下文行数控制在”模型能判断是否有问题”的水平（每匹配 3-5 行上下文）。</p>
+<p><strong>原则 3：工具结果的截断策略必须明确。</strong> 单个工具结果通常控制在 2000 Token 以内。如果工具返回大量数据（如 search_code 返回 100 个匹配），需要：先截断到 Top-K（通常 10-20 个最相关），然后对每个匹配限制上下文行数。</p>
+<p><strong>原则 4：工具定义的描述直接影响模型是否会选择调用。</strong> 一个模糊的描述（“search_code: 在代码中搜索”）让模型不知道什么时候该用。一个精确的描述（“search_code: 在代码库中搜索匹配的代码片段，当你需要查看相关代码的上下文时调用”）让模型在正确的时候做出正确的决策。</p>
+<p><strong>原则 5：工具结果的状态影响模型的后续判断。</strong> 如果工具执行失败（如 run_sast 超时），Tool Context 中必须包含失败信息，让模型不要基于不完整的数据做判断：</p>
+<pre class="text"><code>[工具调用 run_sast]
+  状态：失败（超时 30s）
+  错误：扫描 src/auth/ 时超时
+  建议：缩小扫描范围，或跳过扫描基于已有信息做判断</code></pre>
+</section>
+<section id="tool-context-在多轮-agent-中的演化" class="level4" data-number="11.3.6.4">
+<h4 data-number="11.3.6.4" class="anchored" data-anchor-id="tool-context-在多轮-agent-中的演化"><span class="header-section-number">11.3.6.4</span> Tool Context 在多轮 Agent 中的演化</h4>
+<p>Agent 运行的第一轮：</p>
+<pre class="text"><code>=== Tool Context ===
+（空——尚未调用任何工具）</code></pre>
+<p>Agent 运行的第二轮（search_code 完成）：</p>
+<pre class="text"><code>=== Tool Context ===
+
+[工具调用: search_code]
+  状态：成功
+  结果：[4 个匹配，见上]</code></pre>
+<p>Agent 运行的第三轮（run_sast 完成）：</p>
+<pre class="text"><code>=== Tool Context ===
+
+[工具调用: search_code]
+  状态：成功（第 2 轮调用）
+  结果：[4 个匹配]
+
+[工具调用: run_sast]
+  状态：成功（第 3 轮调用）
+  结果：[3 个发现]</code></pre>
+<p>每一轮的 Tool Context 都是累积的，但旧的工具结果可能需要压缩（第 12 章）。累积策略：保留最近 N 个工具结果，对更早的做摘要或不保留。</p>
+</section>
+</section>
+<section id="memory-context历史与记忆" class="level3" data-number="11.3.7">
+<h3 data-number="11.3.7" class="anchored" data-anchor-id="memory-context历史与记忆"><span class="header-section-number">11.3.7</span> Memory Context：历史与记忆</h3>
+<p><strong>Memory Context 是第 6 章 Agent 结构中的”Memory”组件在 Context Template 中的具体表现。</strong> 它包括短期记忆（本轮对话的历史）和长期记忆（跨 Session 的项目知识）。</p>
+<section id="设计的核心问题-6" class="level4" data-number="11.3.7.1">
+<h4 data-number="11.3.7.1" class="anchored" data-anchor-id="设计的核心问题-6"><span class="header-section-number">11.3.7.1</span> 设计的核心问题</h4>
+<pre><code>Memory Context 回答三个问题：
+1. 之前做了什么？（本轮历史）
+2. 之前学到了什么？（长期记忆）
+3. 当前处于整个流程的什么阶段？（进度）</code></pre>
+</section>
+<section id="内容结构-6" class="level4" data-number="11.3.7.2">
+<h4 data-number="11.3.7.2" class="anchored" data-anchor-id="内容结构-6"><span class="header-section-number">11.3.7.2</span> 内容结构</h4>
+<pre class="text"><code>=== Memory Context ===
+
+[当前 Session 进度]
+  步骤 1/5：✅ 获取 PR diff 完成
+  步骤 2/5：✅ search_code 完成
+  步骤 3/5：⏳ run_sast 执行中
+  步骤 4/5：⬜ 综合分析
+  步骤 5/5：⬜ 输出报告
+
+[本 Session 已发现的问题]
+  1. [Critical] src/auth/login.py:45 — SQL 注入
+     来源：search_code + run_sast
+     状态：待分析
+  2. [Medium] src/db/query.py:128 — SQL 注入
+     来源：search_code + run_sast
+     状态：待分析
+
+[长期记忆——项目级]
+  1. src/db/query.py 在历次审查中被标记过 3 次 SQL 拼接问题
+  2. 项目团队正在逐步迁移到 SQLAlchemy ORM（进度 ~60%）
+  3. 安全团队对 src/auth/ 下的变更要求必须人工复核</code></pre>
+</section>
+<section id="设计原则-6" class="level4" data-number="11.3.7.3">
+<h4 data-number="11.3.7.3" class="anchored" data-anchor-id="设计原则-6"><span class="header-section-number">11.3.7.3</span> 设计原则</h4>
+<p><strong>原则 1：Memory Context 是摘要，不是原始记录。</strong> 不要放原始的对话日志。Memory Context 应该是经过处理的、结构化的信息——“已经发现的问题”而不是”每一轮模型说了什么”。</p>
+<p><strong>原则 2：区分 Session Memory 和 Long-term Memory。</strong> Session Memory（本轮进度、本轮发现）在 Session 结束时过期。Long-term Memory（项目知识、历史模式）跨 Session 持久化。两者的更新策略和过期策略不同。</p>
+<p><strong>原则 3：Memory Context 的大小必须受控。</strong> 在多轮 Agent 中，Memory Context 每轮都会增长。如果不加控制，它会膨胀到占据整个上下文窗口。</p>
+<p><strong>原则 4：历史轮次的 Tool Context 和 Memory Context 可以合并。</strong> 在 Agent 运行的早期轮次中，Tool Context 的原始结果很重要（它是决策的核心依据）。但随着轮数增加，旧的 Tool Context 应该被摘要处理后移入 Memory Context，释放 Token 给新的信息。</p>
+</section>
+<section id="历史信息的取舍" class="level4" data-number="11.3.7.4">
+<h4 data-number="11.3.7.4" class="anchored" data-anchor-id="历史信息的取舍"><span class="header-section-number">11.3.7.4</span> 历史信息的取舍</h4>
+<p>哪些历史信息应该保留，哪些可以丢弃：</p>
+<pre class="text"><code>保 留：
+  - 用户明确提出的约束和修正要求
+  - 已发现的关键问题和结论
+  - 当前进度状态
+  - 模型做出的重要决策和理由（如"选择了调用 run_sast 而不是 search_code"）
+
+丢 弃：
+  - 工具调用的原始输出（如果已经摘要了结论）
+  - 模型对工具结果的长篇分析（只保留结论）
+  - 用户的确认性回复（"好的"、"继续"、"知道了"）
+  - 重复的调用模式（同一个工具连续调用了 3 次，只保留最后一次的结果摘要）</code></pre>
+</section>
+</section>
+<section id="output-format输出约束" class="level3" data-number="11.3.8">
+<h3 data-number="11.3.8" class="anchored" data-anchor-id="output-format输出约束"><span class="header-section-number">11.3.8</span> Output Format：输出约束</h3>
+<p><strong>Output Format 是 Context Template 的最后一个 Block。</strong> 它告诉模型”输出应该长什么样”和”什么样的输出是好的”。它的位置在 Template 末尾——模型在开始生成前最后看到的信息，会显著影响生成的格式。</p>
+<section id="设计的核心问题-7" class="level4" data-number="11.3.8.1">
+<h4 data-number="11.3.8.1" class="anchored" data-anchor-id="设计的核心问题-7"><span class="header-section-number">11.3.8.1</span> 设计的核心问题</h4>
+<pre><code>Output Format 回答三个问题：
+1. 输出必须是什么格式？（格式约束）
+2. 输出中包含什么？（内容要求）
+3. 什么样的输出是好的？（质量标准）</code></pre>
+</section>
+<section id="内容结构-7" class="level4" data-number="11.3.8.2">
+<h4 data-number="11.3.8.2" class="anchored" data-anchor-id="内容结构-7"><span class="header-section-number">11.3.8.2</span> 内容结构</h4>
+<pre class="text"><code>=== Output Format ===
+
+[格式约束]
+输出必须使用以下 JSON Schema：
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "整体审查结论（1-3 句话）"
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"],
+      "description": "整体风险等级"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {"type": "string"},
+          "line": {"type": "number"},
+          "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+          "category": {"type": "string", "enum": ["security", "bug", "performance", "code_quality"]},
+          "title": {"type": "string"},
+          "description": {"type": "string"},
+          "suggestion": {"type": "string"},
+          "source": {"type": "string", "description": "发现此问题的工具"}
+        },
+        "required": ["file", "severity", "category", "title", "description"]
+      }
+    },
+    "needs_human_review": {
+      "type": "boolean",
+      "description": "是否需要人工复核"
+    }
+  },
+  "required": ["summary", "risk_level", "findings", "needs_human_review"]
+}
+
+[质量标准]
+1. 完整性：每个变更文件至少被提及一次
+2. 准确性：每个问题有源代码引用（文件 + 行号）
+3. 可操作性：每个问题有具体的修复建议
+4. 可追溯性：每个发现标注了来源工具
+5. 分级清晰：严重程度真实反映影响范围
+
+[不可接受的形式]
+- 不输出自由文本格式的报告
+- 不在 JSON 之外添加解释性文字
+- 不输出不确定的问题（如果没有发现，输出空数组而不是编造问题）</code></pre>
+</section>
+<section id="设计原则-7" class="level4" data-number="11.3.8.3">
+<h4 data-number="11.3.8.3" class="anchored" data-anchor-id="设计原则-7"><span class="header-section-number">11.3.8.3</span> 设计原则</h4>
+<p><strong>原则 1：严格模式使用 JSON Schema，宽松模式使用格式模板。</strong> 如果下游系统需要解析输出，使用 JSON Schema（可以通过 API 的 response_format 参数强制执行）。如果只面向用户阅读，使用格式模板示意。</p>
+<p><strong>原则 2：Output Format 包含质量标准，不只是格式约束。</strong> “什么样的输出是好的”这个信息帮助模型在生成时自我校验。质量标准应该放在格式约束之后。</p>
+<p><strong>原则 3：Output Format 中写”什么不可接受”比”什么是可接受的”更有效。</strong> “不输出自由文本”、“不在 JSON 之外加说明”——这些否定约束比肯定约束更容易被模型遵守。</p>
+<p><strong>原则 4：如果使用 API 的 response_format 参数，Output Format 中的 Schema 可以只作为参考。</strong> 但质量标准仍然需要在文本中传递。</p>
+</section>
+</section>
+<section id="上下文顺序策略" class="level3" data-number="11.3.9">
+<h3 data-number="11.3.9" class="anchored" data-anchor-id="上下文顺序策略"><span class="header-section-number">11.3.9</span> 上下文顺序策略</h3>
+<p>8 个 Context Block 确定了，下一个问题是：<strong>它们按什么顺序排列？</strong></p>
+<p>Block 的顺序对模型输出的影响被广泛低估。研究表明，LLM 对上下文开头的信息（Primacy Effect）和结尾的信息（Recency Effect）有更高的注意力，中间部分容易被”遗忘”。</p>
+<section id="通用顺序策略" class="level4" data-number="11.3.9.1">
+<h4 data-number="11.3.9.1" class="anchored" data-anchor-id="通用顺序策略"><span class="header-section-number">11.3.9.1</span> 通用顺序策略</h4>
+<pre class="text"><code>顺序 1：Primacy 区（模型最关注的位置）
+Instruction Context   → 设定行为框架
+Task Context          → 明确当前目标
+↓
+顺序 2：信息区
+User Context          → 用户画像（辅助但不主导）
+Domain Context        → 领域规则（引导但不约束）
+Document Context      → 外部知识（参考但不核心）
+↓
+顺序 3：决策区
+Tool Context          → 核心决策依据（最新的工具数据）
+Memory Context        → 历史和进度（辅助决策）
+↓
+顺序 4：Recency 区（模型最后看到的位置）
+Output Format         → 格式约束（模型在生成前最后看到）</code></pre>
+<p>这个顺序的逻辑：</p>
+<pre class="text"><code>先告诉模型"你是谁"和"要做什么"
+→ 再提供"辅助信息"（用户、领域、文档）
+→ 然后给"核心决策数据"（工具结果、历史）
+→ 最后说"输出长什么样"</code></pre>
+</section>
+<section id="不同任务类型的顺序调整" class="level4" data-number="11.3.9.2">
+<h4 data-number="11.3.9.2" class="anchored" data-anchor-id="不同任务类型的顺序调整"><span class="header-section-number">11.3.9.2</span> 不同任务类型的顺序调整</h4>
+<pre class="text"><code>任务场景一：简单问答（如"这个 API 怎么用"）
+Instruction → Task → Document Context → Output Format
+（不需要 User/Domain/Tool/Memory，简化）
+
+任务场景二：多轮 Agent 决策（如代码审查）
+Instruction → Task → User → Domain → Memory → Tool → Output Format
+（Memory 提前，因为 Agent 需要知道"之前做了什么"）
+
+任务场景三：深度分析（如安全审计）
+Instruction → Task → Domain → Document → Tool → Memory → Output Format
+（Document 在 Tool 前，因为领域规范先于工具结果）
+
+任务场景四：长文档总结
+Instruction → Task → Document Context → Output Format
+（Document Context 是核心来源，放在 Task 之后）</code></pre>
+</section>
+<section id="一个实用的选择框架" class="level4" data-number="11.3.9.3">
+<h4 data-number="11.3.9.3" class="anchored" data-anchor-id="一个实用的选择框架"><span class="header-section-number">11.3.9.3</span> 一个实用的选择框架</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> decide_context_order(task_type: <span class="bu">str</span>, tool_count: <span class="bu">int</span>, has_documents: <span class="bu">bool</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[<span class="bu">str</span>]:</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""根据任务类型决定 Context Block 的顺序"""</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    base_order <span class="op">=</span> [<span class="st">"instruction"</span>, <span class="st">"task"</span>]</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> task_type <span class="op">==</span> <span class="st">"agent_decision"</span>:</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>        base_order.extend([<span class="st">"user"</span>, <span class="st">"domain"</span>, <span class="st">"memory"</span>, <span class="st">"tool"</span>])</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> task_type <span class="op">==</span> <span class="st">"qa"</span>:</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> has_documents:</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>            base_order.extend([<span class="st">"document"</span>])</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> task_type <span class="op">==</span> <span class="st">"deep_analysis"</span>:</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>        base_order.extend([<span class="st">"domain"</span>, <span class="st">"document"</span>, <span class="st">"tool"</span>, <span class="st">"memory"</span>])</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> task_type <span class="op">==</span> <span class="st">"summary"</span>:</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>        base_order.extend([<span class="st">"document"</span>])</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>        base_order.extend([<span class="st">"user"</span>, <span class="st">"domain"</span>, <span class="st">"document"</span>, <span class="st">"tool"</span>, <span class="st">"memory"</span>])</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>    base_order.append(<span class="st">"output_format"</span>)</span>
+<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> base_order</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="包含与排除策略" class="level3" data-number="11.3.10">
+<h3 data-number="11.3.10" class="anchored" data-anchor-id="包含与排除策略"><span class="header-section-number">11.3.10</span> 包含与排除策略</h3>
+<p>Context Architecture 不只是决定”放什么进 Context”——更重要的决策是”什么不放进去”。</p>
+<section id="必须进入-context-的信息" class="level4" data-number="11.3.10.1">
+<h4 data-number="11.3.10.1" class="anchored" data-anchor-id="必须进入-context-的信息"><span class="header-section-number">11.3.10.1</span> 必须进入 Context 的信息</h4>
+<pre class="text"><code>1. 当前任务的定义
+   - Task Context 必须存在。没有 Task Context 的 Context Template 是无效的。
+
+2. 模型的行为规则
+   - Instruction Context 必须存在。没有规则的模型不可控。
+
+3. 所有已执行的工具结果
+   - Tool Context 必须包含本轮和之前轮次的所有关键工具结果。
+   - "关键"的定义：影响了 Agent 已做出的决策。
+
+4. 格式约束
+   - Output Format 必须存在。没有格式约束的输出不可解析。</code></pre>
+</section>
+<section id="必须排除在-context-之外的信息" class="level4" data-number="11.3.10.2">
+<h4 data-number="11.3.10.2" class="anchored" data-anchor-id="必须排除在-context-之外的信息"><span class="header-section-number">11.3.10.2</span> 必须排除在 Context 之外的信息</h4>
+<pre class="text"><code>1. 冗余信息
+   - 已经在前面的 Block 中出现过的信息
+   - 多个工具返回了相同的结果（只保留一个）
+   - 同一个文档被检索到多次（去重）
+
+2. 过时信息
+   - 已经更新的工具结果（新的工具调用取代了旧的结果）
+   - 已经过期的 Memory（昨天的缓存、已完成的步骤）
+   - 已经被模型消费并处理过的一次性信息
+
+3. 无关信息
+   - 与当前任务无关的检索结果
+   - 其他用户的 Session 数据
+   - 不涉及当前变更文件的项目规则
+
+4. 不安全信息
+   - 数据库密码、API Key 等敏感凭据
+   - 不应暴露给 LLM 的用户隐私数据
+   - 内部审计日志（不应该被模型读取或推理）</code></pre>
+</section>
+<section id="一个实用的包含排除检查清单" class="level4" data-number="11.3.10.3">
+<h4 data-number="11.3.10.3" class="anchored" data-anchor-id="一个实用的包含排除检查清单"><span class="header-section-number">11.3.10.3</span> 一个实用的包含/排除检查清单</h4>
+<pre class="text"><code>在构造每个 Context Block 时，问自己：
+
+Instruction Context：
+  □ 这条规则在所有任务中都适用吗？（是 → 保留。否 → 移到 Domain 或 Task）
+  □ 这条规则是"写规则"还是"写内容"？（规则 → 保留。内容 → 移到 Document 或排除）
+
+Task Context：
+  □ 这是"这次要做什么"吗？（是 → 保留。是"用户是谁" → 移到 User Context）
+  □ 这个描述是否精确到了模型拿到就知道做什么？（模糊 → 需要再具体）
+
+User Context：
+  □ 这条信息描述了用户本身吗？（是 → 保留。描述了任务 → 移到 Task Context）
+
+Domain Context：
+  □ 这条规则对当前变更文件适用吗？（是 → 保留。不涉及 → 排除）
+
+Document Context：
+  □ 这个文档真的相关吗？（不确定 → 降低优先级或排除）
+  □ 这个文档的信息在 Tool Context 中已经被覆盖了？（是 → 排除）
+
+Tool Context：
+  □ 这个工具结果是唯一的吗？（有重复 → 去重）
+  □ 这个工具结果还相关吗？（过时 → 压缩或排除）
+
+Memory Context：
+  □ 这段历史影响了当前决策吗？（是 → 保留。不影响 → 排除）
+  □ 这段长期记忆还在有效期内吗？（过期 → 排除或标记为过期）
+
+Output Format：
+  □ 这个字段下游系统需要解析吗？（是 → 保留。仅参考 → 考虑排除）
+  □ 这个质量标准是"必须"还是"最好"？（必须 → 保留。最好 → 移到更靠后的位置）</code></pre>
+</section>
+</section>
+<section id="上下文污染与上下文冲突" class="level3" data-number="11.3.11">
+<h3 data-number="11.3.11" class="anchored" data-anchor-id="上下文污染与上下文冲突"><span class="header-section-number">11.3.11</span> 上下文污染与上下文冲突</h3>
+<p>当多个 Context Block 共存时，两个问题必然出现：<strong>污染</strong>和<strong>冲突</strong>。</p>
+<section id="上下文污染" class="level4" data-number="11.3.11.1">
+<h4 data-number="11.3.11.1" class="anchored" data-anchor-id="上下文污染"><span class="header-section-number">11.3.11.1</span> 上下文污染</h4>
+<p>上下文污染指：一个 Block 中的信息”泄露”到另一个 Block 的职责范围，导致 Block 边界模糊。</p>
+<pre class="text"><code>典型污染示例：
+
+污染 1：Domain Context 侵入 Instruction Context
+Instruction Context：
+  "你是一个 Python 代码审查助手。Python 中 SQL 注入的常见模式
+  是字符串拼接。请确保...（后面大段关于 Python 的领域知识）"
+问题：领域知识（Python SQL 注入模式）放在了 Instruction 中。
+当换到 Java 项目时，这条 Instruction 是过时的。
+修正：移到 Domain Context。
+
+污染 2：Task Context 侵入 Tool Context
+Task Context：
+  "分析 run_sast 的输出结果。run_sast 扫描了 src/auth/ 和 src/db/，
+  发现了 3 个安全问题..."
+问题：工具结果（run_sast 的输出）被写在了 Task Context 中。
+Task Context 应该只定义任务，不承载数据。
+修正：工具结果放在 Tool Context，Task Context 只写"分析工具结果"。
+
+污染 3：Memory Context 侵入 Task Context
+Task Context：
+  "之前已经分析了 src/auth/login.py，发现了 SQL 注入问题。
+  现在继续分析 src/db/query.py..."
+问题：Memory（已经做了什么）和 Task（现在要做什么）混在一起。
+修正：Task 写"分析 src/db/query.py"，Memory 写"已完成 auth 分析"。</code></pre>
+<p><strong>污染的核心问题</strong>：当 Block 边界模糊时，Context Template 不可维护。修改一个 Block 会影响其他 Block 的行为。</p>
+</section>
+<section id="污染检测的简单方法" class="level4" data-number="11.3.11.2">
+<h4 data-number="11.3.11.2" class="anchored" data-anchor-id="污染检测的简单方法"><span class="header-section-number">11.3.11.2</span> 污染检测的简单方法</h4>
+<pre class="text"><code>对每个 Context Block 的内容，问自己：
+"把这一段移到另一个 Block，会不会同样合理？"
+
+如果会 → 这段内容可能放错了 Block
+如果不会 → 这段内容的位置是合适的</code></pre>
+</section>
+<section id="上下文冲突" class="level4" data-number="11.3.11.3">
+<h4 data-number="11.3.11.3" class="anchored" data-anchor-id="上下文冲突"><span class="header-section-number">11.3.11.3</span> 上下文冲突</h4>
+<p>上下文冲突指：两个或多个 Context Block 中包含矛盾的信息，模型不知道该遵循哪一个。</p>
+<pre class="text"><code>典型冲突示例：
+
+冲突 1：Instruction Context vs Task Context
+Instruction：不要执行写入操作
+Task：请修复 src/auth/login.py 中的安全问题，修改代码
+→ 模型困惑：是应该修改代码（Task 说做）还是不应该修改（Instruction 说不要做）？
+
+冲突 2：Domain Context vs Tool Context
+Domain：本项目使用 SQLAlchemy ORM，禁止原生 SQL
+Tool：search_code 在 src/db/migration.py 中找到了一段原生 SQL
+→ 模型困惑：代码中出现了被禁止的原生 SQL。这是违规还是例外？
+
+冲突 3：Memory Context vs Tool Context
+Memory：之前分析 src/auth/login.py 时未发现问题
+Tool：run_sast 在当前轮报告了 src/auth/login.py 有 SQL 注入
+→ 模型困惑：之前说没问题，现在说有问题。以哪个为准？</code></pre>
+</section>
+<section id="冲突解决策略" class="level4" data-number="11.3.11.4">
+<h4 data-number="11.3.11.4" class="anchored" data-anchor-id="冲突解决策略"><span class="header-section-number">11.3.11.4</span> 冲突解决策略</h4>
+<p><strong>策略 1：优先级规则。</strong> 在每个 Context Block 中显式声明优先级。</p>
+<pre class="text"><code>=== Instruction Context ===
+[优先级指引]
+工具结果 &gt; 检索文档 &gt; 记忆 &gt; 模型知识
+如果信息冲突，优先使用工具结果的判断。</code></pre>
+<p>有了这个规则，冲突 3 的解决方案：优先采用 Tool Context 的最新结果，Memory Context 中的历史判断被覆盖。</p>
+<p><strong>策略 2：冲突标注。</strong> 当多个 Block 的信息互相矛盾时，在 Context 中显式标注冲突。</p>
+<pre class="text"><code>=== Memory Context ===
+[冲突标注]
+注意：Memory 中记录 src/auth/login.py 在历史审查中未发现问题，
+但当前 run_sast 工具报告了 SQL 注入。
+原因可能是：历史审查的扫描规则不同，或问题是在最近提交中引入的。
+建议：以工具结果为准。</code></pre>
+<p><strong>策略 3：时间戳策略。</strong> 在 Block 中标注信息的时间点，让模型基于最新信息做判断。</p>
+<pre class="text"><code>=== Memory Context ===
+[历史记录（2025-06-01）]
+src/auth/login.py 审查通过，未发现安全问题
+
+=== Tool Context ===
+[当前工具结果（2025-11-15）]
+run_sast 在 src/auth/login.py:45 发现 SQL 注入</code></pre>
+<p>时间戳让模型明确知道”历史判断在 6 个月前，当前数据是今天”。</p>
+<p><strong>策略 4：分层权威。</strong> 建立信息源的权威层级。</p>
+<pre class="text"><code>权威层级（从高到低）：
+1. Output Format（必须严格遵守——格式错误会导致下游崩溃）
+2. Instruction Context（必须遵守——安全边界）
+3. Tool Context（核心决策依据——以工具结果为准）
+4. Document Context（参考——外部知识可能过时或不精确）
+5. Domain Context（引导——约束但不主导判断）
+6. Memory Context（辅助——历史信息仅供参考）
+7. Task Context（定义——定义做什么但不约束怎么做）</code></pre>
+</section>
+<section id="冲突处理的最简实践" class="level4" data-number="11.3.11.5">
+<h4 data-number="11.3.11.5" class="anchored" data-anchor-id="冲突处理的最简实践"><span class="header-section-number">11.3.11.5</span> 冲突处理的最简实践</h4>
+<p>在实际系统中，大部分冲突可以通过一个简单的规则避免：<strong>每个 Context Block 只承载它职责范围内的信息，且每个信息只在一个 Block 中出现一次。</strong></p>
+<p>如果有两处提到了同一件事——比如”Code Style”在 Instruction 和 Domain 中都出现了——不只是一个维护问题，它是一个潜在的冲突源。</p>
+</section>
+</section>
+</section>
+<section id="例子与-context-template-设计" class="level2" data-number="11.4">
+<h2 data-number="11.4" class="anchored" data-anchor-id="例子与-context-template-设计"><span class="header-section-number">11.4</span> 例子与 Context Template 设计</h2>
+<p>AI 代码审查助手的完整审查流程包含多个 Stage。在不同的 Stage 中，Context Template 的 8 个 Block 的组成和顺序需要相应调整。</p>
+<section id="stage-1diff-analysis-stage" class="level3" data-number="11.4.1">
+<h3 data-number="11.4.1" class="anchored" data-anchor-id="stage-1diff-analysis-stage"><span class="header-section-number">11.4.1</span> Stage 1：Diff Analysis Stage</h3>
+<p><strong>场景</strong>：Agent 刚刚接收到 PR 的 diff，任务是从 diff 中提取上下文，理解变更的覆盖范围和核心改动。</p>
+<p><strong>特点</strong>：没有历史、没有工具结果、没有记忆——这是一个”冷启动”场景。</p>
+<pre class="text"><code>┌─────────────────────────────────────────────────────────────┐
+│              Diff Analysis Stage 的 Context Template         │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│ === Instruction Context ===                                  │
+│ 你是一个代码审查助手。                                       │
+│                                                             │
+│ 你的职责是分析 git diff，提取变更信息。                       │
+│ 这是审查流程的第一步——不需要发现问题，只需要理解变更。          │
+│                                                             │
+│ 行为准则：                                                   │
+│ 1. 准确记录变更文件列表和统计                                  │
+│ 2. 识别变更的类型（新增/删除/修改/重构）                        │
+│ 3. 不要做任何安全分析或质量判断（那是后续步骤）                  │
+│ 4. 每个文件的分析只基于 diff 内容，不参考其他文件              │
+│                                                             │
+│ === Task Context ===                                         │
+│ 分析 PR #42 的 git diff。                                     │
+│                                                             │
+│ 输入：                                                       │
+│ - 仓库：myorg/myrepo                                         │
+│ - 源分支：feature/fix-npe                                    │
+│ - 目标分支：main                                              │
+│ - 变更文件数：18                                              │
+│                                                             │
+│ 输出要求：                                                   │
+│ - 列出所有变更文件及其修改类型                                  │
+│ - 提取每个文件的核心变更摘要（3-5 句话）                        │
+│ - 识别变更的重点模块                                          │
+│ - 不做代码质量或安全的判断                                      │
+│                                                             │
+│ === User Context ===                                         │
+│ - 请求来源：PR 自动触发                                       │
+│ - 输出用途：后续分析步骤的输入                                  │
+│ - 不需要对用户直接输出                                         │
+│                                                             │
+│ === Domain Context ===                                       │
+│ 技术栈：                                                     │
+│ - Python 3.12 / FastAPI / SQLAlchemy 2.0                     │
+│ - PostgreSQL 16                                              │
+│ - 测试框架：pytest + pytest-cov                              │
+│                                                             │
+│ 注：Domain Context 在此阶段只作参考，不约束分析结论。           │
+│                                                             │
+│ === Document Context ===                                     │
+│ （此阶段不需要外部文档——仅基于 diff 本身做分析）                │
+│                                                             │
+│ === Tool Context ===                                         │
+│ （此阶段不需要工具调用——不是 Agent 决策点，是信息提取）         │
+│                                                             │
+│ === Memory Context ===                                       │
+│ （此 Stage 中无历史记忆——这是审查流程的第一步）                 │
+│                                                             │
+│ === Output Format ===                                        │
+│ 输出以下格式的结构化分析结果：                                 │
+│ {                                                             │
+│   "files": [                                                  │
+│     {                                                         │
+│       "path": "src/auth/login.py",                            │
+│       "change_type": "modified",                              │
+│       "summary": "添加了参数验证和空指针检查",                  │
+│       "core_lines": [42, 48, 56]                              │
+│     }                                                         │
+│   ],                                                          │
+│   "focus_modules": ["src/auth/", "src/db/"],                  │
+│   "total_files": 18,                                          │
+│   "total_additions": 245,                                     │
+│   "total_deletions": 89                                       │
+│ }                                                             │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘</code></pre>
+<p><strong>这个 Template 的设计要点</strong>：</p>
+<ol type="1">
+<li><p><strong>Instruction Context 加了 scope 限定</strong>——“只需要理解变更，不需要发现问题”。这是在冷启动阶段防止模型过早做质量判断的关键。模型有很强的”主动发现问题”的倾向，Instruction 必须明确约束。</p></li>
+<li><p><strong>Document/Tool/Memory 三个 Block 为空</strong>——不是所有 Template 都需要所有 8 个 Block。空 Block 的显示也是一种设计选择：它告诉模型”这些信息来源不存在，不要期待它们”。</p></li>
+<li><p><strong>User Context 极简</strong>——此阶段输出不是面向用户的，是作为中间数据传递给后续 Stage。User Context 只需要说明输出的用途。</p></li>
+<li><p><strong>Output Format 是一个中间数据结构</strong>——不是一个最终用户报告。它的设计目标是被下一个 Stage 的 Task Context 消费。</p></li>
+</ol>
+</section>
+<section id="stage-2security-analysis-stage" class="level3" data-number="11.4.2">
+<h3 data-number="11.4.2" class="anchored" data-anchor-id="stage-2security-analysis-stage"><span class="header-section-number">11.4.2</span> Stage 2：Security Analysis Stage</h3>
+<p><strong>场景</strong>：Agent 已经完成了 diff 分析和代码搜索，现在需要基于 search_code 和 run_sast 的结果做安全分析。</p>
+<p><strong>特点</strong>：有工具结果、有 Memory（来自前一阶段的分析）、有领域规则——这是一个”信息密集”场景。</p>
+<pre class="text"><code>┌─────────────────────────────────────────────────────────────┐
+│          Security Analysis Stage 的 Context Template          │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│ === Instruction Context ===                                  │
+│ 你是一个安全审查助手。                                         │
+│                                                             │
+│ 你的职责是基于工具执行结果做安全分析。                          │
+│ 你已经不再需要分析 diff 或搜索代码了——这些工具已经执行完毕。     │
+│                                                             │
+│ 安全分析规则：                                               │
+│ 1. 所有判断必须基于工具数据，不要用模型知识替代工具结果          │
+│ 2. 严重程度分级标准：                                         │
+│    - Critical：可能导致数据泄露、权限提升、远程代码执行          │
+│    - High：可能导致服务异常、敏感信息暴露                       │
+│    - Medium：违反最佳实践、有潜在风险                           │
+│    - Low：代码质量问题、改进建议                                │
+│ 3. 同一个问题可能在多个工具中被发现——去重后只报告一次            │
+│ 4. 每个发现必须包含：文件、行号、工具来源、严重程度               │
+│                                                             │
+│ 安全边界：                                                   │
+│ - 不要自行推测安全问题——如果工具没有发现，不要编造              │
+│ - 如果某个安全问题不确定，标注"需要人工复核"                    │
+│ - 不要对工具结果做"降级"——Critical 就是 Critical               │
+│                                                             │
+│ === Task Context ===                                         │
+│ 对 PR #42 的代码变更做安全分析。                               │
+│                                                             │
+│ 本次分析基于以下工具结果：                                     │
+│ - search_code：搜索了 SQL 模式（SELECT.*FROM）                  │
+│ - run_sast：扫描了 src/auth/ 和 src/db/                       │
+│                                                             │
+│ 分析要求：                                                   │
+│ - 综合两个工具的结果，识别真实安全问题                            │
+│ - 去重（同一个问题可能被两个工具都标注了）                       │
+│ - 如果工具结果不足以做出判断，标注"数据不足"                     │
+│ - 输出建议：是否需要更多扫描、是否需要人工复核                     │
+│                                                             │
+│ === User Context ===                                         │
+│ - 输出面向：PR 作者 + Code Reviewer                            │
+│ - 技术背景：高级后端开发者，了解安全基础                         │
+│ - 输出风格：简洁、直接、可执行                                  │
+│                                                             │
+│ === Domain Context ===                                       │
+│ 项目安全规范：                                               │
+│ 1. 数据库操作必须使用 SQLAlchemy ORM，禁止原生 SQL            │
+│ 2. 用户输入必须经过参数化查询，禁止字符串拼接                     │
+│ 3. 密码相关操作必须使用 bcrypt                                │
+│ 4. 认证模块的变更必须经过人工复核                               │
+│                                                             │
+│ 历史背景：                                                   │
+│ - src/db/query.py 被标记过 3 次 SQL 拼接问题                   │
+│ - 项目 60% 完成了 SQLAlchemy 迁移                             │
+│ - src/auth/ 下的变更属于"高敏感"模块                           │
+│                                                             │
+│ === Document Context ===                                     │
+│ 以下为项目安全规范和官方参考：                                 │
+│                                                             │
+│ [1] 内部 Wiki — 安全编码规范 (相关性 0.95)                     │
+│     "所有 SQL 查询必须使用参数化查询或 ORM 方法。               │
+│      任何字符串拼接的 SQL 语句需被标记为 High 风险。"            │
+│                                                             │
+│ [2] OWASP — SQL Injection Prevention (相关性 0.85)            │
+│     "使用参数化查询是防止 SQL 注入的最有效方法。                 │
+│      注意：f-string 和 format() 构建的 SQL 同样不安全。"        │
+│                                                             │
+│ [3] PR #342 — 历史审查记录 (相关性 0.78)                      │
+│     "login.py 中 user.getName() 没有判空。                     │
+│      建议使用 Optional 和 orElseThrow。"                       │
+│                                                             │
+│ === Tool Context ===                                         │
+│ [工具: search_code]                                          │
+│   状态：成功（12:34:15 UTC，耗时 1.2s）                       │
+│   搜索模式：SELECT.*FROM                                      │
+│   结果（4 个匹配，2 个文件）：                                 │
+│   1. src/auth/login.py:45                                     │
+│      query = "SELECT * FROM users WHERE name = '" + username  │
+│      + "'"                                                    │
+│   2. src/db/query.py:128                                      │
+│      query = f"SELECT {fields} FROM {table} WHERE id = {id}"  │
+│   3. src/db/query.py:132                                      │
+│      query = f"SELECT * FROM {table} LIMIT {limit}"           │
+│                                                             │
+│ [工具: run_sast]                                             │
+│   状态：成功（12:36:30 UTC，耗时 3.5s）                       │
+│   扫描范围：src/auth/, src/db/                                │
+│   结果（3 个发现）：                                          │
+│   1. [Critical] src/auth/login.py:45                         │
+│      SQL 注入 —— 字符串拼接构造查询语句                        │
+│      CWE-89                                                  │
+│   2. [Medium] src/db/query.py:128                             │
+│      SQL 注入 —— f-string 拼接构造查询语句                     │
+│      CWE-89                                                  │
+│   3. [Low] src/db/query.py:132                                │
+│      SQL 注入风险 —— f-string 拼接，但 LIMIT 参数               │
+│      在上下文中安全                                          │
+│      CWE-89                                                  │
+│                                                             │
+│ === Memory Context ===                                       │
+│ 本 Session 已完成的步骤：                                     │
+│ ✅ Stage 1: Diff Analysis 完成                                │
+│   - 识别了 18 个变更文件，重点模块 src/auth/, src/db/         │
+│ ✅ Stage 2a: search_code 调用了                              │
+│   - 在 src/auth/login.py 和 src/db/query.py 发现 SQL 拼接    │
+│ ✅ Stage 2b: run_sast 调用了                                 │
+│   - 确认了 3 个安全风险（1 Critical + 1 Medium + 1 Low）      │
+│                                                             │
+│ 长期记忆：                                                   │
+│ - src/db/query.py 在过去 6 个月被标记了 3 次 SQL 拼接问题      │
+│ - 团队已经引入 SQLAlchemy 但迁移未完成（进度约 60%）           │
+│ - 安全团队对 src/auth/ 的变更要求必须人工复核                  │
+│                                                             │
+│ === Output Format ===                                        │
+│ 输出 JSON Schema：                                           │
+│ {                                                             │
+│   "assessment": { /* 整体评估 */                              │
+│     "risk_level": "critical" | "high" | "medium" | "low",    │
+│     "summary": "一句话结论",                                  │
+│     "confidence": 0.0-1.0                                    │
+│   },                                                          │
+│   "findings": [                                               │
+│     {                                                         │
+│       "file": "src/auth/login.py",                            │
+│       "line": 45,                                             │
+│       "severity": "critical",                                 │
+│       "category": "sql_injection",                            │
+│       "title": "SQL 注入——字符串拼接",                        │
+│       "description": "详细描述",                               │
+│       "suggestion": "修复建议",                               │
+│       "sources": ["search_code", "run_sast"],                  │
+│       "needs_review": true                                    │
+│     }                                                         │
+│   ],                                                          │
+│   "recommended_actions": [                                    │
+│     { "action": "request_human_review", "reason": "..." },    │
+│     { "action": "request_additional_scan", "scope": "..." }    │
+│   ]                                                           │
+│ }                                                             │
+│                                                             │
+│ 质量标准：                                                   │
+│ - 每个发现必须有工具来源（不可无来源）                         │
+│ - 严重程度必须与 CWE 分类一致                                  │
+│ - Critical 和 High 的问题必须需要人工复核                       │
+│ - 输出 confidence 低于 0.7 的发现需标注"数据不足"              │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘</code></pre>
+</section>
+<section id="两个-template-的对比" class="level3" data-number="11.4.3">
+<h3 data-number="11.4.3" class="anchored" data-anchor-id="两个-template-的对比"><span class="header-section-number">11.4.3</span> 两个 Template 的对比</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 39%">
+<col style="width: 45%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Block</th>
+<th>Diff Analysis Stage</th>
+<th>Security Analysis Stage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Instruction</strong></td>
+<td>“只需要理解变更”</td>
+<td>详细的安全分析规则 + 严重程度分级</td>
+</tr>
+<tr class="even">
+<td><strong>Task</strong></td>
+<td>“提取变更信息”</td>
+<td>“综合工具结果做安全分析”</td>
+</tr>
+<tr class="odd">
+<td><strong>User</strong></td>
+<td>极简（中间数据）</td>
+<td>面向 PR 作者 + Reviewer</td>
+</tr>
+<tr class="even">
+<td><strong>Domain</strong></td>
+<td>技术栈参考（不约束）</td>
+<td>项目安全规范 + 历史背景（约束分析结论）</td>
+</tr>
+<tr class="odd">
+<td><strong>Document</strong></td>
+<td>空</td>
+<td>3 个相关文档（带相关性标注）</td>
+</tr>
+<tr class="even">
+<td><strong>Tool</strong></td>
+<td>空</td>
+<td>2 个工具结果（search_code + run_sast）</td>
+</tr>
+<tr class="odd">
+<td><strong>Memory</strong></td>
+<td>空</td>
+<td>Session 进度 + 长期记忆</td>
+</tr>
+<tr class="even">
+<td><strong>Output</strong></td>
+<td>中间数据结构</td>
+<td>完整 JSON Schema + 质量标准</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键差异</strong>：</p>
+<ol type="1">
+<li><p><strong>Instruction 的精确程度不同</strong>。Diff Stage 的 Instruction 很短，约束少（因为它只是一个信息提取步骤）。Security Stage 的 Instruction 很长，规则多（因为它涉及安全判断，必须精确控制模型的输出）。</p></li>
+<li><p><strong>空 Block 的存在是有意义的</strong>。Diff Stage 的 Document/Tool/Memory 为空，这种”空”传递了一个明确信号：这个 Stage 不需要这些信息。如果把这些 Block 从 Template 中删除，模型可能不会意识到”当前没有外部数据和工具结果”。</p></li>
+<li><p><strong>User Context 决定了输出风格</strong>。Diff Stage 的输出是内部数据结构，简洁、结构化。Security Stage 的输出面向最终用户，需要可读性和可操作性。</p></li>
+<li><p><strong>Domain Context 的角色变化</strong>。Diff Stage 中 Domain Context 是”参考信息”（不约束分析），Security Stage 中 Domain Context 是”约束条件”（判断标准）。</p></li>
+<li><p><strong>Memory Context 的差异</strong>。Diff Stage 没有记忆（冷启动），Security Stage 有来自前几个步骤的完整进度记录。</p></li>
+<li><p><strong>Output Format 差异</strong>。Diff Stage 的输出是轻量级的数据提取。Security Stage 的输出需要包含置信度、来源标注、建议动作等丰富字段。</p></li>
+</ol>
+</section>
+<section id="从-template-到代码context-assembler-的设计" class="level3" data-number="11.4.4">
+<h3 data-number="11.4.4" class="anchored" data-anchor-id="从-template-到代码context-assembler-的设计"><span class="header-section-number">11.4.4</span> 从 Template 到代码：Context Assembler 的设计</h3>
+<p>有了 Template 设计，下一步是把 Template 实现为代码。一个 Context Assembler 的核心逻辑：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb50"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ContextBlock:</span>
+<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""一个上下文块"""</span></span>
+<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>    name: <span class="bu">str</span>                        <span class="co"># block 名称</span></span>
+<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a>    content: <span class="bu">str</span>                     <span class="co"># 内容</span></span>
+<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a>    priority: <span class="bu">int</span> <span class="op">=</span> <span class="dv">1</span>                <span class="co"># 1=必须, 2=重要, 3=可选</span></span>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">2000</span>           <span class="co"># 此 block 的最大 token 数</span></span>
+<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ContextAssembler:</span>
+<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""上下文组装器"""</span></span>
+<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-12"><a href="#cb50-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, template: <span class="bu">list</span>[ContextBlock]):</span>
+<span id="cb50-13"><a href="#cb50-13" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.template <span class="op">=</span> template</span>
+<span id="cb50-14"><a href="#cb50-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-15"><a href="#cb50-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> assemble(<span class="va">self</span>, blocks: <span class="bu">dict</span>[<span class="bu">str</span>, ContextBlock]) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb50-16"><a href="#cb50-16" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""按 template 顺序组装 context"""</span></span>
+<span id="cb50-17"><a href="#cb50-17" aria-hidden="true" tabindex="-1"></a>        parts <span class="op">=</span> []</span>
+<span id="cb50-18"><a href="#cb50-18" aria-hidden="true" tabindex="-1"></a>        total_tokens <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb50-19"><a href="#cb50-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-20"><a href="#cb50-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> block_def <span class="kw">in</span> <span class="va">self</span>.template:</span>
+<span id="cb50-21"><a href="#cb50-21" aria-hidden="true" tabindex="-1"></a>            block <span class="op">=</span> blocks.get(block_def.name)</span>
+<span id="cb50-22"><a href="#cb50-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> block <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> <span class="kw">not</span> block.content.strip():</span>
+<span id="cb50-23"><a href="#cb50-23" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb50-24"><a href="#cb50-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-25"><a href="#cb50-25" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 截断到 block 的 max_tokens</span></span>
+<span id="cb50-26"><a href="#cb50-26" aria-hidden="true" tabindex="-1"></a>            content <span class="op">=</span> truncate_tokens(block.content, block.max_tokens)</span>
+<span id="cb50-27"><a href="#cb50-27" aria-hidden="true" tabindex="-1"></a>            parts.append(<span class="ss">f"=== </span><span class="sc">{</span>block<span class="sc">.</span>name<span class="sc">}</span><span class="ss"> ===</span><span class="ch">\n</span><span class="sc">{</span>content<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb50-28"><a href="#cb50-28" aria-hidden="true" tabindex="-1"></a>            total_tokens <span class="op">+=</span> count_tokens(content)</span>
+<span id="cb50-29"><a href="#cb50-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-30"><a href="#cb50-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(parts)</span>
+<span id="cb50-31"><a href="#cb50-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-32"><a href="#cb50-32" aria-hidden="true" tabindex="-1"></a><span class="co"># 使用示例：Security Analysis Stage</span></span>
+<span id="cb50-33"><a href="#cb50-33" aria-hidden="true" tabindex="-1"></a>security_template <span class="op">=</span> [</span>
+<span id="cb50-34"><a href="#cb50-34" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Instruction Context"</span>, max_tokens<span class="op">=</span><span class="dv">600</span>),</span>
+<span id="cb50-35"><a href="#cb50-35" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Task Context"</span>, max_tokens<span class="op">=</span><span class="dv">400</span>),</span>
+<span id="cb50-36"><a href="#cb50-36" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"User Context"</span>, max_tokens<span class="op">=</span><span class="dv">200</span>),</span>
+<span id="cb50-37"><a href="#cb50-37" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Domain Context"</span>, max_tokens<span class="op">=</span><span class="dv">500</span>),</span>
+<span id="cb50-38"><a href="#cb50-38" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Document Context"</span>, max_tokens<span class="op">=</span><span class="dv">3000</span>),</span>
+<span id="cb50-39"><a href="#cb50-39" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Tool Context"</span>, max_tokens<span class="op">=</span><span class="dv">4000</span>),</span>
+<span id="cb50-40"><a href="#cb50-40" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Memory Context"</span>, max_tokens<span class="op">=</span><span class="dv">1500</span>),</span>
+<span id="cb50-41"><a href="#cb50-41" aria-hidden="true" tabindex="-1"></a>    ContextBlock(<span class="st">"Output Format"</span>, max_tokens<span class="op">=</span><span class="dv">500</span>),</span>
+<span id="cb50-42"><a href="#cb50-42" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="小结" class="level2" data-number="11.5">
+<h2 data-number="11.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">11.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>Context Architecture 是”Context 怎么设计”的方法论。</strong> 第 9 章回答了”Context 是什么”，第 10 章回答了”Context 怎么设计”。8 个 Context Block（Instruction、Task、User、Domain、Document、Tool、Memory、Output Format）是设计的核心单元。每个 Block 有明确的职责、内容范围、设计原则和优先级策略。</p></li>
+<li><p><strong>每个 Block 只做一件事，不同 Block 之间内容不重叠。</strong> 这是一条硬性设计原则。如果一个信息可以放在两个 Block 中，说明设计边界不清晰。Instruction 放系统级规则，Task 放当前任务，User 放用户画像，Domain 放领域约束——各安其位。</p></li>
+<li><p><strong>Block 的顺序直接影响模型行为。</strong> 模型对上下文开头和末尾的信息注意力更高（Primacy-Recency Effect）。通用策略：Instruction + Task（开头的 Primacy 区）→ User + Domain + Document（中间信息区）→ Tool + Memory（决策数据区）→ Output Format（末尾 Recency 区）。不同任务类型需要调整这个顺序。</p></li>
+<li><p><strong>高质量 Context 不只是”放什么”，更是”不放什么”。</strong> 冗余信息、过时信息、无关信息、不安全信息必须被排除。每个 Block 应该有一个包含/排除检查清单。</p></li>
+<li><p><strong>上下文污染和冲突是真实问题，需要系统性的解决方案。</strong> 污染（信息放错 Block）可以通过”移到另一个 Block 是否也合理”检测。冲突（Block 间信息矛盾）需要优先级规则、冲突标注、时间戳策略、分层权威等机制解决。</p></li>
+<li><p><strong>不同的 Stage 需要不同的 Context Template。</strong> AI 代码审查助手的 Diff Analysis Stage 和 Security Analysis Stage 展示了同一个 Agent 在不同步骤中使用不同的 Template——不同的 Block 内容、不同的顺序、不同的优先级。Context Template 是 Stage 相关的，不是全局固定的。</p></li>
+</ol>
+<section id="连接第-11-章" class="level3" data-number="11.5.1">
+<h3 data-number="11.5.1" class="anchored" data-anchor-id="连接第-11-章"><span class="header-section-number">11.5.1</span> 连接第 11 章</h3>
+<p>本章讨论了 8 个 Context Block 的设计——其中 <strong>Document Context</strong> 是最动态、最不可预测的 Block。它的内容不是在系统设计时写死的，而是在每次请求时根据用户问题和任务上下文从外部知识库检索出来的。</p>
+<p>第 11 章——<strong>RAG：动态构造上下文</strong>——将深入讨论 Document Context 的构造过程：如何把原始文档转化为模型可以高效利用的上下文。从文档加载到分块、从检索到重排序、从上下文组装到引用和接地性检测——RAG 是 Context Architecture 中 Document Context 的完整实现方案。</p>
+<pre class="text"><code>Part III 的完整叙事线：
+
+第 9 章：为什么需要 Context Engineering（动机）
+第 10 章：Context 应该怎么设计结构（架构）← 本章
+第 11 章：如何从文档动态构造 Context（来源 → RAG）
+第 12 章：Context 太长时怎么管理（压缩 &amp; 记忆）
+                       ↓
+                完整的 Context Engineering 体系</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="11.6">
+<h2 data-number="11.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">11.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 设计一个复杂任务的 Context Template</strong></p>
+<p>选一个你现在正在做的 LLM 任务（如代码审查、客服问答、文档总结）。尝试设计包含 8 个 Context Block 的 Template：</p>
+<ul>
+<li>每个 Block 写什么？</li>
+<li>每个 Block 的 Token 预算？</li>
+<li>Block 的顺序是什么？</li>
+<li>哪些 Block 为空（这个任务不需要）？</li>
+</ul>
+<p><strong>2. 审查你当前系统的上下文污染</strong></p>
+<p>取出你最近一次模型调用的完整输入日志，逐段分析：</p>
+<ul>
+<li>每段内容属于 8 个 Block 中的哪一个？</li>
+<li>有没有一段内容可以放在两个 Block 中？（污染信号）</li>
+<li>有没有信息被放置在错误的位置？</li>
+<li>把重分类后的结果写成一个新的 Context Template。</li>
+</ul>
+<p><strong>3. 分析你的 Context Template 顺序</strong></p>
+<p>你的当前系统使用什么顺序？尝试改变 Block 的顺序（把 Output Format 移到最前面、把 Tool Context 移到最前面等），在 5 个测试用例上对比输出质量差异。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb52"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 建议的对比实验</span></span>
+<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a>order_a <span class="op">=</span> [<span class="st">"instruction"</span>, <span class="st">"task"</span>, <span class="st">"tool"</span>, <span class="st">"memory"</span>, <span class="st">"output"</span>]</span>
+<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a>order_b <span class="op">=</span> [<span class="st">"instruction"</span>, <span class="st">"task"</span>, <span class="st">"memory"</span>, <span class="st">"tool"</span>, <span class="st">"output"</span>]</span>
+<span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a>order_c <span class="op">=</span> [<span class="st">"instruction"</span>, <span class="st">"tool"</span>, <span class="st">"task"</span>, <span class="st">"memory"</span>, <span class="st">"output"</span>]</span>
+<span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a><span class="co"># 三个顺序输出对比</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>4. 识别并解决上下文冲突</strong></p>
+<p>列出你系统中可能存在的上下文冲突：</p>
+<ul>
+<li>Instruction Context 和 Task Context 是否有一致的”允许/禁止”边界？</li>
+<li>Memory Context 和 Tool Context 是否有信息矛盾？</li>
+<li>Domain Context 和 Tool Context 是否有规则冲突？</li>
+</ul>
+<p>对每一条冲突，写一个解决策略（优先级规则 / 冲突标注 / 时间戳策略 / 分层权威）。</p>
+<p><strong>5. 为同一个 Agent 的不同 Stage 设计不同的 Template</strong></p>
+<p>以你的一个 Agent 任务为例，定义 3 个不同的 Stage（如”信息收集 Stage”、“分析 Stage”、“输出 Stage”），为每个 Stage 设计独立的 Context Template。对比差异：</p>
+<ul>
+<li>哪些 Block 在不同 Stage 中内容不同？</li>
+<li>哪些 Block 在不同 Stage 中为空？</li>
+<li>Block 的顺序是否需要调整？</li>
+</ul>
+<p><strong>6. 实现一个最小 Context Assembler</strong></p>
+<p>用你熟悉的语言，实现一个 ContextAssembler 类，支持：</p>
+<ul>
+<li>按 Template 顺序组装 Block</li>
+<li>每个 Block 独立截断到 max_tokens</li>
+<li>缺失 Block 自动跳过（不报错）</li>
+<li>总 Token 数输出</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-09-prompt-vs-context.html" class="pagination-link" aria-label="Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It's Context）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-11-rag.html" class="pagination-link" aria-label="Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）">
+        <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

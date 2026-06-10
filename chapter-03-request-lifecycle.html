@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>4&nbsp; Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-04-task-modeling.html" rel="next">
+<link href="./chapter-02-layered-architecture.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-01-llm-system-not-chatbot.html">Part I：LLM System Foundations</a></li><li class="breadcrumb-item"><a href="./chapter-03-request-lifecycle.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">4.1</span> 本章问题</a></li>
+  <li><a href="#背景从静态架构到动态过程" id="toc-背景从静态架构到动态过程" class="nav-link" data-scroll-target="#背景从静态架构到动态过程"><span class="header-section-number">4.2</span> 背景：从静态架构到动态过程</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">4.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#步骤总览一次请求的-9-个阶段" id="toc-步骤总览一次请求的-9-个阶段" class="nav-link" data-scroll-target="#步骤总览一次请求的-9-个阶段"><span class="header-section-number">4.3.1</span> 步骤总览：一次请求的 9 个阶段</a></li>
+  <li><a href="#阶段一入口webhook-api-gateway" id="toc-阶段一入口webhook-api-gateway" class="nav-link" data-scroll-target="#阶段一入口webhook-api-gateway"><span class="header-section-number">4.3.2</span> 阶段一：入口（Webhook / API Gateway）</a></li>
+  <li><a href="#阶段二任务解析task-parsing" id="toc-阶段二任务解析task-parsing" class="nav-link" data-scroll-target="#阶段二任务解析task-parsing"><span class="header-section-number">4.3.3</span> 阶段二：任务解析（Task Parsing）</a></li>
+  <li><a href="#阶段三上下文构造context-assembly" id="toc-阶段三上下文构造context-assembly" class="nav-link" data-scroll-target="#阶段三上下文构造context-assembly"><span class="header-section-number">4.3.4</span> 阶段三：上下文构造（Context Assembly）</a></li>
+  <li><a href="#阶段四模型选择model-selection" id="toc-阶段四模型选择model-selection" class="nav-link" data-scroll-target="#阶段四模型选择model-selection"><span class="header-section-number">4.3.5</span> 阶段四：模型选择（Model Selection）</a></li>
+  <li><a href="#阶段五推理服务调用inference-call" id="toc-阶段五推理服务调用inference-call" class="nav-link" data-scroll-target="#阶段五推理服务调用inference-call"><span class="header-section-number">4.3.6</span> 阶段五：推理服务调用（Inference Call）</a></li>
+  <li><a href="#阶段六结果生成response-generation" id="toc-阶段六结果生成response-generation" class="nav-link" data-scroll-target="#阶段六结果生成response-generation"><span class="header-section-number">4.3.7</span> 阶段六：结果生成（Response Generation）</a></li>
+  <li><a href="#阶段七结果校验output-validation" id="toc-阶段七结果校验output-validation" class="nav-link" data-scroll-target="#阶段七结果校验output-validation"><span class="header-section-number">4.3.8</span> 阶段七：结果校验（Output Validation）</a></li>
+  <li><a href="#阶段八返回用户response-delivery" id="toc-阶段八返回用户response-delivery" class="nav-link" data-scroll-target="#阶段八返回用户response-delivery"><span class="header-section-number">4.3.9</span> 阶段八：返回用户（Response Delivery）</a></li>
+  <li><a href="#阶段九记录日志与反馈logging-feedback" id="toc-阶段九记录日志与反馈logging-feedback" class="nav-link" data-scroll-target="#阶段九记录日志与反馈logging-feedback"><span class="header-section-number">4.3.10</span> 阶段九：记录日志与反馈（Logging &amp; Feedback）</a></li>
+  <li><a href="#同步任务与异步任务" id="toc-同步任务与异步任务" class="nav-link" data-scroll-target="#同步任务与异步任务"><span class="header-section-number">4.3.11</span> 同步任务与异步任务</a></li>
+  <li><a href="#一次性问答与多步骤任务" id="toc-一次性问答与多步骤任务" class="nav-link" data-scroll-target="#一次性问答与多步骤任务"><span class="header-section-number">4.3.12</span> 一次性问答与多步骤任务</a></li>
+  <li><a href="#trace一次请求的完整记录" id="toc-trace一次请求的完整记录" class="nav-link" data-scroll-target="#trace一次请求的完整记录"><span class="header-section-number">4.3.13</span> Trace：一次请求的完整记录</a></li>
+  </ul></li>
+  <li><a href="#例子与实践追踪一次-ai-代码审查请求" id="toc-例子与实践追踪一次-ai-代码审查请求" class="nav-link" data-scroll-target="#例子与实践追踪一次-ai-代码审查请求"><span class="header-section-number">4.4</span> 例子与实践：追踪一次 AI 代码审查请求</a></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">4.5</span> 小结</a></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">4.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-01-llm-system-not-chatbot.html">Part I：LLM System Foundations</a></li><li class="breadcrumb-item"><a href="./chapter-03-request-lifecycle.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">4.1</span> 本章问题</h2>
+<p>从用户点击”发送”到看到最终回复，中间发生了什么？不是 Chatbot UI 里的那个加载动画——是系统内部的真实链路：请求经过了哪些组件、每一层做了多少工作、有哪些可能出错的地方、每一步花了多长时间。</p>
+<p>本章追踪一条完整的请求路径。读完你应该能回答：一个 LLM 请求从进入系统到返回用户，<strong>每一毫秒花在了哪里</strong>。</p>
+</section>
+<section id="背景从静态架构到动态过程" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="背景从静态架构到动态过程"><span class="header-section-number">4.2</span> 背景：从静态架构到动态过程</h2>
+<p>第 2 章给出了 LLM 系统的一张楼层平面图：8 层架构，每层的职责、边界、接口都画清楚了。但平面图不会告诉你一个人在楼里走动时发生的真实情况——电梯等多久、哪个走廊会堵、防火门打开后通向哪里。</p>
+<p>本章就是这张<strong>运行时地图</strong>。</p>
+<p>我们将追踪一个具体请求从进入系统到返回用户的全过程。在这个过程中：</p>
+<ul>
+<li><strong>第 1 章的 4 个演化阶段</strong>——你现在看到的是 Phase 4（Platform）在真实运行时的样子</li>
+<li><strong>第 2 章的 8 个架构层</strong>——请求如何从 Product Layer 逐层下行到 Inference Layer，再逐层上行返回</li>
+</ul>
+<p>我们从一个具体场景开始：一个小型 PR 触发的 AI 代码审查。PR 只有一个变更——把 Go 代码里的变量名 <code>x</code> 改为 <code>userName</code>。这是最简单的变更之一，但即使是这样一次简单审查，系统内部的完整链路也有 9 个阶段，涉及 6 个不同的子系统。</p>
+<p><strong>重要边界声明</strong>：本章追踪的是<strong>应用层的请求生命周期</strong>（从用户请求到结果返回）。第 13 章将追踪<strong>模型内部的推理生命周期</strong>（从 Tokenization 到 Sampling）。两章的分界线是 Model Service Layer——本章覆盖从此层向上一层到 Product Layer，第 13 章覆盖从此层向下一层到 GPU。如果你想理解”模型内部怎么生成文本”，那是第 13 章的内容；本章回答的是”请求在系统里怎么流转”。</p>
+</section>
+<section id="核心内容" class="level2" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">4.3</span> 核心内容</h2>
+<section id="步骤总览一次请求的-9-个阶段" class="level3" data-number="4.3.1">
+<h3 data-number="4.3.1" class="anchored" data-anchor-id="步骤总览一次请求的-9-个阶段"><span class="header-section-number">4.3.1</span> 步骤总览：一次请求的 9 个阶段</h3>
+<p>一次 LLM 请求的完整生命周期包含以下 9 个阶段：</p>
+<pre class="text"><code>用户输入 (Webhook)
+    ↓
+① 入口接收
+    ↓
+② 任务解析
+    ↓
+③ 上下文构造
+    ↓
+④ 模型选择
+    ↓
+⑤ 推理服务调用
+    ↓
+⑥ 结果生成
+    ↓
+⑦ 结果校验
+    ↓
+⑧ 返回用户
+    ↓
+⑨ 记录日志与反馈</code></pre>
+<p>这 9 个阶段与第 2 章的 8 层不是一一对应的——有些阶段在一个层内完成（如阶段④模型选择完全在 Model Service Layer），有些阶段跨越多个层（如阶段⑤从 Model Service 进入 Inference Layer 再返回）。</p>
+<p>请求的流向是一个<strong>下行再上行</strong>的过程：</p>
+<pre class="text"><code>Product Layer    ──→ ① 入口接收 → ⑧ 返回用户
+Task Layer       ──→ ② 任务解析
+Context Layer    ──→ ③ 上下文构造
+Model Service    ──→ ④ 模型选择 → ⑤ 推理调用（下行入口）
+Inference Layer  ──→ ⑤ 推理执行
+Evaluation Layer ──→ ⑦ 结果校验 → ⑨ 日志反馈（横切）</code></pre>
+<p>每次经过一层时，系统都做三件事：<strong>验证前一层的输出、执行本层逻辑、将结果传递给下一层</strong>（或返回上一层）。</p>
+<p>下面的表格给出了每阶段的快速参考：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 13%">
+<col style="width: 44%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>阶段</th>
+<th>处理者（第 2 章层）</th>
+<th>典型耗时</th>
+<th>出错后果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>① 入口接收</td>
+<td>Product Layer</td>
+<td>&lt; 10ms</td>
+<td>请求丢失（无重试）</td>
+</tr>
+<tr class="even">
+<td>② 任务解析</td>
+<td>Task Layer</td>
+<td>&lt; 100ms（规则）或 &lt; 500ms（模型）</td>
+<td>任务理解错误，整条链路偏航</td>
+</tr>
+<tr class="odd">
+<td>③ 上下文构造</td>
+<td>Context Layer</td>
+<td>100ms - 2s（含检索）</td>
+<td>输入质量差，模型输出无效</td>
+</tr>
+<tr class="even">
+<td>④ 模型选择</td>
+<td>Model Service Layer</td>
+<td>&lt; 10ms</td>
+<td>选错模型导致成本/质量失衡</td>
+</tr>
+<tr class="odd">
+<td>⑤ 推理服务调用</td>
+<td>Model Service → Inference</td>
+<td>1s - 30s（最大耗时阶段）</td>
+<td>超时/错误，需要 Fallback</td>
+</tr>
+<tr class="even">
+<td>⑥ 结果生成</td>
+<td>Inference → Model Service</td>
+<td>（包含在⑤中）</td>
+<td>结果不完整或乱码</td>
+</tr>
+<tr class="odd">
+<td>⑦ 结果校验</td>
+<td>Workflow/Agent + Evaluation</td>
+<td>&lt; 200ms</td>
+<td>输出不符合格式，返回前可拦截</td>
+</tr>
+<tr class="even">
+<td>⑧ 返回用户</td>
+<td>Product Layer</td>
+<td>&lt; 50ms</td>
+<td>用户看不到结果</td>
+</tr>
+<tr class="odd">
+<td>⑨ 日志反馈</td>
+<td>Evaluation Layer</td>
+<td>&lt; 100ms（异步）</td>
+<td>丢失观测数据，无法排查</td>
+</tr>
+</tbody>
+</table>
+<p>下面逐阶段展开。</p>
+</section>
+<section id="阶段一入口webhook-api-gateway" class="level3" data-number="4.3.2">
+<h3 data-number="4.3.2" class="anchored" data-anchor-id="阶段一入口webhook-api-gateway"><span class="header-section-number">4.3.2</span> 阶段一：入口（Webhook / API Gateway）</h3>
+<p><strong>谁在处理</strong>：Product Layer。这是系统的最外层边界。</p>
+<p><strong>发生什么</strong>：外部事件到达系统。在 AI 代码审查助手中，这意味着 GitHub 发送了一个 PR 事件 Webhook 到系统注册的端点。</p>
+<p><strong>输入</strong>：GitHub Webhook 的 HTTP POST 请求，包含 PR 的完整 payload（变更文件列表、diff 内容、提交者信息等）。</p>
+<p><strong>输出</strong>：系统内部的统一请求对象（Request Object），剥离了外部协议细节。</p>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>验证来源</strong>：Webhook 的签名是否正确？是否来自信任的源？如果没有验证，系统可能被伪造的请求攻击。</li>
+<li><strong>限流与排队</strong>：如果同时收到 100 个 PR 事件，系统应该全部处理还是排队？对于 AI 代码审查助手，通常的策略是：Webhook 立即确认接收（HTTP 200），但将请求放入队列异步处理，避免审查延迟影响 CI pipeline 的响应时间。</li>
+<li><strong>请求鉴别</strong>：这是一个”opened”事件（新 PR）还是”synchronized”事件（已有 PR 更新了代码）？同一个 PR 可能被多次触发，入口需要区分。</li>
+<li><strong>超时</strong>：Webhook 通常有超时限制（GitHub 是 10s），所以入口阶段必须快速返回 200，不能在此阶段做耗时的处理。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>入口阶段最常见的错误是网络问题、签名验证失败、或请求格式异常。策略是：所有错误返回明确的 HTTP 状态码（400 表示格式错误，401 表示签名失败），并记录错误日志。对于可重试的错误（如临时网络问题），不在这里重试——消息队列层负责。</p>
+</section>
+<section id="阶段二任务解析task-parsing" class="level3" data-number="4.3.3">
+<h3 data-number="4.3.3" class="anchored" data-anchor-id="阶段二任务解析task-parsing"><span class="header-section-number">4.3.3</span> 阶段二：任务解析（Task Parsing）</h3>
+<p><strong>谁在处理</strong>：Task Layer。</p>
+<p><strong>发生什么</strong>：把原始的 PR 事件解析为结构化任务定义。这是 LLM 系统里<strong>最容易被跳过但最关键的层</strong>——很多系统直接把 Webhook payload 拼进 Prompt，导致模型需要自己猜”要我做什么”。</p>
+<p><strong>输入</strong>：统一请求对象（来自入口阶段）。</p>
+<p><strong>输出</strong>：结构化任务定义（Task Definition）：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"goal"</span><span class="fu">:</span> <span class="st">"review_code_changes"</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"input"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"repo"</span><span class="fu">:</span> <span class="st">"org/my-project"</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"pr_number"</span><span class="fu">:</span> <span class="dv">42</span><span class="fu">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"diff"</span><span class="fu">:</span> <span class="st">"..."</span><span class="fu">,</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"changed_files"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"main.go"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"change_type"</span><span class="fu">:</span> <span class="st">"variable_rename"</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"constraints"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"focus_areas"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"naming"</span><span class="ot">,</span> <span class="st">"readability"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"max_comments"</span><span class="fu">:</span> <span class="dv">5</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"output_schema"</span><span class="fu">:</span> <span class="st">"CodeReviewReport"</span><span class="fu">,</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"task_complexity"</span><span class="fu">:</span> <span class="st">"simple"</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>解析方式</strong>：规则解析还是模型解析？对于命名风格检查这种简单任务，用规则解析（匹配文件名后缀 <code>.go</code>，检测变更量小于 20 行）足够快而且不会出错。对于模糊请求（“帮我看一下这个 PR 有没有问题”），可能需要用一次快速模型调用来做意图识别。</li>
+<li><strong>任务复杂度判断</strong>：这是最简单的判断——文件数少、变更行数少、不涉及架构变更 → 简单任务。这个判断直接决定了后续的模型选择（阶段四）和执行策略。</li>
+<li><strong>边界检查</strong>：如果 PR 删除了 5000 行代码但只新增了 1 行，应该 Review 吗？这取决于业务规则——Task Layer 需要定义什么算”值得审查的变更”。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>任务解析出错有两种：<strong>解析失败</strong>（无法理解输入）和<strong>误解析</strong>（理解错了但没报错）。前者比后者好——因为解析失败可以返回明确错误让用户修正输入。误解析是静默错误，后续阶段的处理都会在错误的方向上运行。因此 Task Layer 应该对自己信心不足的输入做标记，让系统走不同的路径（比如降级为更保守的任务定义或请求人工确认）。</p>
+</section>
+<section id="阶段三上下文构造context-assembly" class="level3" data-number="4.3.4">
+<h3 data-number="4.3.4" class="anchored" data-anchor-id="阶段三上下文构造context-assembly"><span class="header-section-number">4.3.4</span> 阶段三：上下文构造（Context Assembly）</h3>
+<p><strong>谁在处理</strong>：Context Layer（由 Workflow/Agent Layer 触发）。</p>
+<p><strong>发生什么</strong>：有了任务定义后，系统需要为模型构造输入。这不是简单地把 diff 填入 Prompt Template——而是从多个数据源收集信息，结构化为模型输入。</p>
+<p><strong>输入</strong>： - 任务定义（来自 Task Layer） - Git Diff（通过 Git Tool 获取） - 项目规范文件（README、Contributing Guide，由文件检索获取） - 相关源代码上下文（变更文件周围的代码） - 团队编码规范（如果项目有）</p>
+<p><strong>输出</strong>：结构化上下文（Structured Context），组装为模型可以消费的消息列表。</p>
+<p>对于代码审查助手，典型的输出会是：</p>
+<pre class="text"><code>System: 你是一个资深 Go 工程师。请 review 以下代码变更。
+         项目规范：...
+         团队编码规范：...
+
+User: 请审查以下 diff：
+      diff --git a/main.go b/main.go
+      -x := "hello"
+      +userName := "hello"</code></pre>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>信息选择</strong>：不是所有拿到的信息都应该进上下文。关键问题是——这条信息对这个任务有帮助吗？对于变量重命名审查，项目背景和命名规范有用，但完整的代码库所有文件不需要。</li>
+<li><strong>上下文窗口规划</strong>：模型有 Token 限制。当上下文太长时，需要优先级排序：最关键的放前面（可能被模型更关注），低优先级信息要么截断要么压缩。</li>
+<li><strong>检索</strong>：如果需要额外的项目知识（“这个项目对命名有什么特殊约定吗？”），Context Layer 可能触发一次 RAG 检索。这对简单 PR 通常不需要，但对复杂 PR 必要。</li>
+<li><strong>格式适配</strong>：输出格式指令（Output Schema）需要嵌入上下文，告诉模型输出应该是一个结构化的 Review Report 而不是自由文本。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>上下文构造阶段最大的风险是<strong>信息缺失或信息错误</strong>。例如 Git Tool 超时没返回 diff——Context Layer 不能就此停住，需要判断：没有 diff 能不能做 Review？（不能）有没有缓存版本可用？或直接报错让请求重试。另一个常见问题是检索到无关信息污染了上下文——需要做相关性过滤。</p>
+</section>
+<section id="阶段四模型选择model-selection" class="level3" data-number="4.3.5">
+<h3 data-number="4.3.5" class="anchored" data-anchor-id="阶段四模型选择model-selection"><span class="header-section-number">4.3.5</span> 阶段四：模型选择（Model Selection）</h3>
+<p><strong>谁在处理</strong>：Model Service Layer。</p>
+<p><strong>发生什么</strong>：有了构造好的上下文，下一步是决定用哪个模型来处理。不是所有请求都需要最强的模型——对于变量重命名审查，GPT-4o-mini 完全够用，用 GPT-4o 只是浪费成本和延迟。</p>
+<p><strong>输入</strong>：结构化上下文 + 任务定义（含复杂度标记）。</p>
+<p><strong>输出</strong>：选定的模型标识（如 <code>gpt-4o-mini</code>）和调用参数。</p>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>路由策略</strong>：最简单的策略是基于任务复杂度的静态路由——简单任务 → 小模型；复杂任务 → 强模型。更复杂的策略包括动态判断（先用小模型试，如果输出质量置信度不足，再用强模型做二次审查）。</li>
+<li><strong>成本预算</strong>：如果团队每月有模型调用预算上限，Model Selection 需要能根据预算消耗调整路由决策——月底预算紧张时更多用小模型。</li>
+<li><strong>延迟要求</strong>：CI 场景下，开发者等待 PR 审查结果通常期望在 1-2 分钟内。如果用小模型 10s 内能完成，而强模型需要 30s，且当前 CI pipeline 即将超时——选择更快而不是更准的模型。</li>
+<li><strong>Fallback 顺序</strong>：如果首选模型（GPT-4o-mini）不可用，下一个候选是谁？（Claude Haiku？本地部署的 Qwen2.5-Coder？）</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>这个阶段出错主要是指定了一个不存在的模型或 API key 权限不足。更隐蔽的风险是路由策略导致的任务-模型不匹配——一个语义复杂的 PR 被误判为”简单”而路由到了小模型，导致 Review 质量不合格。因此 Model Service Layer 需要有能力在模型调用完成后评估输出质量，发现质量不足时触发重路由。</p>
+</section>
+<section id="阶段五推理服务调用inference-call" class="level3" data-number="4.3.6">
+<h3 data-number="4.3.6" class="anchored" data-anchor-id="阶段五推理服务调用inference-call"><span class="header-section-number">4.3.6</span> 阶段五：推理服务调用（Inference Call）</h3>
+<p><strong>谁在处理</strong>：Model Service Layer → Inference Layer（或外部 API）。</p>
+<p><strong>发生什么</strong>：这是请求路径中耗时最长的阶段。构造好的上下文被发送到模型服务执行推理。如果使用外部 API（OpenAI、Anthropic），这一阶段涉及网络传输、排队、模型推理、结果返回。</p>
+<p><strong>输入</strong>：完整的模型请求（messages + 参数）。</p>
+<p><strong>输出</strong>：模型的原始响应文本。</p>
+<p><strong>这个阶段包含三个子步骤</strong>：</p>
+<ol type="1">
+<li><strong>预请求处理</strong>：Tokenize 上下文，确保不超模型限制。如果超出，需要截断或压缩（返回 Context Layer 重新处理）。</li>
+<li><strong>推理执行</strong>：模型实际的处理过程。对于外部 API，这是 API 提供商的管理范围；对于自部署推理引擎（vLLM、SGLang），这包括 Prefill、Decode、KV Cache 管理等（第 13-16 章详细展开）。</li>
+<li><strong>响应接收</strong>：如果是流式（Streaming）模式，逐 Token 接收；如果是非流式，等待完整响应。</li>
+</ol>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>流式还是非流式</strong>：对于代码审查，通常不需要 Streaming——用户看到的是完整的 Review Report 而非打字机效果。但对于 Chat 类场景，Streaming 对用户体验至关重要。</li>
+<li><strong>超时设置</strong>：推理没有上限时间。合理的超时策略是：设置一个”软超时”（如 15s），超时后检查是否有部分结果，如果没有则用 Fallback 模型重试。</li>
+<li><strong>Token 限额管理</strong>：API 有每分钟 Token 限制（TPM）和每分钟请求数限制（RPM）。并发请求时需要排队和限流。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>推理阶段出错最多。典型错误及处理策略：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>错误类型</th>
+<th>处理策略</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>网络超时</td>
+<td>重试（retry，指数退避）</td>
+</tr>
+<tr class="even">
+<td>模型过载（429）</td>
+<td>退避后重试或切 Fallback 模型</td>
+</tr>
+<tr class="odd">
+<td>上下文超长</td>
+<td>返回 Context Layer 压缩后重试</td>
+</tr>
+<tr class="even">
+<td>API 认证失败</td>
+<td>切到备用 API key</td>
+</tr>
+<tr class="odd">
+<td>模型返回空/乱码</td>
+<td>重新调用（可能换模型）</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="阶段六结果生成response-generation" class="level3" data-number="4.3.7">
+<h3 data-number="4.3.7" class="anchored" data-anchor-id="阶段六结果生成response-generation"><span class="header-section-number">4.3.7</span> 阶段六：结果生成（Response Generation）</h3>
+<p><strong>谁在处理</strong>：Model Service Layer。</p>
+<p><strong>发生什么</strong>：模型返回原始文本，系统将其解析为结构化结果。在 AI 代码审查中，这意味着把模型的自由文本 Review 解析为结构化的 Review Report（按文件、行号、严重级别、建议类型组织）。</p>
+<p><strong>输入</strong>：模型输出的原始文本。</p>
+<p><strong>输出</strong>：结构化的响应对象。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"comments"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"file"</span><span class="fu">:</span> <span class="st">"main.go"</span><span class="fu">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"suggestion"</span><span class="fu">,</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"naming"</span><span class="fu">,</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"message"</span><span class="fu">:</span> <span class="st">"变量名 'x' 语义不明确，建议改为 'userName' 以清晰表达其用途。"</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"summary"</span><span class="fu">:</span> <span class="st">"变更简单，命名改进合理，无其他问题。"</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>如果在调用模型时已经要求结构化输出（通过 JSON mode 或 Function Calling），这一阶段主要是验证和解析。如果没有，则需要额外的解析逻辑（正则、或一次小型模型调用来提取结构化信息）。</p>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>结构化输出方式</strong>：是在 Prompt 中要求模型输出 JSON（简单但可能格式错误），还是用 OpenAI 的 <code>response_format</code> 或 Function Calling（更可靠但需要模型支持）？对于生产系统，建议使用模型原生支持的结构化输出能力。</li>
+<li><strong>是否使用二次抽取</strong>：如果模型输出的格式不对，是重新调用还是用后处理修复？通常后处理修复更便宜，但修复不了语义错误。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>结果生成阶段最常见的问题是格式解析失败——模型输出的 JSON 不合法，或缺少必要字段。策略是：先尝试修复（如用正则提取 JSON 子串），修复失败则重新调用模型并明确强调格式要求。</p>
+</section>
+<section id="阶段七结果校验output-validation" class="level3" data-number="4.3.8">
+<h3 data-number="4.3.8" class="anchored" data-anchor-id="阶段七结果校验output-validation"><span class="header-section-number">4.3.8</span> 阶段七：结果校验（Output Validation）</h3>
+<p><strong>谁在处理</strong>：Workflow/Agent Layer + Evaluation Layer。</p>
+<p><strong>发生什么</strong>：在结果返回给用户之前，系统对结果做最后一次质量检查。这是 Phase 4 系统区别于 Phase 3 的关键——不是模型说什么用户就接收什么。</p>
+<p><strong>校验内容</strong>：</p>
+<ol type="1">
+<li><strong>格式完整性</strong>：Review Report 的字段是否都有值？文件路径是否正确？</li>
+<li><strong>内容合理性</strong>：建议是否具体可操作？还是泛泛而谈（“代码可以优化”——这是无效建议）？</li>
+<li><strong>去重</strong>：同一个问题是否被重复报告了多次？</li>
+<li><strong>误报过滤</strong>：是否把正确的代码标记为问题？这是最难的部分——通常需要规则或二次模型判断。</li>
+<li><strong>安全校验</strong>：Review 内容是否包含敏感信息（文件路径暴露、API key 泄漏）？</li>
+</ol>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>拦截等级</strong>：什么程度的错误需要拦截结果？格式错误 → 拦截并触发重试；内容泛泛 → 标记但可能仍然返回；敏感信息泄漏 → 必须拦截并告警。</li>
+<li><strong>二次校验成本</strong>：如果用一个模型审核另一个模型的输出，成本翻倍。不是所有结果都需要二次校验——只对高风险的 Review（如涉及安全关键代码的变更）做深度校验。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>如果校验不通过，系统有两个选择：<strong>重试</strong>（回到阶段四，换模型重新生成）或<strong>降级</strong>（返回一个简化的结果，注明”系统未能完成完整审查”）。对于代码审查，降级通常比不返回好——至少开发者知道系统尝试过。</p>
+</section>
+<section id="阶段八返回用户response-delivery" class="level3" data-number="4.3.9">
+<h3 data-number="4.3.9" class="anchored" data-anchor-id="阶段八返回用户response-delivery"><span class="header-section-number">4.3.9</span> 阶段八：返回用户（Response Delivery）</h3>
+<p><strong>谁在处理</strong>：Product Layer。</p>
+<p><strong>发生什么</strong>：经过校验的结果返回给用户。在 AI 代码审查助手中，这意味着通过 GitHub API 在 PR 上发布一条评论，或更新 Review 的状态。</p>
+<p><strong>输入</strong>：校验通过的结构化结果。</p>
+<p><strong>输出</strong>：用户（或外部系统）能看到的信息。</p>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>以什么形式返回</strong>：GitHub PR Comment（所有人可见）、Review Check（标记在 CI 面板中）、还是直接回复 Webhook？对于绝大多数 PR 审查场景，通过 PR 评论回复是最直接的方式。</li>
+<li><strong>分批还是一起返回</strong>：如果审查产生了 20 条评论，是一次性贴上去还是一条一条贴？一次性贴保持上下文完整，但 GitHub API 对单次请求有大小限制。</li>
+<li><strong>非阻塞</strong>：返回结果不应该阻塞入口。结果是异步返回的——Webhook 在毫秒级确认接收，结果可能 30 秒后才回到 PR。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>API 调用失败（GitHub API 超时）是这一阶段最常见的错误。策略是重试（GitHub API 通常稳定，重试即可解决）。重试仍失败的，需要写入日志并人工介入。</p>
+</section>
+<section id="阶段九记录日志与反馈logging-feedback" class="level3" data-number="4.3.10">
+<h3 data-number="4.3.10" class="anchored" data-anchor-id="阶段九记录日志与反馈logging-feedback"><span class="header-section-number">4.3.10</span> 阶段九：记录日志与反馈（Logging &amp; Feedback）</h3>
+<p><strong>谁在处理</strong>：Evaluation Layer（横切关注点）。</p>
+<p><strong>发生什么</strong>：请求生命周期结束后，所有阶段的数据汇总到观测系统和评估系统。这不是”最后一步”——它的数据收集贯穿整个生命周期，但最终的持久化和分析在结果返回后才完成。</p>
+<p><strong>记录的内容</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"trace_id"</span><span class="fu">:</span> <span class="st">"abc-123"</span><span class="fu">,</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"request_id"</span><span class="fu">:</span> <span class="st">"req-456"</span><span class="fu">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"timeline"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"entry"</span><span class="fu">:</span> <span class="st">"2026-06-10T10:00:00.000Z"</span><span class="fu">,</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"task_parsing_end"</span><span class="fu">:</span> <span class="st">"10:00:00.010Z"</span><span class="fu">,</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"context_assembly_end"</span><span class="fu">:</span> <span class="st">"10:00:00.150Z"</span><span class="fu">,</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"model_selection_end"</span><span class="fu">:</span> <span class="st">"10:00:00.155Z"</span><span class="fu">,</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"inference_end"</span><span class="fu">:</span> <span class="st">"10:00:15.200Z"</span><span class="fu">,</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"validation_end"</span><span class="fu">:</span> <span class="st">"10:00:15.350Z"</span><span class="fu">,</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"response_delivery_end"</span><span class="fu">:</span> <span class="st">"10:00:15.400Z"</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"cost"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"model"</span><span class="fu">:</span> <span class="st">"gpt-4o-mini"</span><span class="fu">,</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"input_tokens"</span><span class="fu">:</span> <span class="dv">2048</span><span class="fu">,</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"output_tokens"</span><span class="fu">:</span> <span class="dv">256</span><span class="fu">,</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"estimated_cost_usd"</span><span class="fu">:</span> <span class="fl">0.0005</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"validation"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"passed"</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"issues_found"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"issues_filtered"</span><span class="fu">:</span> <span class="dv">0</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"user_feedback"</span><span class="fu">:</span> <span class="kw">null</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>核心决策</strong></p>
+<ul>
+<li><strong>Trace 粒度</strong>：记录到阶段级别还是每阶段内部的子步骤级别？粒度过细会产生海量数据，过粗则无法排查问题。实践建议：先粗后细——默认只记录阶段级别，排查时才开启详细日志。</li>
+<li><strong>用户反馈采集</strong>：开发者可以在 PR 上对 Review 评论点”有用/无用”（👍/👎）。这个反馈需要回传到系统，成为评估 Pipeline 的数据源。</li>
+<li><strong>成本追踪</strong>：每次请求的成本必须能归因到具体请求和具体用户。这是成本优化的前提——你不知道哪些 PR 花了多少钱，就无法做成本控制。</li>
+</ul>
+<p><strong>出错处理</strong></p>
+<p>日志系统本身不能影响请求的主流程。日志写入失败不应该导致请求重试或用户看到错误。策略是：日志写入独立于请求主路径（异步写入），如果日志系统故障，丢掉这条日志也比阻塞请求好。</p>
+</section>
+<section id="同步任务与异步任务" class="level3" data-number="4.3.11">
+<h3 data-number="4.3.11" class="anchored" data-anchor-id="同步任务与异步任务"><span class="header-section-number">4.3.11</span> 同步任务与异步任务</h3>
+<p>前面 9 个阶段的描述隐含了一个假设：请求是同步处理的。但在真实系统中，同步和异步是两种不同的运行模式。</p>
+<p><strong>同步（Synchronous）</strong></p>
+<p>请求进入后，调用方等待完整结果返回。9 个阶段串行执行：</p>
+<pre class="text"><code>用户 ---①→②→③→④→⑤→⑥→⑦→⑧--→ 用户
+                        ↑
+                  用户等待中</code></pre>
+<p>适合：在线推理、Chat UI、API 调用。</p>
+<p><strong>异步（Asynchronous）</strong></p>
+<p>请求进入后立刻返回”已接收”，处理在后台进行，完成后通过回调或轮询获取结果：</p>
+<pre class="text"><code>用户 ---①→ "已接收"
+         后台: →②→③→④→⑤→⑥→⑦→⑧→⑨
+         完成后: 推送/回调通知用户</code></pre>
+<p>适合：代码审查（PR 提交后不需要立刻看到结果）、批量处理、长时间运行的 Workflow。</p>
+<p><strong>AI 代码审查助手的模式</strong>：异步。PR Webhook 进入后，Product Layer 立即返回 HTTP 200（告诉 GitHub “我收到了”），然后将请求放入消息队列（如 RabbitMQ 或 SQS），由后台 Worker 异步执行阶段二到九。完成后通过 GitHub API 在 PR 上发布评论。</p>
+<p><strong>为什么用异步不用同步</strong>：</p>
+<ul>
+<li>CI pipeline 有超时限制（GitHub Actions 默认 6 小时，但 Webhook 本身只有 10s）</li>
+<li>模型推理可能耗时 30s+，不能阻塞 Webhook 响应</li>
+<li>异步架构允许系统根据负载自动扩展 Worker 数量</li>
+</ul>
+</section>
+<section id="一次性问答与多步骤任务" class="level3" data-number="4.3.12">
+<h3 data-number="4.3.12" class="anchored" data-anchor-id="一次性问答与多步骤任务"><span class="header-section-number">4.3.12</span> 一次性问答与多步骤任务</h3>
+<p>前文描述的 9 个阶段是一次完整的请求-响应循环。但有些任务需要<strong>多次请求-响应循环</strong>才能完成。</p>
+<p><strong>一次性问答（Single-turn）</strong></p>
+<p>用户提一个问题，系统调用一次模型，返回结果。9 个阶段执行一轮即可。</p>
+<p>AI 代码审查中的一次性任务：审查一个简单 PR（如我们的变量重命名例子——系统获取 diff，调用一次模型，输出结果）。</p>
+<p><strong>多步骤任务（Multi-step / Agentic）</strong></p>
+<p>用户提一个复杂任务，系统需要多次调用模型、调用工具、观察结果、重复循环才能完成。</p>
+<p>AI 代码审查中的多步骤任务：审查一个重构 PR——系统需要先获取 diff（工具），调用模型分析变更模式，发现需要检查关联文件，获取关联文件（第二次工具调用），再调用模型综合分析，最后输出结果。</p>
+<p>在这个场景中，Workflow/Agent Layer 管理一个<strong>内部循环</strong>：</p>
+<pre class="text"><code>进入: 任务定义
+      ↓
+Step 1: 工具调用（获取 diff）→ 结果注入上下文
+      ↓
+Step 2: 模型调用（分析变更模式）→ 发现需要更多信息
+      ↓
+Step 3: 工具调用（获取关联文件）→ 结果注入上下文
+      ↓
+Step 4: 模型调用（综合分析）→ 得到 Review 结果
+      ↓
+退出: 结果校验 → 返回</code></pre>
+<p>每一步模型调用都重复阶段三到六（上下文构造 → 模型选择 → 推理调用 → 结果生成）。<strong>阶段三到六组成了模型调用子循环</strong>，而阶段一、二、七、八、九是整个请求的主循环。</p>
+<p>这就是为什么第 2 章说”一次用户请求可能触发多次模型调用”——在多步骤任务中，用户只发送了一次请求，但系统内部执行了多次”上下文构造 + 推理调用”的循环。</p>
+</section>
+<section id="trace一次请求的完整记录" class="level3" data-number="4.3.13">
+<h3 data-number="4.3.13" class="anchored" data-anchor-id="trace一次请求的完整记录"><span class="header-section-number">4.3.13</span> Trace：一次请求的完整记录</h3>
+<p>在前 9 个阶段的描述中，每个阶段都产生日志。把这些日志按请求串联起来，就是一次请求的 <strong>Trace（全链路追踪）</strong>。</p>
+<p><strong>Trace 的核心价值</strong>：当系统出问题时，你能回答”问题出在哪个阶段”。</p>
+<p>一个 AI 代码审查请求的 Trace 结构：</p>
+<pre class="text"><code>Trace ID: review-42-trace-001
+│
+├─ ① Entry (2ms)
+│    Webhook received from GitHub, PR #42
+│
+├─ ② Task Parsing (5ms)
+│    → 规则解析: simple_rename, complexity=simple
+│
+├─ ③ Context Assembly (120ms)
+│    ├─ Git Diff Tool (80ms) → 获取到 diff (3 files changed)
+│    ├─ Project Config (30ms) → 读取 .golangci.yml
+│    └─ Template Render (10ms) → 组装消息列表 (2048 tokens)
+│
+├─ ④ Model Selection (2ms)
+│    → 复杂度=simple → 路由到 gpt-4o-mini
+│
+├─ ⑤ Inference Call (3200ms)
+│    ├─ 请求发送 (150ms) → 网络传输
+│    ├─ 排队等待 (200ms) → API 排队
+│    ├─ Prefill (800ms) → 处理 2048 tokens 输入
+│    ├─ Decode (1950ms) → 生成 256 tokens 输出
+│    └─ 响应接收 (100ms) → 网络传输
+│
+├─ ⑥ Response Generation (5ms)
+│    → JSON 解析成功，提取 2 条评论
+│
+├─ ⑦ Output Validation (15ms)
+│    ├─ 格式校验: pass
+│    ├─ 去重: pass (0 duplicates)
+│    └─ 安全校验: pass
+│
+├─ ⑧ Response Delivery (200ms)
+│    → GitHub API: POST /repos/.../issues/42/comments
+│
+└─ ⑨ Logging (10ms, async)
+     → Trace 持久化 + 成本记录 ($0.0005)</code></pre>
+<p><strong>Trace 如何实现</strong>：每个阶段都有唯一的 <code>trace_id</code>（在入口阶段生成），所有子操作记录时带上这个 ID。系统通过 <code>trace_id</code> 聚合所有日志，重建完整的请求路径。</p>
+<p><strong>Trace 的典型用途</strong>：</p>
+<ul>
+<li><strong>延迟排查</strong>：在 Trace 中看到阶段⑤占了 3.2s——问题是网络排队太久还是推理太慢？如果是推理太慢，看 Prefill/Decode 时间比例，判断是输入还是输出瓶颈。</li>
+<li><strong>成本分析</strong>：按模型、按项目、按开发者汇总 Trace 中的 Token 消耗，找到成本热点。</li>
+<li><strong>失败模式分析</strong>：所有失败的 Trace 按失败阶段聚类——“大部分失败在阶段⑤（推理超时）”和”大部分失败在阶段⑦（校验不通过）“需要完全不同的修复策略。</li>
+</ul>
+<p>第 20 章（Observability）将深入 Trace 系统的设计和实现。本章只需要理解：<strong>Trace 是请求生命周期的”黑匣子”</strong>，有了它，你能还原任何一次请求的全过程。</p>
+</section>
+</section>
+<section id="例子与实践追踪一次-ai-代码审查请求" class="level2" data-number="4.4">
+<h2 data-number="4.4" class="anchored" data-anchor-id="例子与实践追踪一次-ai-代码审查请求"><span class="header-section-number">4.4</span> 例子与实践：追踪一次 AI 代码审查请求</h2>
+<p>完整的理论描述后，我们用一个真实场景走完 9 个阶段。</p>
+<p><strong>场景</strong>：开发者 Alice 提交了一个 PR #42，将 Go 文件 <code>main.go</code> 中的变量名 <code>x</code> 改为 <code>userName</code>。AI 代码审查助手处理这个 PR。</p>
+<hr>
+<p><strong>阶段一：入口</strong></p>
+<p>GitHub 发送 Webhook POST 到系统端点 <code>/webhook/github</code>。Payload 包含 PR #42 的完整信息。</p>
+<p>系统验证签名（HMAC SHA256），通过。返回 HTTP 200。将请求放入 SQS 队列，立即返回。耗时：2ms。</p>
+<p><strong>阶段二：任务解析</strong></p>
+<p>Worker 消费队列消息。Task Parser 分析 Payload：</p>
+<ul>
+<li>变更文件：1 个（<code>main.go</code>）</li>
+<li>变更行数：+1, -1（实际是 2 行变更）</li>
+<li>变更类型：变量重命名（通过 diff 模式识别）</li>
+</ul>
+<p>输出任务定义：<code>{ goal: "review_code_changes", complexity: "simple", focus: ["naming"] }</code></p>
+<p>耗时：5ms。</p>
+<p><strong>阶段三：上下文构造</strong></p>
+<p>Context Assembly Engine 开始工作：</p>
+<ol type="1">
+<li><strong>Git Tool</strong>：获取 PR #42 的完整 diff</li>
+<li><strong>项目规范</strong>：读取项目根目录的 <code>.golangci.yml</code>（编码规范配置）</li>
+<li><strong>相关上下文</strong>：读取 <code>main.go</code> 中 <code>userName</code> 附近的代码（10 行周围代码）</li>
+<li><strong>Template</strong>：组装 System Prompt + User Message（包含 diff 和规范）</li>
+</ol>
+<p>组装完成后的上下文约 2048 Token。</p>
+<p>耗时：120ms。</p>
+<p><strong>阶段四：模型选择</strong></p>
+<p>Model Router 读取任务定义的 <code>complexity: simple</code>，检查当前 API 配额，选择 <code>gpt-4o-mini</code>。参数：<code>temperature=0.3</code>（低随机性，代码审查建议确定性较高），<code>max_tokens=512</code>。</p>
+<p>如果 <code>gpt-4o-mini</code> 的 API 过载，Fallback 到 <code>claude-3-haiku</code>。</p>
+<p>耗时：2ms。</p>
+<p><strong>阶段五：推理服务调用</strong></p>
+<p>发送请求到 OpenAI API。</p>
+<ul>
+<li>网络传输：150ms</li>
+<li>排队（API 侧）：200ms</li>
+<li>Prefill（处理 2048 token 输入）：800ms</li>
+<li>Decode（生成 256 token 输出）：1950ms</li>
+<li>响应接收：100ms</li>
+<li>总计：约 3.2s</li>
+</ul>
+<p><strong>阶段六：结果生成</strong></p>
+<p>模型返回：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"comments"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"file"</span><span class="fu">:</span> <span class="st">"main.go"</span><span class="fu">,</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"info"</span><span class="fu">,</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">"message"</span><span class="fu">:</span> <span class="st">"变量名 'x' 改为 'userName' 后语义更加清晰，符合 Go 命名规范。"</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"summary"</span><span class="fu">:</span> <span class="st">"变更合理，无其他问题。"</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>JSON 解析成功。耗时：5ms。</p>
+<p><strong>阶段七：结果校验</strong></p>
+<ul>
+<li>格式校验：Schema 完整，通过</li>
+<li>去重：只有一条 comment，无需去重</li>
+<li>安全校验：不含敏感信息，通过</li>
+<li>内容合理性：Suggestions 建议具体，通过</li>
+</ul>
+<p>耗时：15ms。</p>
+<p><strong>阶段八：返回用户</strong></p>
+<p>通过 GitHub API 在 PR #42 上发布评论：</p>
+<pre><code>🤖 AI Code Review 完成
+概要：变更合理，无其他问题。
+
+文件：main.go 第 5 行 ℹ️
+变量名 'x' 改为 'userName' 后语义更加清晰，符合 Go 命名规范。</code></pre>
+<p>耗时：200ms。</p>
+<p><strong>阶段九：记录日志与反馈</strong></p>
+<p>Trace 持久化到日志系统，记录：</p>
+<ul>
+<li>Trace ID: <code>review-pr42-001</code></li>
+<li>总耗时：3589ms（从入口到返回完成的端到端时间）</li>
+<li>总成本：$0.0005（2048 input + 256 output tokens × gpt-4o-mini 价格）</li>
+<li>结果：校验通过，已返回用户</li>
+</ul>
+<p>同时，PR 评论上的 👍/👎 反馈会被监听，回传至 Evaluation Pipeline。</p>
+<hr>
+<p><strong>端到端耗时分布</strong>：</p>
+<pre class="text"><code>总耗时：3589ms
+
+① 入口接收      2ms    (0.06%)
+② 任务解析      5ms    (0.14%)
+③ 上下文构造   120ms   (3.34%)
+④ 模型选择      2ms    (0.06%)
+⑤ 推理服务调用 3200ms  (89.16%) ← 绝对瓶颈
+⑥ 结果生成      5ms    (0.14%)
+⑦ 结果校验     15ms    (0.42%)
+⑧ 返回用户    200ms    (5.57%)
+⑨ 日志反馈     10ms*   (异步)</code></pre>
+<p>这个分布揭示了一个重要结论：在 AI 代码审查系统中，<strong>推理调用占据了近 90% 的总耗时</strong>。如果你在优化延迟，你的注意力应该集中在阶段五——选择更快的模型、优化上下文长度减少 Prefill 时间、使用 Streaming 减少感知延迟。优化其他阶段（尽管可以做到，也值得做）对总延迟的改善微乎其微。</p>
+</section>
+<section id="小结" class="level2" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">4.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>一次请求的生命周期包含 9 个阶段</strong>，从入口到日志反馈，跨越第 2 章的所有架构层。</p></li>
+<li><p><strong>每个阶段有明确的处理者、输入输出、耗时特征和出错模式</strong>——理解这些让你能精确地描述和定位系统行为。</p></li>
+<li><p><strong>推理服务调用是压倒性的耗时瓶颈</strong>（通常占总延迟 85-95%），但这不是说其他阶段不重要——其他阶段决定的是质量而非速度。</p></li>
+<li><p><strong>同步 vs 异步</strong>的选择决定了请求的交互模式——代码审查适合异步，在线对话适合同步。</p></li>
+<li><p><strong>一次性问答 vs 多步骤任务</strong>的区别在于是否需要多次”上下文构造 + 推理调用”的内部循环。多步骤任务中，阶段三到六被多次重复。</p></li>
+<li><p><strong>Trace 是请求生命周期的”黑匣子”</strong>，记录了每个阶段的关键信息和耗时，是排查问题、优化成本的基础。</p></li>
+</ol>
+<p>现在你已经理解了请求在系统中的完整运行时路径，下一章将深入这条路径的第一个关键决策节点：<strong>任务解析（Task Modeling）</strong>。第 4 章将回答：如何把用户的模糊请求变成一个系统可以精确执行的任务定义？这是从”用户说了什么”到”系统要做什么”的转换——所有下游阶段的质量都取决于这一转换的准确性。</p>
+</section>
+<section id="从业者输出" class="level2" data-number="4.6">
+<h2 data-number="4.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">4.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 跟踪一次真实请求的 9 个阶段</strong></p>
+<p>选择你当前系统中一个真实的请求，按本章的 9 阶段框架分析它的完整路径。记录每个阶段的耗时。你可能会发现某些阶段的耗时比例与预期完全不同——这是优化的起点。</p>
+<p><strong>2. 绘制你系统的阶段-层映射图</strong></p>
+<p>列出你系统的每个组件，标记它属于 9 个阶段中的哪些阶段，以及对应于第 2 章的哪一层。这张图直接揭示你的系统在哪一层有覆盖、哪一层有缺口。</p>
+<p><strong>3. 用 Trace 数据做延迟分析</strong></p>
+<p>如果你的系统已经有 Trace（或日志），提取最近 100 次请求的耗时分布。计算每个阶段的平均耗时和 P95 耗时。瓶颈在哪个阶段？这个阶段能不能优化？哪个阶段优化了对用户体验的提升最大？</p>
+<p><strong>4. 设计一个缺失阶段的实现</strong></p>
+<p>对照 9 阶段的清单，检查你的系统缺少哪个阶段。最常见的是缺少阶段七（结果校验）——系统直接透传模型输出给用户。即使加一个简单的格式校验和去重，也能显著提升用户体验。</p>
+<p><strong>5. 判断你的请求应该同步还是异步</strong></p>
+<p>如果你的请求处理时间超过用户愿意等待的时间（通常 &lt; 5s），就应该考虑异步模式。分析你的场景：用户需要实时结果还是在后台处理完成后通知？</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-02-layered-architecture.html" class="pagination-link" aria-label="Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-04-task-modeling.html" class="pagination-link" aria-label="Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）">
+        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

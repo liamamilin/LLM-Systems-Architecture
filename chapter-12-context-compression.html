@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>13&nbsp; Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-13-inference-lifecycle.html" rel="next">
+<link href="./chapter-11-rag.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-12-context-compression.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">13.1</span> 本章问题</a></li>
+  <li><a href="#背景压缩的必要性" id="toc-背景压缩的必要性" class="nav-link" data-scroll-target="#背景压缩的必要性"><span class="header-section-number">13.2</span> 背景：压缩的必要性</a>
+  <ul class="collapse">
+  <li><a href="#从-token-经济学看压缩" id="toc-从-token-经济学看压缩" class="nav-link" data-scroll-target="#从-token-经济学看压缩"><span class="header-section-number">13.2.1</span> 从 Token 经济学看压缩</a></li>
+  <li><a href="#从-rag-的视角看压缩" id="toc-从-rag-的视角看压缩" class="nav-link" data-scroll-target="#从-rag-的视角看压缩"><span class="header-section-number">13.2.2</span> 从 RAG 的视角看压缩</a></li>
+  <li><a href="#从-agent-的视角看压缩" id="toc-从-agent-的视角看压缩" class="nav-link" data-scroll-target="#从-agent-的视角看压缩"><span class="header-section-number">13.2.3</span> 从 Agent 的视角看压缩</a></li>
+  <li><a href="#压缩的通用框架" id="toc-压缩的通用框架" class="nav-link" data-scroll-target="#压缩的通用框架"><span class="header-section-number">13.2.4</span> 压缩的通用框架</a></li>
+  </ul></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">13.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#摘要压缩summary-compression" id="toc-摘要压缩summary-compression" class="nav-link" data-scroll-target="#摘要压缩summary-compression"><span class="header-section-number">13.3.1</span> 摘要压缩（Summary Compression）</a></li>
+  <li><a href="#结构化压缩structured-compression" id="toc-结构化压缩structured-compression" class="nav-link" data-scroll-target="#结构化压缩structured-compression"><span class="header-section-number">13.3.2</span> 结构化压缩（Structured Compression）</a></li>
+  <li><a href="#层级压缩hierarchical-compression" id="toc-层级压缩hierarchical-compression" class="nav-link" data-scroll-target="#层级压缩hierarchical-compression"><span class="header-section-number">13.3.3</span> 层级压缩（Hierarchical Compression）</a></li>
+  <li><a href="#对话压缩dialogue-compression" id="toc-对话压缩dialogue-compression" class="nav-link" data-scroll-target="#对话压缩dialogue-compression"><span class="header-section-number">13.3.4</span> 对话压缩（Dialogue Compression）</a></li>
+  <li><a href="#文档压缩document-compression" id="toc-文档压缩document-compression" class="nav-link" data-scroll-target="#文档压缩document-compression"><span class="header-section-number">13.3.5</span> 文档压缩（Document Compression）</a></li>
+  <li><a href="#代码库压缩codebase-compression" id="toc-代码库压缩codebase-compression" class="nav-link" data-scroll-target="#代码库压缩codebase-compression"><span class="header-section-number">13.3.6</span> 代码库压缩（Codebase Compression）</a></li>
+  <li><a href="#短期记忆与长期记忆short-term-vs-long-term-memory" id="toc-短期记忆与长期记忆short-term-vs-long-term-memory" class="nav-link" data-scroll-target="#短期记忆与长期记忆short-term-vs-long-term-memory"><span class="header-section-number">13.3.7</span> 短期记忆与长期记忆（Short-term vs Long-term Memory）</a></li>
+  <li><a href="#memory-retrieval记忆检索" id="toc-memory-retrieval记忆检索" class="nav-link" data-scroll-target="#memory-retrieval记忆检索"><span class="header-section-number">13.3.8</span> Memory Retrieval（记忆检索）</a></li>
+  <li><a href="#memory-update记忆更新" id="toc-memory-update记忆更新" class="nav-link" data-scroll-target="#memory-update记忆更新"><span class="header-section-number">13.3.9</span> Memory Update（记忆更新）</a></li>
+  <li><a href="#压缩与记忆的统一架构" id="toc-压缩与记忆的统一架构" class="nav-link" data-scroll-target="#压缩与记忆的统一架构"><span class="header-section-number">13.3.10</span> 压缩与记忆的统一架构</a></li>
+  </ul></li>
+  <li><a href="#案例ai-代码审查助手的记忆与压缩系统" id="toc-案例ai-代码审查助手的记忆与压缩系统" class="nav-link" data-scroll-target="#案例ai-代码审查助手的记忆与压缩系统"><span class="header-section-number">13.4</span> 案例：AI 代码审查助手的记忆与压缩系统</a>
+  <ul class="collapse">
+  <li><a href="#背景设定" id="toc-背景设定" class="nav-link" data-scroll-target="#背景设定"><span class="header-section-number">13.4.1</span> 背景设定</a></li>
+  <li><a href="#session-开始时memory-retrieval" id="toc-session-开始时memory-retrieval" class="nav-link" data-scroll-target="#session-开始时memory-retrieval"><span class="header-section-number">13.4.2</span> Session 开始时：Memory Retrieval</a></li>
+  <li><a href="#审查过程中context-compression" id="toc-审查过程中context-compression" class="nav-link" data-scroll-target="#审查过程中context-compression"><span class="header-section-number">13.4.3</span> 审查过程中：Context Compression</a></li>
+  <li><a href="#session-结束时stm-ltm" id="toc-session-结束时stm-ltm" class="nav-link" data-scroll-target="#session-结束时stm-ltm"><span class="header-section-number">13.4.4</span> Session 结束时：STM → LTM</a></li>
+  <li><a href="#跨-session-的记忆累积" id="toc-跨-session-的记忆累积" class="nav-link" data-scroll-target="#跨-session-的记忆累积"><span class="header-section-number">13.4.5</span> 跨 Session 的记忆累积</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">13.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接-part-iv推理系统" id="toc-连接-part-iv推理系统" class="nav-link" data-scroll-target="#连接-part-iv推理系统"><span class="header-section-number">13.5.1</span> 连接 Part IV：推理系统</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">13.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-12-context-compression.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="13.1">
+<h2 data-number="13.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">13.1</span> 本章问题</h2>
+<p>本书至此，我们已经构建了一套完整的上下文工程体系：</p>
+<ul>
+<li>第 9 章告诉你：<strong>Context 不是 Prompt</strong>——它是一个由 8 个以上来源组成的结构化输入。</li>
+<li>第 10 章告诉你：<strong>Context 需要架构</strong>——Instruction、Task、User、Domain、Document、Tool、Memory、Output Format——每个区块有明确的设计方法。</li>
+<li>第 11 章告诉你：<strong>RAG 是动态构造 Document Context 的子系统</strong>——通过检索、重排序、组装、引用、接地性检测这一完整管道，从文档库中构造高质量的上下文。</li>
+</ul>
+<p>但这里有一个隐藏的危机：</p>
+<pre class="text"><code>信息越多，模型知道得越多
+但上下文越长，成本越高、延迟越大、噪声越多</code></pre>
+<p>这是 Context Engineering 中最根本的矛盾。RAG 让检索膨胀——10 个相关 Chunk 轻松吃掉 5000+ Token。Agent 让记忆累积——10 轮交互后，仅对话历史就可能超过 8000 Token。当你给模型喂了 32000 Token 的上下文，它真的利用了所有这些信息吗？研究一致表明，LLM 在超长上下文中存在”中间信息丢失”问题——开头和结尾的信息被充分注意，但中间的信息被严重稀释。</p>
+<p>本章回答的问题：</p>
+<p><strong>当上下文窗口有限时，如何保留真正有用的信息？</strong></p>
+<p>答案不是”买更大的上下文窗口”——128K、200K、1M Token 的模型确实在出现，但更大的窗口不解决根本问题：噪声随窗口线性增长，有效信息密度不增反降。真正的答案是<strong>上下文压缩</strong>——在信息进入上下文之前，或者上下文变得过大之后，有策略地筛选、压缩、结构化，让每一条进入上下文的 Token 都承载最大价值。</p>
+<p>本章覆盖两个层面：</p>
+<ol type="1">
+<li><strong>压缩技术（Context Compression）</strong>：如何把一段长的信息变成短的、结构化的、高信息密度的表示——摘要压缩、结构化压缩、层级压缩、对话压缩、文档压缩、代码库压缩。</li>
+<li><strong>记忆系统（Memory System）</strong>：当信息需要跨 Session、跨天、跨周保留时，如何设计短期记忆和长期记忆，以及如何检索和更新记忆。</li>
+</ol>
+<p>这两个层面共同构成一个完整的<strong>长期上下文管理系统</strong>：</p>
+<pre class="text"><code>输入信息
+    ↓
+短期记忆（本轮/本 Session 的工作记忆）
+    ↓
+压缩策略（当上下文超过阈值时触发）
+  ├─ 摘要压缩
+  ├─ 结构化压缩
+  ├─ 层级压缩
+  ├─ 对话压缩
+  ├─ 文档压缩
+  └─ 代码库压缩
+    ↓
+长期记忆（跨 Session 持久化）
+    ↓
+记忆检索（在需要时把长期记忆带回上下文）
+    ↓
+记忆更新（长期记忆的合并、纠错、过期）</code></pre>
+</section>
+<section id="背景压缩的必要性" class="level2" data-number="13.2">
+<h2 data-number="13.2" class="anchored" data-anchor-id="背景压缩的必要性"><span class="header-section-number">13.2</span> 背景：压缩的必要性</h2>
+<section id="从-token-经济学看压缩" class="level3" data-number="13.2.1">
+<h3 data-number="13.2.1" class="anchored" data-anchor-id="从-token-经济学看压缩"><span class="header-section-number">13.2.1</span> 从 Token 经济学看压缩</h3>
+<p>理解上下文压缩的必要性，首先需要理解 Token 经济学。一次模型调用的总成本可以近似为：</p>
+<pre class="text"><code>总成本 ≈ (输入 Token 数 × 输入价格) + (输出 Token 数 × 输出价格)</code></pre>
+<p>输入 Token 的价格通常是输出 Token 的 1/3 到 1/5（取决于模型供应商）。但这只是直接成本。隐形成本更大：</p>
+<pre class="text"><code>长上下文的三重代价：
+
+1. 经济成本：Token 越多，API 调用越贵
+   - GPT-4o 的 128K 上下文输入价格是 4K 上下文的 32 倍
+   - 一天 10 万次调用，每次节省 2000 Token，一个月省多少钱？
+
+2. 延迟成本：模型需要处理更多 Token
+   - Prefill 阶段的计算量与输入 Token 数成正比
+   - 多 10000 Token = 多几十到几百毫秒的 TTFT
+
+3. 质量成本：注意力被稀释
+   - 研究显示，上下文中的"中间部分"注意力权重显著低于开头和结尾
+   - 长上下文中的"大海捞针"测试虽然通过，但那是理想条件
+   - 真实场景中，噪声信息越多，模型越容易"迷失在中间"</code></pre>
+<p>三个代价中，质量成本往往是最致命的——一个被噪声稀释了注意力的模型，即使有正确的信息在上下文中，也可能给出错误的回答。</p>
+</section>
+<section id="从-rag-的视角看压缩" class="level3" data-number="13.2.2">
+<h3 data-number="13.2.2" class="anchored" data-anchor-id="从-rag-的视角看压缩"><span class="header-section-number">13.2.2</span> 从 RAG 的视角看压缩</h3>
+<p>第 11 章结束时留下了一个问题：RAG 检索到的 Chunk 太多了怎么办？</p>
+<pre class="text"><code>RAG 的检索膨胀：
+
+理想情况：检索到 3 个精准 Chunk → 直接组装 → 模型高效使用
+
+实际情况：检索到 10 个 Chunk，其中 5 个高度相关，3 个部分相关，2 个噪声
+          → 全部塞入上下文 → 模型注意力被稀释
+          → 或者：只取 Top-3 → 有可能遗漏关键信息
+
+压缩的解决方案：不丢弃 Top-10，而是把 Top-10 压缩为更精炼的形式</code></pre>
+<p>RAG 管道的上下文组装阶段（第 11 章第 3 节第 7 小节）提到了压缩的可能性。本章把这个可能性变为完整的系统设计。</p>
+</section>
+<section id="从-agent-的视角看压缩" class="level3" data-number="13.2.3">
+<h3 data-number="13.2.3" class="anchored" data-anchor-id="从-agent-的视角看压缩"><span class="header-section-number">13.2.3</span> 从 Agent 的视角看压缩</h3>
+<p>第 6 章定义了 Agent 的核心结构——Goal、State、Context、Memory、Tools、Policy、LLM、Runtime。其中 Memory（记忆）是 Agent 区别于简单 Workflow 的关键能力。第 7 章的 Agent Runtime 展示了多轮循环——每轮产生新的工具结果、新的推理步骤、新的状态变化。</p>
+<p>一个长时间运行的 Agent（比如持续运行数小时、处理几十个步骤的代码审查 Agent）面临的记忆问题：</p>
+<pre class="text"><code>第 1 轮：审查 src/auth/login.py → 发现 SQL 注入风险（critical）
+         上下文 Token：~4000
+
+第 5 轮：审查 src/config/settings.py → 发现硬编码密钥（high）
+         上下文 Token：~8000（累积了前 5 轮的完整历史）
+
+第 10 轮：审查 src/api/users.py → 开始综合分析
+          上下文 Token：~16000（10 轮完整历史 + 10 个工具结果）
+
+第 15 轮：生成综合报告
+          上下文 Token：~25000（15 轮完整历史 + 15 个工具结果 + 记忆）
+          现在模型面前有 25000 Token——它还记得第 3 轮发现的 SQL 注入细节吗？</code></pre>
+<p>答案是：模型”知道”SQL 注入在那个上下文中——但如果 SQL 注入的细节被淹没在第 3 轮的完整输出中，而第 15 轮的注意力主要集中在新信息上，模型可能不会引用那个早先的发现。</p>
+<p><strong>压缩让 Agent 在保持信息完整性的同时控制上下文长度。</strong> 不是把历史全部保留，而是把历史提炼为记忆。</p>
+</section>
+<section id="压缩的通用框架" class="level3" data-number="13.2.4">
+<h3 data-number="13.2.4" class="anchored" data-anchor-id="压缩的通用框架"><span class="header-section-number">13.2.4</span> 压缩的通用框架</h3>
+<p>所有压缩技术共享一个核心框架：</p>
+<pre class="text"><code>输入：原始信息（长文本、多轮对话、代码库、文档集合...）
+    ↓
+压缩策略：如何提炼信息？
+  ├─ 丢弃：舍弃低价值信息
+  ├─ 摘要：用较短的文本概括较长文本
+  ├─ 结构化：把文本转为结构化表示（表格、键值对）
+  └─ 分层：保留完整信息但建立层级索引，只展开需要的部分
+    ↓
+输出：压缩后的表示（更短、更结构化、更易于检索）
+    ↓
+恢复策略（可选）：如何从压缩表示还原或扩展？</code></pre>
+<p>不同的压缩策略在信息保留率、压缩比、恢复代价三个维度上做取舍：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 15%">
+<col style="width: 24%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>压缩策略</th>
+<th>压缩比</th>
+<th>信息保留率</th>
+<th>恢复代价</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>丢弃</td>
+<td>∞（删除无价值信息）</td>
+<td>依赖丢弃策略精度</td>
+<td>无（不可恢复）</td>
+<td>低价值信息（确认消息、重复内容）</td>
+</tr>
+<tr class="even">
+<td>摘要</td>
+<td>5:1 到 20:1</td>
+<td>60-90%（依赖摘要质量）</td>
+<td>不可恢复，但保留核心信息</td>
+<td>对话历史、工具结果</td>
+</tr>
+<tr class="odd">
+<td>结构化</td>
+<td>2:1 到 10:1</td>
+<td>80-95%（依赖结构设计）</td>
+<td>可选择性展开</td>
+<td>代码、API 文档、数据库记录</td>
+</tr>
+<tr class="even">
+<td>分层索引</td>
+<td>索引本身很小</td>
+<td>100%（完整信息保留）</td>
+<td>随机访问（按需展开）</td>
+<td>大型代码库、文档库</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="核心内容" class="level2" data-number="13.3">
+<h2 data-number="13.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">13.3</span> 核心内容</h2>
+<section id="摘要压缩summary-compression" class="level3" data-number="13.3.1">
+<h3 data-number="13.3.1" class="anchored" data-anchor-id="摘要压缩summary-compression"><span class="header-section-number">13.3.1</span> 摘要压缩（Summary Compression）</h3>
+<p><strong>定义</strong>：用较短的文本（摘要）替代较长的原始文本，保留核心信息。</p>
+<p>摘要压缩是最直观、最常用的压缩方式。它的核心问题不是”如何写摘要”——而是”摘要需要保留哪些信息”。</p>
+<section id="任务感知摘要" class="level4" data-number="13.3.1.1">
+<h4 data-number="13.3.1.1" class="anchored" data-anchor-id="任务感知摘要"><span class="header-section-number">13.3.1.1</span> 任务感知摘要</h4>
+<p>不是所有信息都需要保留。摘要的内容应该取决于当前任务：</p>
+<pre class="text"><code>无任务感知的摘要：
+"Agent 分析了 src/auth/login.py，发现 SQL 注入风险。然后分析了
+src/config/settings.py，发现硬编码密钥。然后运行了 SAST 工具确认……"
+
+有任务感知的摘要（如果当前任务是"生成综合审查报告"）：
+"已发现的严重问题：SQL 注入（src/auth/login.py, critical）、
+硬编码密钥（src/config/settings.py, high）。"
+
+有任务感知的摘要（如果当前任务是"继续审查新文件"）：
+"已完成：auth 模块分析（发现 1 critical）、config 模块分析（发现 1 high）。
+待完成：api 模块、db 模块。"</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> task_aware_summarize(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    raw_history: <span class="bu">list</span>[Round],</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    current_task: <span class="bu">str</span>,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">500</span>,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co">    基于当前任务生成有偏重的摘要。</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 判断当前任务类型</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    task_type <span class="op">=</span> classify_task(current_task)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 根据任务类型决定保留哪些信息</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> task_type <span class="op">==</span> <span class="st">"report_generation"</span>:</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 保留所有发现的完整列表，压缩执行细节</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> summarize_findings(raw_history, max_tokens)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> task_type <span class="op">==</span> <span class="st">"continue_review"</span>:</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 保留进度信息，压缩发现细节</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> summarize_progress(raw_history, max_tokens)</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> task_type <span class="op">==</span> <span class="st">"security_focus"</span>:</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 只保留安全相关的发现</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> summarize_security_only(raw_history, max_tokens)</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 通用摘要</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> generic_summarize(raw_history, max_tokens)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="分层摘要" class="level4" data-number="13.3.1.2">
+<h4 data-number="13.3.1.2" class="anchored" data-anchor-id="分层摘要"><span class="header-section-number">13.3.1.2</span> 分层摘要</h4>
+<p>不是所有的摘要都需要在同一粒度上做。分层摘要维护多个粒度的摘要，根据需要选择使用：</p>
+<pre class="text"><code>第 1 层：一句话摘要（~50 Token）
+  "审查了 3 个模块，发现 4 个问题（2 critical, 1 high, 1 medium）。"
+
+第 2 层：段落摘要（~200 Token）
+  "auth 模块：发现 SQL 注入风险（critical），建议使用参数化查询。
+   config 模块：发现硬编码密钥（high），建议使用环境变量。
+   api 模块：发现未验证的输入（medium），建议添加输入校验。"
+
+第 3 层：详细记忆（~1000 Token）
+  每条发现的完整描述、代码位置、修复建议。</code></pre>
+<p>在 Context 中，默认使用第 1 或第 2 层摘要；当模型需要具体细节时（通过函数调用或指针引用），展开到第 3 层。</p>
+</section>
+<section id="增量摘要" class="level4" data-number="13.3.1.3">
+<h4 data-number="13.3.1.3" class="anchored" data-anchor-id="增量摘要"><span class="header-section-number">13.3.1.3</span> 增量摘要</h4>
+<p>摘要不应该是”每次从头总结”。增量摘要维护一个已有的总结，在新信息到达时只做增量更新：</p>
+<pre class="text"><code>已有总结（第 1-3 轮后）：
+  "auth 模块：1 critical（SQL 注入）。config 模块：1 high（硬编码密钥）。"
+
+第 4-5 轮的新发现：
+  "api 模块：1 medium（未验证输入）。UserService：1 low（日志泄露）。"
+
+增量更新后的总结：
+  "auth 模块：1 critical。config 模块：1 high。api 模块：1 medium。
+   UserService：1 low。"</code></pre>
+<p>增量摘要比重新摘要效率更高，但需要考虑”旧信息过时”的问题——如果第 5 轮发现第 1 轮的 SQL 注入警报是误报，增量摘要需要支持<strong>修正</strong>，而不仅仅是追加。</p>
+</section>
+<section id="摘要压缩的取舍" class="level4" data-number="13.3.1.4">
+<h4 data-number="13.3.1.4" class="anchored" data-anchor-id="摘要压缩的取舍"><span class="header-section-number">13.3.1.4</span> 摘要压缩的取舍</h4>
+<pre class="text"><code>摘要压缩的关键问题：
+
+信息丢失不可逆：
+  一旦原始文本被摘要替代，细节就丢失了。
+  如果摘要遗漏了关键信息，模型会基于不完整的认知做决策。
+  解决方案：保留原始文本的引用（如文件路径、行号），让模型可以在需要时重新检索。
+
+摘要质量不稳定：
+  用 LLM 做摘要本身就有质量波动——模型可能遗漏、曲解、甚至编造。
+  用确定性算法（规则提取）做摘要信息保留率高但缺乏灵活性。
+  实践中：用 LLM 做摘要 + 规则做关键信息（日期、数字、文件名）的强制保留。
+
+摘要的 Token 成本：
+  做一次摘要本身需要一次模型调用。
+  如果摘要节省的 Token 还没有生成摘要消耗的 Token 多，得不偿失。
+  经验法则：原始文本 &gt; 2000 Token 且压缩比 &gt; 5:1 时，摘要才有净收益。</code></pre>
+</section>
+</section>
+<section id="结构化压缩structured-compression" class="level3" data-number="13.3.2">
+<h3 data-number="13.3.2" class="anchored" data-anchor-id="结构化压缩structured-compression"><span class="header-section-number">13.3.2</span> 结构化压缩（Structured Compression）</h3>
+<p><strong>定义</strong>：把自由文本转换为结构化的数据格式（表格、键值对、Schema），在保留信息的同时大幅降低 Token 消耗。</p>
+<p>结构化压缩的核心 insight：<strong>一段信息的”语义价值”和它的”表达形式”解耦</strong>。同样的语义，用自然语言表达可能需要 200 Token，用 JSON 表达只需要 80 Token，用表格只需要 50 Token。</p>
+<section id="从文本到结构化" class="level4" data-number="13.3.2.1">
+<h4 data-number="13.3.2.1" class="anchored" data-anchor-id="从文本到结构化"><span class="header-section-number">13.3.2.1</span> 从文本到结构化</h4>
+<pre class="text"><code>自然语言表达（~150 Token）：
+  "在 src/auth/login.py 文件的第 45 行，我们发现了一个 SQL 注入漏洞。
+  代码中使用字符串拼接构造 SQL 查询，攻击者可以通过注入恶意 SQL
+  语句来操纵数据库查询。这个问题的严重程度被评定为 Critical。"
+
+结构化表达（~60 Token）：
+  {
+    "file": "src/auth/login.py",
+    "line": 45,
+    "type": "sql_injection",
+    "severity": "critical",
+    "description": "字符串拼接 SQL 查询"
+  }</code></pre>
+<p>结构化表达节省了约 60% 的 Token，同时让模型更容易提取关键信息。</p>
+</section>
+<section id="结构化-schema-设计" class="level4" data-number="13.3.2.2">
+<h4 data-number="13.3.2.2" class="anchored" data-anchor-id="结构化-schema-设计"><span class="header-section-number">13.3.2.2</span> 结构化 Schema 设计</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 不压缩：自由文本格式</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>RAW_FINDING <span class="op">=</span> <span class="st">"""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="st">在 </span><span class="sc">{{</span><span class="st"> file </span><span class="sc">}}</span><span class="st">:</span><span class="sc">{{</span><span class="st"> line </span><span class="sc">}}</span><span class="st"> 发现 </span><span class="sc">{{</span><span class="st"> severity </span><span class="sc">}}</span><span class="st"> 级别的 </span><span class="sc">{{</span><span class="st"> type </span><span class="sc">}}</span><span class="st"> 问题：</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="sc">{{</span><span class="st"> description </span><span class="sc">}}</span><span class="st">。建议的修复方式：</span><span class="sc">{{</span><span class="st"> fix_suggestion </span><span class="sc">}}</span><span class="st">。</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 一次审查可能有 10-20 条这样的文本，每条 100-200 Token</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="co"># 压缩后：结构化格式</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>COMPRESSED_FINDING <span class="op">=</span> {</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"f"</span>: <span class="st">"src/auth/login.py:45"</span>,      <span class="co"># file + line</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"t"</span>: <span class="st">"sql_injection"</span>,              <span class="co"># type</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"s"</span>: <span class="st">"critical"</span>,                   <span class="co"># severity</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"d"</span>: <span class="st">"字符串拼接 SQL 查询"</span>,         <span class="co"># description（极短）</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fix"</span>: <span class="st">"use parameterized query"</span>,  <span class="co"># fix suggestion</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 每条 40-60 Token，压缩比 ~3:1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>结构化压缩的关键在于<strong>字段的 Token 效率</strong>——用短的字段名、预定义的枚举值、紧凑的格式。</p>
+</section>
+<section id="结构化压缩在-context-中的应用" class="level4" data-number="13.3.2.3">
+<h4 data-number="13.3.2.3" class="anchored" data-anchor-id="结构化压缩在-context-中的应用"><span class="header-section-number">13.3.2.3</span> 结构化压缩在 Context 中的应用</h4>
+<p>结构化压缩不只是”把文本变成 JSON”——它是对信息的一种建模。一段信息的结构化程度越高，模型提取和使用它的效率就越高：</p>
+<pre class="text"><code>低结构化（自由文本，信息密度低）：
+  高 Token 消耗，模型需要自己"理解"和"提取"关键信息
+  适合：需要精细语义理解的场景（如推理过程）
+
+中结构化（Markdown、清单、表格）：
+  中等 Token 消耗，模型能较容易地定位信息
+  适合：大多数场景
+
+高结构化（JSON、Schema、枚举字段）：
+  低 Token 消耗，模型能精确提取信息
+  适合：确定的、字段类型已知的信息（如工具结果、发现列表）</code></pre>
+<p>在 AI 代码审查场景中，压缩前的审查报告可能是段落形式，压缩后输出为结构化的发现列表：</p>
+<pre class="text"><code>压缩前：
+  "在检查 src/auth/login.py 时发现了一个安全问题。第 45 行的代码
+  使用了字符串拼接的方式构造 SQL 查询，这会导致 SQL 注入攻击。
+  风险非常高，建议立即修复。"
+
+压缩后：
+  {"f": "src/auth/login.py:45", "t": "sql_injection", "s": "critical",
+   "code": "query = \"SELECT * FROM users WHERE name = '\" + username + \"'\"",
+   "fix": "use parameterized query"}</code></pre>
+</section>
+<section id="结构化压缩的局限" class="level4" data-number="13.3.2.4">
+<h4 data-number="13.3.2.4" class="anchored" data-anchor-id="结构化压缩的局限"><span class="header-section-number">13.3.2.4</span> 结构化压缩的局限</h4>
+<p>不是所有信息都适合结构化。需要保留推理过程、对话语境、微妙语义的信息，结构化压缩可能会丢失”韵味”和”上下文”。<strong>结构化压缩适合”事实性信息”，不适合”叙事性信息”。</strong> 实践中把两者结合——事实性部分结构化，叙事性部分摘要。</p>
+</section>
+</section>
+<section id="层级压缩hierarchical-compression" class="level3" data-number="13.3.3">
+<h3 data-number="13.3.3" class="anchored" data-anchor-id="层级压缩hierarchical-compression"><span class="header-section-number">13.3.3</span> 层级压缩（Hierarchical Compression）</h3>
+<p><strong>定义</strong>：维护信息的层级结构——顶层是高度压缩的摘要或索引，底层是完整的原始信息。模型默认只接触顶层，在需要时展开到底层细节。</p>
+<p>层级压缩不是”一次性压缩”，而是<strong>按需展开（Lazy Expansion）</strong>——只有在模型确实需要某个细节时，才把对应的底层信息加载到上下文中。</p>
+<section id="层级结构设计" class="level4" data-number="13.3.3.1">
+<h4 data-number="13.3.3.1" class="anchored" data-anchor-id="层级结构设计"><span class="header-section-number">13.3.3.1</span> 层级结构设计</h4>
+<pre class="text"><code>第 1 层：项目级摘要（~100 Token）
+  项目 myorg/myrepo 的审查进度：
+  - 已完成：60%（auth ✅, config ✅, api ⬜, db ⬜）
+  - Critical: 1, High: 1, Medium: 1, Low: 1
+  - 当前阻塞：无
+
+第 2 层：模块级摘要（~300 Token）
+  auth 模块：1 critical（SQL 注入）, 已完成审查
+  config 模块：1 high（硬编码密钥）, 已完成审查
+  api 模块：1 medium（未验证输入）, 审查中
+  db 模块：等待审查
+
+第 3 层：问题级详情（~1000 Token）
+  [Critical] SQL 注入 @ src/auth/login.py:45
+    代码：query = "SELECT * FROM users WHERE name = '" + username + "'"
+    影响：攻击者可绕开认证
+    修复：使用参数化查询
+    SAST 确认：是
+    状态：待修复
+
+  [High] 硬编码密钥 @ src/config/settings.py:12
+    ...
+
+第 4 层：原始完整记录（~5000+ Token）
+  所有工具的完整输出、Agent 的推理步骤、模型调用的完整历史
+  （这些不进入上下文，只在需要时被引用）</code></pre>
+</section>
+<section id="如何实现层级压缩" class="level4" data-number="13.3.3.2">
+<h4 data-number="13.3.3.2" class="anchored" data-anchor-id="如何实现层级压缩"><span class="header-section-number">13.3.3.2</span> 如何实现层级压缩</h4>
+<p>层级压缩不是手工设计的静态结构——它是一个运行时系统：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> HierarchicalContextManager:</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co">    管理层级压缩的上下文。</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co">    Level 1: 当前上下文中始终保留的摘要</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="co">    Level 2: 按需展开的模块详情</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co">    Level 3: 按需引用的原始记录</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, max_context_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">8000</span>):</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.max_tokens <span class="op">=</span> max_context_tokens</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.l1_summary: <span class="bu">str</span> <span class="op">=</span> <span class="st">""</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.l2_details: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">str</span>] <span class="op">=</span> {}  <span class="co"># 模块名 → 详情摘要</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.l3_raw: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">str</span>] <span class="op">=</span> {}      <span class="co"># 引用 ID → 原始记录</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> build_context(<span class="va">self</span>, focus_module: <span class="bu">str</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a><span class="co">        构建当前上下文字符串：</span></span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a><span class="co">        - 始终包含 L1 摘要</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a><span class="co">        - 如果有 focus_module，包含对应 L2 详情</span></span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a><span class="co">        - 如果有追问需要的引用，包含对应的 L3 原始记录</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>        parts <span class="op">=</span> [<span class="st">"=== 项目审查摘要 ==="</span>, <span class="va">self</span>.l1_summary]</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> focus_module <span class="kw">and</span> focus_module <span class="kw">in</span> <span class="va">self</span>.l2_details:</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>            parts.append(<span class="ss">f"=== </span><span class="sc">{</span>focus_module<span class="sc">}</span><span class="ss"> 详情 ==="</span>)</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>            parts.append(<span class="va">self</span>.l2_details[focus_module])</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Token 预算控制：如果 L1 + L2 已超预算，截断 L2</span></span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>        current_len <span class="op">=</span> <span class="bu">sum</span>(count_tokens(p) <span class="cf">for</span> p <span class="kw">in</span> parts)</span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> current_len <span class="op">&gt;</span> <span class="va">self</span>.max_tokens:</span>
+<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>            parts <span class="op">=</span> parts[:<span class="dv">2</span>]  <span class="co"># 只保留 L1</span></span>
+<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(parts)</span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> expand_detail(<span class="va">self</span>, module: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb18-37"><a href="#cb18-37" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb18-38"><a href="#cb18-38" aria-hidden="true" tabindex="-1"></a><span class="co">        展开指定模块的 L2 详情。</span></span>
+<span id="cb18-39"><a href="#cb18-39" aria-hidden="true" tabindex="-1"></a><span class="co">        模型可以主动请求展开（通过函数调用或特定标记）。</span></span>
+<span id="cb18-40"><a href="#cb18-40" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb18-41"><a href="#cb18-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.l2_details.get(module, <span class="ss">f"[No details for </span><span class="sc">{</span>module<span class="sc">}</span><span class="ss">]"</span>)</span>
+<span id="cb18-42"><a href="#cb18-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-43"><a href="#cb18-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> expand_raw(<span class="va">self</span>, ref_id: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb18-44"><a href="#cb18-44" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb18-45"><a href="#cb18-45" aria-hidden="true" tabindex="-1"></a><span class="co">        展开指定引用的 L3 原始记录。</span></span>
+<span id="cb18-46"><a href="#cb18-46" aria-hidden="true" tabindex="-1"></a><span class="co">        用于模型需要查看原始工具输出时。</span></span>
+<span id="cb18-47"><a href="#cb18-47" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb18-48"><a href="#cb18-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.l3_raw.get(ref_id, <span class="ss">f"[No raw record for </span><span class="sc">{</span>ref_id<span class="sc">}</span><span class="ss">]"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="ai-代码审查中的层级压缩" class="level4" data-number="13.3.3.3">
+<h4 data-number="13.3.3.3" class="anchored" data-anchor-id="ai-代码审查中的层级压缩"><span class="header-section-number">13.3.3.3</span> AI 代码审查中的层级压缩</h4>
+<p>当审查覆盖多个模块时，层级压缩的意义特别明显：</p>
+<pre class="text"><code>不使用层级压缩（所有信息平铺）：
+  Context = 项目摘要(100) + auth 详情(1000) + config 详情(800)
+            + api 详情(600) + db 详情(900) + 工具结果(3000)
+            = 6400 Token
+
+使用层级压缩：
+  Context = 项目摘要(100) + 工具结果摘要(500)
+            + 活跃模块详情(600, 因为模型当前在审查 api 模块)
+            = 1200 Token
+  节省了 5200 Token（81%），且模型关注的信息（项目概览 + 当前模块）都在上下文中。
+
+当模型需要查历史发现（如"之前 auth 模块的 SQL 注入是什么严重程度来着？"）：
+  模型触发 expand_detail("auth") → L2 详情被加载到上下文</code></pre>
+</section>
+</section>
+<section id="对话压缩dialogue-compression" class="level3" data-number="13.3.4">
+<h3 data-number="13.3.4" class="anchored" data-anchor-id="对话压缩dialogue-compression"><span class="header-section-number">13.3.4</span> 对话压缩（Dialogue Compression）</h3>
+<p><strong>定义</strong>：把多轮对话压缩为更紧凑的表示，同时保留对话中的关键信息——用户的指令、模型的承诺、已经完成的步骤、发现的事实。</p>
+<p>对话压缩是所有 Agent 系统中最迫切的需求。一个运行了 20 轮的 Agent，即使每轮只有 500 Token 的输入输出，对话历史累积也有 10000 Token。如果不压缩，第 21 轮时模型就要在 20000+ Token 的上下文中工作。</p>
+<section id="对话压缩的策略" class="level4" data-number="13.3.4.1">
+<h4 data-number="13.3.4.1" class="anchored" data-anchor-id="对话压缩的策略"><span class="header-section-number">13.3.4.1</span> 对话压缩的策略</h4>
+<p><strong>策略 1：滑动窗口（Sliding Window）</strong></p>
+<p>保留最近 N 轮的完整对话，之前的对话被丢弃或只保留摘要。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sliding_window_compression(</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    dialogue_history: <span class="bu">list</span>[Round],</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    window_size: <span class="bu">int</span> <span class="op">=</span> <span class="dv">5</span>,</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">list</span>[Round]:</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="co">    滑动窗口压缩：只保留最近 N 轮完整对话。</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="co">    N 轮之前的对话被丢弃（可以用一条摘要替代）。</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(dialogue_history) <span class="op">&lt;=</span> window_size:</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> dialogue_history</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 保留最近 window_size 轮</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    recent <span class="op">=</span> dialogue_history[<span class="op">-</span>window_size:]</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 较早的轮次被压缩为摘要</span></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    earlier <span class="op">=</span> dialogue_history[:<span class="op">-</span>window_size]</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    summary <span class="op">=</span> summarize_dialogue(earlier)</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 摘要以特殊 Round 的形式插入</span></span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [Round(role<span class="op">=</span><span class="st">"system"</span>, content<span class="op">=</span><span class="ss">f"[历史摘要]: </span><span class="sc">{</span>summary<span class="sc">}</span><span class="ss">"</span>)] <span class="op">+</span> recent</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>窗口大小是一个取舍：窗口越大，保留的信息越多但 Token 消耗越大；窗口越小，Token 越节省但可能丢失关键上下文。</p>
+<pre class="text"><code>窗口大小（N）与 Token 消耗的关系：
+N=3: Token ~3000（适合快速对话，不依赖长期上下文）
+N=5: Token ~5000（推荐起点的平衡值）
+N=10: Token ~10000（适合复杂任务，但 Token 成本较高）</code></pre>
+<p><strong>策略 2：关键信息提取（Key Information Extraction）</strong></p>
+<p>不是压缩”对话过程”，而是提取”对话中产生的关键信息”。这对 Agent 场景特别有用——对话的语义价值不在”谁说了什么”，而在”做了什么决定”和”发现了什么事实”。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> extract_key_information(rounds: <span class="bu">list</span>[Round]) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="co">    从多轮对话中提取关键信息，丢弃过程性内容。</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="co">    返回结构化的"事实清单"而不是文本形式的"对话记录"。</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"completed_steps"</span>: [],      <span class="co"># 已完成的分析步骤</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"findings"</span>: [],             <span class="co"># 已发现的问题</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"decisions"</span>: [],            <span class="co"># 已做出的决策</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"pending_items"</span>: [],        <span class="co"># 待完成事项</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"resources_used"</span>: {},       <span class="co"># 资源使用情况</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"user_preferences"</span>: {},     <span class="co"># 用户当前的偏好</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>    }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>原始对话（压缩前，5 轮，约 5000 Token）：
+  Round 1:
+    User: "请审查 PR #42"
+    Assistant: "好的，我先分析 diff。[调用了 git_diff]
+               git diff 返回了 18 个文件变更。"
+  Round 2:
+    Assistant: "我先搜索 SQL 相关代码。[调用了 search_code]
+               找到了 4 个 SQL 匹配，分布在 2 个文件中。"
+  Round 3:
+    Assistant: "让我运行 SAST 工具。[调用了 run_sast]
+               SAST 确认了 1 个 Critical（SQL 注入）和 1 个 High（硬编码密钥）。"
+  Round 4:
+    User: "重点关注一下认证模块。"
+    Assistant: "好的。我查看认证模块的代码。[调用了 read_file]
+               src/auth/login.py 第 45 行存在 SQL 注入漏洞……"
+  Round 5:
+    Assistant: "审查了 config 和 auth 两个模块。
+               发现 2 个安全问题。
+               建议先修复 auth 模块的 SQL 注入。"
+    User: "同意。继续审查 api 模块。"
+
+关键信息提取后（压缩为 800 Token）：
+  {
+    "scope": "PR #42, 18 files",
+    "completed": ["auth 模块审查", "config 模块审查"],
+    "pending": ["api 模块审查", "db 模块审查"],
+    "findings": [
+      {"file": "src/auth/login.py", "type": "sql_injection", "severity": "critical"},
+      {"file": "src/config/settings.py", "type": "hardcoded_key", "severity": "high"}
+    ],
+    "user_feedback": "优先处理认证模块",
+    "next_task": "审查 api 模块"
+  }</code></pre>
+<p><strong>策略 3：意图摘要（Intent Summarization）</strong></p>
+<p>把用户的多轮输入的意图抽象为高层次的”目标清单”。适用于用户交互频繁、但用户输入多是指导性反馈的场景。</p>
+<pre class="text"><code>原始用户输入（多次对话，碎片化）：
+  "检查这个 PR 的安全问题"
+  "重点关注数据库相关的代码"
+  "顺便看看有没有性能问题"
+  "哦对了，也检查一下 API 安全性"
+  "不要检查测试文件"
+  "格式输出简洁一点"
+
+意图摘要（一条，压缩了 6 条用户消息）：
+  "用户意图：PR #42 安全审查，重点覆盖数据库、API 模块。
+   排除：测试文件。
+   输出偏好：简洁格式。"</code></pre>
+</section>
+<section id="三种对话压缩策略的取舍" class="level4" data-number="13.3.4.2">
+<h4 data-number="13.3.4.2" class="anchored" data-anchor-id="三种对话压缩策略的取舍"><span class="header-section-number">13.3.4.2</span> 三种对话压缩策略的取舍</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 26%">
+<col style="width: 26%">
+<col style="width: 32%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>策略</th>
+<th>适用场景</th>
+<th>信息保留</th>
+<th>Token 节省</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>滑动窗口</td>
+<td>大多数 Agent 场景，通用</td>
+<td>保留最近细节，丢失早期上下文</td>
+<td>5x-10x</td>
+</tr>
+<tr class="even">
+<td>关键信息提取</td>
+<td>工具调用密集的 Agent</td>
+<td>保留所有事实性信息，丢失推理过程</td>
+<td>5x-20x</td>
+</tr>
+<tr class="odd">
+<td>意图摘要</td>
+<td>用户频繁给出反馈的场景</td>
+<td>保留高层指令，丢失细节措辞</td>
+<td>10x-50x</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实践推荐</strong>：默认使用滑动窗口（N=5）+ 关键信息提取的组合——最近 N 轮保留完整细节，N 轮之前的历史被提取为关键信息摘要。</p>
+</section>
+</section>
+<section id="文档压缩document-compression" class="level3" data-number="13.3.5">
+<h3 data-number="13.3.5" class="anchored" data-anchor-id="文档压缩document-compression"><span class="header-section-number">13.3.5</span> 文档压缩（Document Compression）</h3>
+<p><strong>定义</strong>：对长文档（论文、手册、规范、法律文件等）进行压缩，使其能在有限的上下文预算内被高效使用。</p>
+<p>文档压缩与 RAG 紧密相关。RAG 检索到了相关 Chunk，但 Chunk 本身可能很长——或者多个 Chunk 加起来太长。文档压缩解决的是这个问题。</p>
+<section id="查询导向的文档压缩" class="level4" data-number="13.3.5.1">
+<h4 data-number="13.3.5.1" class="anchored" data-anchor-id="查询导向的文档压缩"><span class="header-section-number">13.3.5.1</span> 查询导向的文档压缩</h4>
+<p>不是把文档压缩为一个通用的”短版本”——而是<strong>基于查询</strong>压缩为”与该查询最相关的内容”。</p>
+<pre class="text"><code>文档：Python 官方文档中的 "Sorting HOW TO"（~5000 Token）
+
+查询 1："Python sort 是稳定的吗？"
+查询导向压缩：
+  "Python 的 sort() 方法保证是稳定的。自 Python 2.2 起，
+  排序是稳定的。PEP 457 和 Python 3.7+ 中添加了 Timsort。"
+
+查询 2："怎么自定义排序规则？"
+查询导向压缩：
+  "可以使用 key 参数自定义排序规则：sorted(list, key=lambda x: x[1])。
+  key 参数指定一个函数，该函数在比较前应用到每个元素。
+  也支持 operator.itemgetter 和 operator.attrgetter。"</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> query_oriented_compress(</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    document: <span class="bu">str</span>,</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    query: <span class="bu">str</span>,</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">500</span>,</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a><span class="co">    基于查询压缩文档：只保留与查询最相关的内容。</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 先做一次检索：找出文档中与查询最相关的段落</span></span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    chunks <span class="op">=</span> split_into_paragraphs(document)</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    scored <span class="op">=</span> [(chunk, compute_relevance(chunk, query)) <span class="cf">for</span> chunk <span class="kw">in</span> chunks]</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    scored.sort(key<span class="op">=</span><span class="kw">lambda</span> x: x[<span class="dv">1</span>], reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 从最相关的段落开始组装压缩文档</span></span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> []</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>    total <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> chunk, score <span class="kw">in</span> scored:</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> score <span class="op">&lt;</span> <span class="fl">0.3</span>:  <span class="co"># 相关性阈值</span></span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>        chunk_tokens <span class="op">=</span> count_tokens(chunk)</span>
+<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> total <span class="op">+</span> chunk_tokens <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>        result.append(chunk)</span>
+<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>        total <span class="op">+=</span> chunk_tokens</span>
+<span id="cb26-25"><a href="#cb26-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-26"><a href="#cb26-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(result) <span class="cf">if</span> result <span class="cf">else</span> <span class="st">"[文档已压缩，但未找到相关内容]"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>查询导向压缩和 RAG 的区别：RAG 检索的是<strong>预先分好的 Chunk</strong>；查询导向压缩是在<strong>已有文档的基础上动态提炼</strong>。后者更灵活——它不依赖固定的分块粒度，而是基于相关性评分动态选择内容。</p>
+</section>
+<section id="压缩后的够用原则" class="level4" data-number="13.3.5.2">
+<h4 data-number="13.3.5.2" class="anchored" data-anchor-id="压缩后的够用原则"><span class="header-section-number">13.3.5.2</span> 压缩后的”够用”原则</h4>
+<p>文档压缩的目标不是”完整保留所有信息”——而是<strong>让模型在压缩后的文档上也能正确地完成任务</strong>。</p>
+<pre class="text"><code>"够用"原则：
+  压缩后的 500 Token 如果能让模型准确回答问题，
+  那就没有必要保留原始的 5000 Token。
+
+"不够用"的信号：
+  1. 模型在压缩文档上给出了错误或模糊的回答
+  2. 用户追问一个压缩文档中不存在的细节
+  3. 任务的输出质量在压缩组和未压缩组之间存在显著差异
+
+应对不够用的策略：
+  1. 增加压缩文档的 Token 预算
+  2. 在压缩文档中保留"引用指针"（如 "详情见原文档第 3 章"）
+  3. 允许模型在遇到不够用的信息时触发重新检索</code></pre>
+</section>
+</section>
+<section id="代码库压缩codebase-compression" class="level3" data-number="13.3.6">
+<h3 data-number="13.3.6" class="anchored" data-anchor-id="代码库压缩codebase-compression"><span class="header-section-number">13.3.6</span> 代码库压缩（Codebase Compression）</h3>
+<p><strong>定义</strong>：对大型代码库进行压缩表示，使模型能在有限的上下文中理解代码结构、定位关键代码、理解变更影响。</p>
+<p>代码库是 LLM 系统面对的最复杂的上下文类型之一。它不像对话历史那样线性增长，也不像文档那样有自然的段落边界。代码库是<strong>高度结构化、高度互联、规模可能极大的</strong>上下文来源。</p>
+<section id="代码库的压缩维度" class="level4" data-number="13.3.6.1">
+<h4 data-number="13.3.6.1" class="anchored" data-anchor-id="代码库的压缩维度"><span class="header-section-number">13.3.6.1</span> 代码库的压缩维度</h4>
+<pre class="text"><code>代码库压缩的三个维度：
+
+1. 结构压缩：用目录树 + 文件级摘要替代完整代码
+   输入：完整代码库（数千个文件）
+   输出：目录树 + 每个文件的职责摘要
+
+2. 变更压缩：只保留 PR diff + 影响分析，不保留完整代码
+   输入：git diff（可能涉及 20+ 文件）
+   输出：变更摘要 + 影响的函数/类列表 + 风险标识
+
+3. 上下文压缩：基于当前任务只加载相关代码
+   输入：完整代码库（1M+ 行）
+   输出：当前审查模块的关键代码片段
+
+   ——三者可以组合使用——</code></pre>
+</section>
+<section id="结构压缩" class="level4" data-number="13.3.6.2">
+<h4 data-number="13.3.6.2" class="anchored" data-anchor-id="结构压缩"><span class="header-section-number">13.3.6.2</span> 结构压缩</h4>
+<pre class="text"><code>完整代码库表示（不可行，&gt;100000 Token）：
+  src/
+    auth/
+      login.py  - 300 行，登录逻辑
+      register.py - 200 行，注册逻辑
+      middleware.py - 150 行，认证中间件
+  ...
+
+结构压缩后（~300 Token）：
+  项目结构：myorg/myrepo (Python, FastAPI)
+  ├─ src/auth/：认证模块（3 个文件）
+  │  ├─ login.py：用户登录，含 SQL 查询
+  │  ├─ register.py：用户注册
+  │  └─ middleware.py：JWT 认证中间件
+  ├─ src/db/：数据库层（5 个文件）
+  │  └─ query.py：SQL 查询构造器（含 f-string 拼接，已知风险）
+  ├─ src/config/：配置（2 个文件）
+  │  └─ settings.py：全局配置（含密钥管理）
+  └─ src/api/：API 路由（4 个文件）
+     └─ users.py：用户 API（当前 PR 涉及）
+
+当前 PR 变更：18 个文件，主要集中在 api/ 和 auth/。
+重点审查：api/users.py（新增用户管理接口）、auth/login.py（修改登录验证）。</code></pre>
+<p>结构压缩保留了两类信息：<strong>静态结构</strong>（代码库的组织方式）和<strong>动态范围</strong>（当前任务涉及的范围）。模型基于结构压缩可以做出”我应该重点看哪些文件”的判断。</p>
+</section>
+<section id="变更感知压缩" class="level4" data-number="13.3.6.3">
+<h4 data-number="13.3.6.3" class="anchored" data-anchor-id="变更感知压缩"><span class="header-section-number">13.3.6.3</span> 变更感知压缩</h4>
+<p>代码审查场景中，模型最需要的不是全部代码——而是<strong>变更的代码</strong>以及<strong>变更影响的代码</strong>。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> change_aware_compress(</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    diff: <span class="bu">str</span>,</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    repo_structure: <span class="bu">dict</span>,</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">3000</span>,</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a><span class="co">    变更感知的代码库压缩：</span></span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a><span class="co">    - 包含完整的 diff（必须保留）</span></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a><span class="co">    - 包含受变更影响的函数/类的签名</span></span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a><span class="co">    - 包含被调用的外部函数（只保留签名和 docstring）</span></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 解析 diff</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>    changed_files <span class="op">=</span> parse_diff(diff)</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 对每个变更文件，查找影响的函数</span></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>    affected_functions <span class="op">=</span> []</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="bu">file</span>, changes <span class="kw">in</span> changed_files.items():</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>        functions <span class="op">=</span> find_affected_functions(<span class="bu">file</span>, changes)</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>        affected_functions.extend(functions)</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 3. 构建压缩上下文</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>    parts <span class="op">=</span> [<span class="st">"=== 代码变更 ===</span><span class="ch">\n</span><span class="st">"</span> <span class="op">+</span> diff]</span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> affected_functions:</span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>        parts.append(<span class="st">"=== 受影响的函数 ==="</span>)</span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> func <span class="kw">in</span> affected_functions[:<span class="dv">10</span>]:  <span class="co"># 最多 10 个</span></span>
+<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a>            parts.append(<span class="ss">f"</span><span class="sc">{</span>func<span class="sc">.</span>signature<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> func.docstring:</span>
+<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>                parts.append(<span class="ss">f"  </span><span class="sc">{</span>func<span class="sc">.</span>docstring[:<span class="dv">100</span>]<span class="sc">}</span><span class="ss">"</span>)  <span class="co"># 只保留 docstring 开头</span></span>
+<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 如果超过 10 个，标注总数</span></span>
+<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(affected_functions) <span class="op">&gt;</span> <span class="dv">10</span>:</span>
+<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a>            parts.append(<span class="ss">f"... 以及 </span><span class="sc">{</span><span class="bu">len</span>(affected_functions) <span class="op">-</span> <span class="dv">10</span><span class="sc">}</span><span class="ss"> 个其他函数"</span>)</span>
+<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-34"><a href="#cb30-34" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 4. Token 预算控制</span></span>
+<span id="cb30-35"><a href="#cb30-35" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(parts)</span>
+<span id="cb30-36"><a href="#cb30-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> count_tokens(result) <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb30-37"><a href="#cb30-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 优先保留 diff，截断函数签名</span></span>
+<span id="cb30-38"><a href="#cb30-38" aria-hidden="true" tabindex="-1"></a>        parts <span class="op">=</span> parts[:<span class="dv">1</span>]</span>
+<span id="cb30-39"><a href="#cb30-39" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(parts)</span>
+<span id="cb30-40"><a href="#cb30-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-41"><a href="#cb30-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="pr-级别的代码库压缩" class="level4" data-number="13.3.6.4">
+<h4 data-number="13.3.6.4" class="anchored" data-anchor-id="pr-级别的代码库压缩"><span class="header-section-number">13.3.6.4</span> PR 级别的代码库压缩</h4>
+<p>AI 代码审查助手面对的是 PR diff，不是完整代码库。PR 本身的上下文就是”压缩过的代码库”——但你还需要进一步压缩才能把它塞进上下文预算中。</p>
+<pre class="text"><code>原始 PR 上下文：
+  diff (18 个文件, ~8000 Token)
+  + 相关函数（20 个, ~3000 Token）
+  + 相关测试（5 个文件, ~2000 Token）
+  + 构建和 CI 文件（3 个, ~500 Token）
+  = ~13500 Token
+
+压缩后的 PR 上下文：
+  变更摘要：2 个核心模块（auth, api），18 个文件改动
+  关键变更：api/users.py 新增了 3 个端点（CRUD 用户管理）
+             auth/login.py 修改了登录验证逻辑
+  风险标识：auth/login.py 中的 SQL 查询使用了字符串拼接（high risk）
+  测试覆盖：api/test_users.py 覆盖了新增端点（但未覆盖所有异常路径）
+  构建影响：无（不涉及依赖和构建配置变更）
+
+  总 Token：~2000（压缩比 ~7:1）</code></pre>
+</section>
+</section>
+<section id="短期记忆与长期记忆short-term-vs-long-term-memory" class="level3" data-number="13.3.7">
+<h3 data-number="13.3.7" class="anchored" data-anchor-id="短期记忆与长期记忆short-term-vs-long-term-memory"><span class="header-section-number">13.3.7</span> 短期记忆与长期记忆（Short-term vs Long-term Memory）</h3>
+<p>压缩解决了”在一段上下文中如何节省 Token”的问题。但有一个更深层的问题：<strong>当 Session 结束时，这些信息去哪里？</strong></p>
+<p>答案就是<strong>记忆系统</strong>——它不是”把上下文再存一遍”，而是”从上下文中提炼出需要在未来被记住的东西”。</p>
+<blockquote class="blockquote">
+<p><strong>与第 6 章的关联</strong>：第 6 章（Agent 的基本结构）将 Memory 定义为 Agent 的 8 个核心组件之一。那里的 Memory 是 Agent 架构中的抽象接口。本章将实现这一接口——设计短期记忆、长期记忆、记忆检索和记忆更新的具体机制。</p>
+</blockquote>
+<section id="短期记忆short-term-memory-stm" class="level4" data-number="13.3.7.1">
+<h4 data-number="13.3.7.1" class="anchored" data-anchor-id="短期记忆short-term-memory-stm"><span class="header-section-number">13.3.7.1</span> 短期记忆（Short-term Memory, STM）</h4>
+<p>短期记忆是<strong>当前 Session 的工作记忆</strong>。它存在于 Context 中——短期记忆就是那些没有被压缩的、在当前上下文中可见的信息。</p>
+<p>短期记忆的特征：</p>
+<pre class="text"><code>- 生命周期：当前 Session（几十分钟到几小时）
+- 存储位置：Context / Agent Runtime 的 State
+- 内容：当前任务的完整状态、最近的交互、未完成的工作
+- 容量：受 Context Window 限制（通常 8K-128K Token）
+- 持久性：Session 结束后丢失（除非被提炼到长期记忆中）
+
+短期记忆管理的关键问题：
+  1. 什么时候压缩？（上下文超过阈值时）
+  2. 压缩什么？（低优先级的、已经处理过的信息）
+  3. 保留什么？（未完成的、关键的、新产生的信息）</code></pre>
+<p>短期记忆在 Agent Runtime 中对应第 7 章的 Agent State——它是”当前进行到哪里了”的工作记忆。</p>
+</section>
+<section id="长期记忆long-term-memory-ltm" class="level4" data-number="13.3.7.2">
+<h4 data-number="13.3.7.2" class="anchored" data-anchor-id="长期记忆long-term-memory-ltm"><span class="header-section-number">13.3.7.2</span> 长期记忆（Long-term Memory, LTM）</h4>
+<p>长期记忆是<strong>跨 Session 持久化的知识</strong>。它不活在 Context 中——它存储在外部的记忆系统中，只在需要时被检索到 Context 中。</p>
+<p>长期记忆的特征：</p>
+<pre class="text"><code>- 生命周期：跨 Session（数天到数月）
+- 存储位置：记忆系统（数据库 + 向量索引）
+- 内容：提炼过的经验、模式、偏好、历史模式
+- 容量：几乎无限（受存储系统限制，不受 Context Window 限制）
+- 持久性：显式写入，手动或自动更新
+
+长期记忆在 AI 代码审查场景中的典型内容：
+  1. 团队风格偏好：
+     "团队偏好使用 dataclass 而不是普通 class"
+     "禁止在 Service 层直接操作数据库，必须通过 Repository"
+     "测试覆盖率要求 &gt; 80%"
+  2. 历史问题模式：
+     "src/db/ 目录历史上发现过 5 次 SQL 注入"
+     "api/ 模块的输入验证不完整是反复出现的问题"
+  3. 项目特有规则：
+     "Python 版本：3.11+，必须使用类型注解"
+     "数据库：PostgreSQL，使用 SQLAlchemy 2.0"
+     "部署：Docker + Kubernetes，必须包含健康检查端点"</code></pre>
+</section>
+<section id="stm-到-ltm-的转化" class="level4" data-number="13.3.7.3">
+<h4 data-number="13.3.7.3" class="anchored" data-anchor-id="stm-到-ltm-的转化"><span class="header-section-number">13.3.7.3</span> STM 到 LTM 的转化</h4>
+<p>从短期记忆到长期记忆的转化不是”存起来就行了”——它需要经过<strong>提炼、结构化和过滤</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> stm_to_ltm(session_history: <span class="bu">list</span>[Round], existing_ltm: LongTermMemory) <span class="op">-&gt;</span> <span class="bu">list</span>[MemoryItem]:</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">    从当前 Session 的短期记忆中提炼长期记忆。</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="co">    提炼策略：</span></span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="co">    1. 提取重复出现的模式（超过 1 次的问题类型）</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a><span class="co">    2. 提取用户明确表达的要求或偏好</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a><span class="co">    3. 提取具有长期参考价值的发现</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a><span class="co">    4. 过滤掉一次性的、与项目无关的信息</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 提取模式</span></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    patterns <span class="op">=</span> extract_patterns(session_history)</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 提取用户偏好</span></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>    preferences <span class="op">=</span> extract_user_preferences(session_history)</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 3. 提取有价值的发现</span></span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>    findings <span class="op">=</span> extract_notable_findings(session_history)</span>
+<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 4. 与现有长期记忆合并（去重、冲突检测、更新）</span></span>
+<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a>    merged <span class="op">=</span> merge_with_existing(patterns <span class="op">+</span> preferences <span class="op">+</span> findings, existing_ltm)</span>
+<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> merged</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>Session 结束时的 STM → LTM 转化示例：
+
+Session 短期记忆：
+  - 发现了 2 个 SQL 注入，1 个硬编码密钥
+  - 用户说："重点关注认证模块"
+  - 用户说："不检查测试文件"
+  - 审查了 6 个文件，完成 3 个模块
+  - 用户确认了 SQL 注入是严重问题
+
+提炼为长期记忆：
+  [新增] 模式：SQL 注入在 auth/ 目录的 login.py 中反复出现
+  [新增] 偏好：用户要求重点检查认证模块
+  [新增] 规则：测试文件不在审查范围内（用户明确）
+  [更新] src/db/query.py 的已知问题计数：5→6（确认仍然存在）
+  [丢弃] 单次的 SAST 工具输出（只在当前 Session 有用）</code></pre>
+</section>
+</section>
+<section id="memory-retrieval记忆检索" class="level3" data-number="13.3.8">
+<h3 data-number="13.3.8" class="anchored" data-anchor-id="memory-retrieval记忆检索"><span class="header-section-number">13.3.8</span> Memory Retrieval（记忆检索）</h3>
+<p>长期记忆存储了大量信息，但模型在每次调用时不需要看到所有的长期记忆——只需要看到与<strong>当前任务最相关</strong>的那些。</p>
+<p>Memory Retrieval 就是”从长期记忆中检索与当前上下文最匹配的记忆”。它的设计思路与 RAG（第 11 章）异曲同工——都是”根据查询检索相关信息”。区别在于检索的对象：</p>
+<pre class="text"><code>RAG 检索：文档库中的 Chunk
+  → 检索单位：文本块（通常是段落或章节）
+  → 检索维度：语义相似度
+  → 输出：文档片段
+
+Memory Retrieval：
+  → 检索单位：记忆项（通常是结构化的键值对或短文本）
+  → 检索维度：语义相似度 + 时效性 + 重要性
+  → 输出：结构化记忆</code></pre>
+<section id="memory-retrieval-的触发时机" class="level4" data-number="13.3.8.1">
+<h4 data-number="13.3.8.1" class="anchored" data-anchor-id="memory-retrieval-的触发时机"><span class="header-section-number">13.3.8.1</span> Memory Retrieval 的触发时机</h4>
+<p>记忆检索不是在每轮模型调用时都触发——它有明确的触发条件：</p>
+<pre class="text"><code>自动触发（每次调用都做）：
+  检索通用的、高优先级的记忆：
+  - 项目基本信息（语言、框架、规范）
+  - 全局规则（"不检查测试文件"）
+  - 当前活跃的安全重点
+
+按需触发（只有当前任务需要时才做）：
+  检索场景特定记忆：
+  - 模型明确请求："查找之前关于 SQL 注入的审查记录"
+  - 系统检测到当前模块历史上有过问题
+  - 出现了与历史记忆模式相似的模式
+
+不触发（无意义的检索浪费 Token）：
+  - 当前只做简单的 greet 或确认
+  - 信息已经足够，不需要额外参考</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> MemoryRetriever:</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, ltm_store: LongTermMemory, embedding_model):</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.ltm <span class="op">=</span> ltm_store</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.embedder <span class="op">=</span> embedding_model</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> retrieve_for_context(</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>,</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>        current_task: <span class="bu">str</span>,</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>        current_module: <span class="bu">str</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>,</span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>        recent_findings: <span class="bu">list</span>[Finding] <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>,</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>        max_memories: <span class="bu">int</span> <span class="op">=</span> <span class="dv">5</span>,</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>    ) <span class="op">-&gt;</span> <span class="bu">list</span>[MemoryItem]:</span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a><span class="co">        为当前上下文检索最相关的长期记忆。</span></span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 1. 构造检索查询</span></span>
+<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a>        query_parts <span class="op">=</span> [current_task]</span>
+<span id="cb38-18"><a href="#cb38-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> current_module:</span>
+<span id="cb38-19"><a href="#cb38-19" aria-hidden="true" tabindex="-1"></a>            query_parts.append(<span class="ss">f"module: </span><span class="sc">{</span>current_module<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb38-20"><a href="#cb38-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> recent_findings:</span>
+<span id="cb38-21"><a href="#cb38-21" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 用最近的发现增强查询</span></span>
+<span id="cb38-22"><a href="#cb38-22" aria-hidden="true" tabindex="-1"></a>            types <span class="op">=</span> <span class="bu">set</span>(f.<span class="bu">type</span> <span class="cf">for</span> f <span class="kw">in</span> recent_findings)</span>
+<span id="cb38-23"><a href="#cb38-23" aria-hidden="true" tabindex="-1"></a>            query_parts.append(<span class="ss">f"related issues: </span><span class="sc">{</span><span class="st">', '</span><span class="sc">.</span>join(types)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb38-24"><a href="#cb38-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-25"><a href="#cb38-25" aria-hidden="true" tabindex="-1"></a>        query <span class="op">=</span> <span class="st">" "</span>.join(query_parts)</span>
+<span id="cb38-26"><a href="#cb38-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-27"><a href="#cb38-27" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 2. 语义检索</span></span>
+<span id="cb38-28"><a href="#cb38-28" aria-hidden="true" tabindex="-1"></a>        query_vector <span class="op">=</span> <span class="va">self</span>.embedder.encode(query)</span>
+<span id="cb38-29"><a href="#cb38-29" aria-hidden="true" tabindex="-1"></a>        semantic_results <span class="op">=</span> <span class="va">self</span>.ltm.similarity_search(query_vector, k<span class="op">=</span>max_memories)</span>
+<span id="cb38-30"><a href="#cb38-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-31"><a href="#cb38-31" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. 时效性加权——近期的记忆权重大于早期的</span></span>
+<span id="cb38-32"><a href="#cb38-32" aria-hidden="true" tabindex="-1"></a>        now <span class="op">=</span> datetime.now()</span>
+<span id="cb38-33"><a href="#cb38-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> mem <span class="kw">in</span> semantic_results:</span>
+<span id="cb38-34"><a href="#cb38-34" aria-hidden="true" tabindex="-1"></a>            days_old <span class="op">=</span> (now <span class="op">-</span> mem.created_at).days</span>
+<span id="cb38-35"><a href="#cb38-35" aria-hidden="true" tabindex="-1"></a>            recency_weight <span class="op">=</span> <span class="bu">max</span>(<span class="fl">0.5</span>, <span class="fl">1.0</span> <span class="op">-</span> days_old <span class="op">*</span> <span class="fl">0.01</span>)  <span class="co"># 100 天后衰减至 0.5</span></span>
+<span id="cb38-36"><a href="#cb38-36" aria-hidden="true" tabindex="-1"></a>            mem.score <span class="op">*=</span> recency_weight</span>
+<span id="cb38-37"><a href="#cb38-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-38"><a href="#cb38-38" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 4. 过滤低分记忆</span></span>
+<span id="cb38-39"><a href="#cb38-39" aria-hidden="true" tabindex="-1"></a>        semantic_results <span class="op">=</span> [m <span class="cf">for</span> m <span class="kw">in</span> semantic_results <span class="cf">if</span> m.score <span class="op">&gt;</span> <span class="fl">0.3</span>]</span>
+<span id="cb38-40"><a href="#cb38-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-41"><a href="#cb38-41" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 5. 如果当前模块有特定历史记忆，保证至少返回一条</span></span>
+<span id="cb38-42"><a href="#cb38-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> current_module:</span>
+<span id="cb38-43"><a href="#cb38-43" aria-hidden="true" tabindex="-1"></a>            module_memory <span class="op">=</span> <span class="va">self</span>.ltm.get_module_memory(current_module)</span>
+<span id="cb38-44"><a href="#cb38-44" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> module_memory <span class="kw">and</span> module_memory <span class="kw">not</span> <span class="kw">in</span> semantic_results:</span>
+<span id="cb38-45"><a href="#cb38-45" aria-hidden="true" tabindex="-1"></a>                semantic_results.append(module_memory)</span>
+<span id="cb38-46"><a href="#cb38-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-47"><a href="#cb38-47" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> semantic_results[:max_memories]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="记忆的衰减与刷新" class="level4" data-number="13.3.8.2">
+<h4 data-number="13.3.8.2" class="anchored" data-anchor-id="记忆的衰减与刷新"><span class="header-section-number">13.3.8.2</span> 记忆的”衰减”与”刷新”</h4>
+<p>不是所有记忆都应该同等重要。记忆的时效性是判断其价值的关键维度：</p>
+<pre class="text"><code>记忆的生命周期：
+
+新建立→高优先级（自动被检索）
+    ↓（3 天没有引用）
+降级→中优先级（只在相关模块被检索）
+    ↓（2 周没有引用）
+进一步降级→低优先级（只在显式检索时返回）
+    ↓（1 个月没有引用）
+过期→归档或删除
+
+刷新条件：
+  当一条记忆被成功引用并验证为仍有效时，它的优先级提高
+  当一条记忆被证明过时或不正确时，它被标记为过期并降权</code></pre>
+</section>
+<section id="memory-retrieval-与-rag-的协同" class="level4" data-number="13.3.8.3">
+<h4 data-number="13.3.8.3" class="anchored" data-anchor-id="memory-retrieval-与-rag-的协同"><span class="header-section-number">13.3.8.3</span> Memory Retrieval 与 RAG 的协同</h4>
+<p>在 Context Engineering 中，Memory Retrieval 和 RAG 是两个并行的检索子系统。前者负责”过去经验的检索”，后者负责”外部知识的检索”。</p>
+<pre class="text"><code>完整的上下文检索体系：
+
+当前上下文 = 
+  System Instruction（开发者编写）
+  + User Task（动态生成）
+  + RAG Results（外部知识检索）
+  + Memory Results（历史经验检索）  ← Memory Retrieval
+  + Conversation History（压缩后）
+  + Output Schema</code></pre>
+<p>在 AI 代码审查中，两者的分工很清晰：</p>
+<pre class="text"><code>RAG 回答的问题：
+  "这段代码的 API 用法是否正确？" → 检索官方文档
+  "这个设计模式的标准实现是什么？" → 检索技术手册
+
+Memory 回答的问题：
+  "这个团队之前遇到过类似的问题吗？" → 检索历史审查记录
+  "项目经理上次对这个模块有什么要求？" → 检索对话记忆
+  "这个项目的代码规范有什么特殊之处？" → 检索项目特有知识</code></pre>
+</section>
+</section>
+<section id="memory-update记忆更新" class="level3" data-number="13.3.9">
+<h3 data-number="13.3.9" class="anchored" data-anchor-id="memory-update记忆更新"><span class="header-section-number">13.3.9</span> Memory Update（记忆更新）</h3>
+<p>信息不是静态的。团队偏好会变，项目规范会改，之前习得的经验可能过时。Memory Update 机制确保长期记忆<strong>始终反映当前状态</strong>，而不是堆积过时的历史。</p>
+<section id="记忆更新的触发条件" class="level4" data-number="13.3.9.1">
+<h4 data-number="13.3.9.1" class="anchored" data-anchor-id="记忆更新的触发条件"><span class="header-section-number">13.3.9.1</span> 记忆更新的触发条件</h4>
+<pre class="text"><code>更新条件 1：发现了新模式
+  "今天在 api/ 目录发现了 3 个 SQL 注入"
+  → 更新记忆："api/ 目录出现 SQL 注入风险，之前没有这个模式"
+
+更新条件 2：之前的记忆被推翻
+  "上次说 '不要检查测试文件'，但这次用户要求也检查测试文件"
+  → 更新记忆：标记"不检查测试文件"为"部分有效（可能例外）"
+
+更新条件 3：过时信息的自动衰减
+  "3 个月前记录了 '项目使用 Python 3.9'"
+  → 如果最新的审查发现使用了 Python 3.11 语法
+  → 更新记忆："项目已迁移到 Python 3.11"
+
+更新条件 4：用户主动修正
+  "之前我让你 '重点关注认证模块'，现在改成 '重点关注 API 安全性'"
+  → 更新记忆："当前优先级：API 安全 &gt; 认证模块"</code></pre>
+</section>
+<section id="记忆合并与冲突解决" class="level4" data-number="13.3.9.2">
+<h4 data-number="13.3.9.2" class="anchored" data-anchor-id="记忆合并与冲突解决"><span class="header-section-number">13.3.9.2</span> 记忆合并与冲突解决</h4>
+<p>当新记忆与旧记忆冲突时，系统需要决定谁优先：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> resolve_memory_conflict(</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>    new_memory: MemoryItem,</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>    existing_memory: MemoryItem,</span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">tuple</span>[MemoryItem, <span class="bu">str</span>]:</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a><span class="co">    解决新旧记忆冲突。</span></span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a><span class="co">    返回：最终的记忆项 + 冲突处理说明。</span></span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a><span class="co">    冲突解决策略（按优先级）：</span></span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a><span class="co">    1. 用户的显式声明 &gt; 系统的隐式观察</span></span>
+<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a><span class="co">    2. 近期的信息 &gt; 早期的信息</span></span>
+<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a><span class="co">    3. 经多个 Session 验证的模式 &gt; 单次观察</span></span>
+<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> new_memory.source <span class="op">==</span> <span class="st">"user_explicit"</span>:</span>
+<span id="cb43-15"><a href="#cb43-15" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 用户显式声明优先</span></span>
+<span id="cb43-16"><a href="#cb43-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> new_memory, <span class="ss">f"用户声明覆盖了之前的观察：</span><span class="sc">{</span>existing_memory<span class="sc">.</span>content<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb43-17"><a href="#cb43-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-18"><a href="#cb43-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> new_memory.confidence <span class="op">&gt;</span> existing_memory.confidence <span class="op">*</span> <span class="fl">1.5</span>:</span>
+<span id="cb43-19"><a href="#cb43-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 新信息置信度显著更高</span></span>
+<span id="cb43-20"><a href="#cb43-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> new_memory, <span class="ss">f"高置信度新观察更新了旧记忆"</span></span>
+<span id="cb43-21"><a href="#cb43-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-22"><a href="#cb43-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> new_memory.session_count <span class="op">&gt;=</span> <span class="dv">3</span>:</span>
+<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 在 3 个不同 Session 中被验证的模式</span></span>
+<span id="cb43-24"><a href="#cb43-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> new_memory, <span class="ss">f"多 Session 验证的模式更新了旧记忆"</span></span>
+<span id="cb43-25"><a href="#cb43-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-26"><a href="#cb43-26" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 默认：保留旧记忆，但标注新信息，降低置信度</span></span>
+<span id="cb43-27"><a href="#cb43-27" aria-hidden="true" tabindex="-1"></a>    existing_memory.confidence <span class="op">*=</span> <span class="fl">0.9</span></span>
+<span id="cb43-28"><a href="#cb43-28" aria-hidden="true" tabindex="-1"></a>    existing_memory.last_updated <span class="op">=</span> datetime.now()</span>
+<span id="cb43-29"><a href="#cb43-29" aria-hidden="true" tabindex="-1"></a>    existing_memory.notes.append(<span class="ss">f"[</span><span class="sc">{</span>datetime<span class="sc">.</span>now()<span class="sc">}</span><span class="ss">] 冲突观察：</span><span class="sc">{</span>new_memory<span class="sc">.</span>content<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb43-30"><a href="#cb43-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> existing_memory, <span class="ss">f"保留旧记忆，记录冲突观察"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="记忆的质量控制" class="level4" data-number="13.3.9.3">
+<h4 data-number="13.3.9.3" class="anchored" data-anchor-id="记忆的质量控制"><span class="header-section-number">13.3.9.3</span> 记忆的质量控制</h4>
+<p>长期记忆系统面临的最大风险不是”信息不够”——而是<strong>信息混乱</strong>。错误的记忆、过时的记忆、互相矛盾的记忆比没有记忆更糟糕。</p>
+<pre class="text"><code>记忆的质量标准：
+  1. 准确性：记忆的内容是否真实反映了历史
+  2. 时效性：记忆是否反映了当前状态（而不是半年前的）
+  3. 一致性：同一主题的不同记忆是否互相兼容
+  4. 实用性：记忆是否对未来的决策有帮助
+
+记忆的审计机制：
+  定期（如每周）对长期记忆做一次质量检查：
+  - 标记 30 天内未被引用的记忆为"候选过期"
+  - 检查是否有互斥的记忆项（"不检查测试文件" vs "检查测试文件的 SQL 注入"）
+  - 汇总高引用率的记忆（哪些记忆最有用）</code></pre>
+</section>
+</section>
+<section id="压缩与记忆的统一架构" class="level3" data-number="13.3.10">
+<h3 data-number="13.3.10" class="anchored" data-anchor-id="压缩与记忆的统一架构"><span class="header-section-number">13.3.10</span> 压缩与记忆的统一架构</h3>
+<p>把六种压缩技术和四类记忆能力整合为一个统一系统：</p>
+<pre class="text"><code>输入信息流
+    ↓
+┌─────────────────────────────────────────┐
+│           上下文管理系统                  │
+│                                          │
+│  上下文构建（第 10-11 章）：               │
+│  System + Task + RAG + ...               │
+│      ↓                                   │
+│  Token 预算检查                           │
+│      ↓                                   │
+│  [如果超出预算] → 启动压缩链               │
+│      ↓                                   │
+│  压缩链（本章）                           │
+│    输入：当前上下文（可能 25000 Token）     │
+│    策略：                                  │
+│    1. 代码库压缩 → 结构压缩优先            │
+│    2. 文档压缩 → 查询导向压缩              │
+│    3. 对话压缩 → 关键信息提取              │
+│    4. 摘要压缩 → 增量摘要                  │
+│    5. 结构化压缩 → JSON 化                │
+│    输出：压缩后的上下文（-50-80% Token）   │
+│      ↓                                   │
+│  模型推理                                  │
+│      ↓                                   │
+│  Session 结束 → 短期记忆 → 长期记忆       │
+│    STM（本轮完整记录）                      │
+│      ↓ 提炼、结构化、过滤                   │
+│    LTM（跨 Session 持久化）                │
+│      ↓                                    │
+│  下次 Session → Memory Retrieval          │
+│    （回忆与当前任务最相关的长期记忆）        │
+│      ↓                                    │
+│  Memory Update（如果本次发现了更新信息）    │
+└─────────────────────────────────────────┘</code></pre>
+</section>
+</section>
+<section id="案例ai-代码审查助手的记忆与压缩系统" class="level2" data-number="13.4">
+<h2 data-number="13.4" class="anchored" data-anchor-id="案例ai-代码审查助手的记忆与压缩系统"><span class="header-section-number">13.4</span> 案例：AI 代码审查助手的记忆与压缩系统</h2>
+<p>现在我们把本章所有概念整合到一个完整的案例中：<strong>AI 代码审查助手如何管理跨多个 PR 审查 Session 的长期记忆和上下文压缩。</strong></p>
+<section id="背景设定" class="level3" data-number="13.4.1">
+<h3 data-number="13.4.1" class="anchored" data-anchor-id="背景设定"><span class="header-section-number">13.4.1</span> 背景设定</h3>
+<ul>
+<li>这个审查助手已经运行了 6 个月，累计审查了 500+ 个 PR。</li>
+<li>在这期间，它积累了关于<strong>团队偏好</strong>、<strong>项目规范</strong>、<strong>历史问题模式</strong>的大量长期记忆。</li>
+<li>今天是第 501 个 PR 的审查——新成员 Alice 提交了一个添加”用户收藏夹”功能的 PR。</li>
+</ul>
+</section>
+<section id="session-开始时memory-retrieval" class="level3" data-number="13.4.2">
+<h3 data-number="13.4.2" class="anchored" data-anchor-id="session-开始时memory-retrieval"><span class="header-section-number">13.4.2</span> Session 开始时：Memory Retrieval</h3>
+<p>审查助手在启动审查时，需要先回忆”关于这个项目和团队，我已经知道什么”。</p>
+<pre class="text"><code>长期记忆检索结果（自动检索，Top-5）：
+
+[LTM-1] 项目规范（置信度：高，来源：架构文档）
+  "项目使用 Repository 模式，Service 层不直接操作数据库"
+
+[LTM-2] 历史模式（置信度：高，来源：12 次 SQL 注入发现）
+  "auth/ 和 api/ 目录的数据库操作是 SQL 注入高发区"
+
+[LTM-3] 团队偏好（置信度：中，来源：项目经理 3 次要求）
+  "审查时需要特别关注认证和授权逻辑"
+
+[LTM-4] 代码规范（置信度：高，来源：团队 Wiki）
+  "Python 3.11+，必须使用类型注解，使用 FastAPI"
+
+[LTM-5] 上一次对话（置信度：中，来源：最近一次审查）
+  "团队正在引入 SQLAlchemy 2.0 替换旧代码中的原始 SQL"
+
+这些记忆进入上下文（~300 Token），远小于把 500 个 PR 的全部历史塞入上下文（不可行）。</code></pre>
+</section>
+<section id="审查过程中context-compression" class="level3" data-number="13.4.3">
+<h3 data-number="13.4.3" class="anchored" data-anchor-id="审查过程中context-compression"><span class="header-section-number">13.4.3</span> 审查过程中：Context Compression</h3>
+<p>随着审查的进行，上下文在不断膨胀。模型在分析 diff（~8000 Token）、运行工具、阅读相关代码。当上下文接近 Token 预算上限（如 24000 Token）时，压缩链被触发：</p>
+<pre class="text"><code>第 N 轮时的上下文状态：
+  System Instruction: ~800 Token
+  User Task: ~200 Token
+  Memory (检索到的 5 条): ~300 Token
+  Conversation History (最近 3 轮): ~3000 Token
+  Tool Results (4 个工具): ~6000 Token
+  RAG Chunks (5 个相关文档): ~4000 Token
+  Diff (18 个文件): ~8000 Token
+  代码库上下文: ~2000 Token
+  Output Schema: ~500 Token
+  总计: ~24800 Token ████████████████████████████████ 已满
+
+压缩链执行（按优先级顺序）：
+  1. 代码库压缩：从 ~2000 Token → ~500 Token
+     （保留目录结构摘要 + PR 变更范围）
+  2. 文档压缩：从 ~4000 Token → ~1500 Token
+     （基于当前分析焦点的查询导向压缩）
+  3. 对话压缩：从 ~3000 Token → ~800 Token
+     （关键信息提取：保留已发现的 4 个问题 + 用户反馈）
+  4. 结构化压缩：工具结果从 ~6000 Token → ~2500 Token
+     （每条发现从段落格式转为 JSON）
+  5. 摘要验证：检查压缩后是否仍然包含所有关键信息
+
+  压缩后总计: ~12100 Token ████████████ 轻量化
+  压缩比: 约 2:1，节省了 51% 的 Token</code></pre>
+</section>
+<section id="session-结束时stm-ltm" class="level3" data-number="13.4.4">
+<h3 data-number="13.4.4" class="anchored" data-anchor-id="session-结束时stm-ltm"><span class="header-section-number">13.4.4</span> Session 结束时：STM → LTM</h3>
+<p>审查完成，分析报告已经输出。现在需要从 Session 中提炼长期记忆：</p>
+<pre class="text"><code>Session 短期记忆（提炼前）：
+  - 分析了 PR #501（Alice 的"用户收藏夹"功能）
+  - 发现了 3 个问题：
+    1. api/favorites.py 中的 SQL 查询使用了 f-string 拼接（high）
+    2. auth/user.py 中的权限检查在收藏夹模块缺失（medium）
+    3. db/repository.py 中的批量操作未使用事务（low）
+  - 用户反馈："第 2 个问题可以延期，重点修第 1 个"
+  - 模型建议的修复方案已被开发团队接受
+
+提炼为长期记忆（增量更新）：
+
+  [新增] 模式：api/favorites.py 被标识为"SQL 注入关注点"
+         来源：新发现，需后续关注
+         置信度：中（仅一次观察）
+
+  [更新] 模式：auth/ 目录的权限问题
+         src/auth/user.py 被标记为"权限检查缺失频发"
+         计数：2 → 3（加上本次新发现）
+
+  [新增] 偏好：Alice 的 PR 风格
+         "Alice 编写了单元测试但未覆盖边界情况"
+         来源：本次审查观察
+
+  [丢弃] 不保留到长期记忆的内容：
+         - 具体的 SAST 工具输出（太细，下次不会再用到）
+         - 本次 PR 的 diff 全文（git history 中已有）
+         - 模型生成的审查报告（PR 评论区已存档）
+
+  [确认] 项目规范仍然有效：
+         - Repository 模式仍然在遵循
+         - SQLAlchemy 2.0 迁移进度：进行了约 60%</code></pre>
+</section>
+<section id="跨-session-的记忆累积" class="level3" data-number="13.4.5">
+<h3 data-number="13.4.5" class="anchored" data-anchor-id="跨-session-的记忆累积"><span class="header-section-number">13.4.5</span> 跨 Session 的记忆累积</h3>
+<p>6 个月后，系统积累了关于该团队的丰富长期记忆。这些记忆在每次审查中发挥作用：</p>
+<pre class="text"><code>6 个月后的长期记忆状态：
+
+项目规范（高置信度）：
+  "Repository 模式" → 100% 遵循
+  "SQLAlchemy 2.0 迁移" → 第 6 个月已完成 95%
+  "Python 3.11+ 类型注解" → 新代码 100% 遵循，遗留代码 60% 遵循
+
+历史模式（按模块）：
+  auth/ 模块 → 12 次安全问题，5 次权限缺失（高优先）
+  api/ 模块 → 7 次 SQL 注入，4 次输入验证缺失（高优先）
+  db/ 模块 → 3 次事务问题（中优先）
+  frontend/ -&gt; 不在审查范围内（用户明确说过）
+
+团队偏好：
+  Alice → 测试覆盖不完整，需要特别提醒
+  Bob → 代码风格好，但容易忽略性能问题
+  Charlie → 权限相关代码需要双人审查
+
+注意事项：
+  "测试文件的审查" → 默认跳过，但允许例外（Alice 的 PR 有时需要）
+  "安全审查" → 必须包括 SAST 工具，不能只基于代码阅读
+  "输出格式" → 经理要求每次审查附带风险评分（0-10）
+
+过时/降级/删除的记忆：
+  "项目使用 Python 3.9" → 已迁移到 3.11（删除旧记忆）
+  "密钥管理使用 .env 文件" → 已迁移到 Vault（更新）
+  "数据库使用 MySQL" → 已迁移到 PostgreSQL（更新）</code></pre>
+<p>这个长期记忆系统使得每次新的 PR 审查都能”站在历史的肩膀上”——模型不只是看到当前的 diff，它还知道团队的编码习惯、已知的高风险模块、各个开发者的特点、项目的历史教训。</p>
+</section>
+</section>
+<section id="小结" class="level2" data-number="13.5">
+<h2 data-number="13.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">13.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>上下文压缩是上下文工程体系中的必要能力</strong>。第 9-11 章解决了”如何构造高质量上下文”的问题。本章解决了”上下文太长时怎么办”的问题。没有压缩，RAG 和记忆系统会在长期运行中导致上下文不可控的膨胀。</p></li>
+<li><p><strong>六种压缩技术覆盖了不同粒度和类型的上下文</strong>：</p>
+<ul>
+<li><strong>摘要压缩</strong>（5:1 到 20:1）适合对话历史和工具结果——用较短文本概括较长文本。任务感知、增量式、分层摘要让信息保留更精准、成本更低。</li>
+<li><strong>结构化压缩</strong>（2:1 到 10:1）适合事实性信息——把自由文本转为 JSON 或表格。字段名称、枚举值、紧凑格式每一处都能省 Token。不适合叙事性内容。</li>
+<li><strong>层级压缩</strong>（按需展开，索引本身几乎不占 Token）适合大型代码库和文档——维护多层结构，默认只暴露顶层，需要时才展开细节。这是应对”超长上下文”最优雅的架构。</li>
+<li><strong>对话压缩</strong>（5x 到 50x）适合 Agent 场景——滑动窗口保留最近轮次，关键信息提取保留事实性内容，意图摘要保留用户的高层指令。三种策略可以组合使用。</li>
+<li><strong>文档压缩</strong>（2x 到 10x）适合 RAG 检索结果——查询导向压缩让文档只保留与当前最相关的内容。“够用”原则取代”完整”原则。</li>
+<li><strong>代码库压缩</strong>（5x 到 50x）适合代码审查场景——结构压缩、变更压缩、上下文感知压缩三个维度组合，在有限 Token 内呈现最有价值的代码信息。</li>
+</ul></li>
+<li><p><strong>记忆系统让信息跨越 Session 边界</strong>。短期记忆（STM）是当前 Session 的工作记忆，存在于 Context 和 Agent State 中。长期记忆（LTM）是跨 Session 的持久化知识，存储在外部记忆系统中。STM 到 LTM 的转化需要经过提炼、结构化、过滤——不是简单的”历史存档”。</p></li>
+<li><p><strong>Memory Retrieval 让模型在正确的时间看到正确的记忆</strong>。它和 RAG 是并行的检索子系统——RAG 检索外部知识，Memory Retrieval 检索历史经验。检索时考虑语义相似度、时效性、重要性三个维度。记忆不是无差别注入的——它有优先级、衰减策略、刷新机制。</p></li>
+<li><p><strong>Memory Update 确保记忆不走样</strong>。信息会过时，偏好会改变，之前记住的模式可能不再适用。冲突解决、置信度评分、多 Session 验证、定期审计——这些机制让长期记忆系统保持准确和有用。错误的记忆比没有记忆更糟糕。</p></li>
+<li><p><strong>核心矛盾在这一章找到了系统级的解决方案</strong>。“信息越多模型知道得越多”——这是正确的，所以需要记忆系统来保存信息。“上下文越长成本越高延迟越大噪声越多”——这也是正确的，所以需要压缩系统来控制上下文增长。两者统合为一个长期上下文管理系统，让 LLM 系统可以持续运行数小时到数月而不被上下文爆炸压垮。</p></li>
+</ol>
+<section id="连接-part-iv推理系统" class="level3" data-number="13.5.1">
+<h3 data-number="13.5.1" class="anchored" data-anchor-id="连接-part-iv推理系统"><span class="header-section-number">13.5.1</span> 连接 Part IV：推理系统</h3>
+<p>本章是 Part III（Context Engineering）的最后一章。Part III 建立了一套从上下文构造到上下文压缩的完整方法论。现在，你设计的上下文将被送到模型服务层进行推理。</p>
+<p>Part IV（Model Service and Inference Architecture）将从 Context 的外部进入<strong>模型的内部</strong>：</p>
+<pre class="text"><code>Part III：你为模型准备好了输入
+  ↓
+第 13 章：模型如何理解这些输入？
+  - Token 化：中文怎么切词？英文怎么切？
+  - Embedding：Token 怎么变成向量？
+  - Transformer Block：向量之间怎么交互？
+
+第 14 章：长上下文对推理性能的影响
+  - Prefill 阶段：上下文越长，Prefill 越慢
+  - KV Cache：上下文越长，KV Cache 越吃显存
+  - 你现在理解了为什么压缩在推理层面也很重要
+
+第 15 章：多请求场景的性能和成本
+  - Batching、吞吐、延迟、成本的权衡
+  - 压缩不仅影响单次调用，还影响系统级的 Token 消耗</code></pre>
+<p>压缩和记忆系统在 Part IV 中会以另一种形式回归：<strong>如果你的系统要做 KV Cache 管理（第 14 章），你在本章做的上下文压缩会直接影响 KV Cache 的大小和重用效率。</strong> 上下文工程和推理工程交汇在一起——一个设计良好的上下文不仅让模型输出更好，也让推理成本更低。</p>
+<pre class="text"><code>全书的"上下文→推理"叙事主线：
+
+第 9 章：为什么要做 Context Engineering
+第 10-11 章：怎么做（架构 + RAG）
+第 12 章：上下文太长怎么办（压缩 + 记忆）
+    ↓
+第 13-17 章：上下文进入模型后的故事
+   Token 怎么被理解 → Prefill/Decode 怎么运行
+   → KV Cache 怎么管理 → 怎么高效服务多用户
+    ↓
+你做好的上下文压缩，到了推理阶段会变成更小的 KV Cache、
+  更快的 Prefill、更便宜的单次调用</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="13.6">
+<h2 data-number="13.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">13.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 分析你的系统最需要哪种压缩</strong></p>
+<p>检查你的 LLM 系统的一次典型模型调用。问自己：</p>
+<ul>
+<li>哪个信息来源占用 Token 最多？（对话历史？工具结果？RAG 文档？）</li>
+<li>这个信息来源的信息密度如何？（是否大部分 Token 承载了有价值的信息？）</li>
+<li>这个信息来源适合哪种压缩策略？（摘要？结构化？层级？）</li>
+</ul>
+<p>识别出”最大的 Token 消耗者”和”最低的信息密度源”，针对性地应用压缩策略。</p>
+<p><strong>2. 实现一个对话压缩器</strong></p>
+<p>为一个 Agent 系统实现对话历史压缩：</p>
+<pre class="text"><code>输入：最近 10 轮的完整对话（原始格式）
+输出：最近 3 轮的完整对话 + 前面 7 轮的关键信息摘要
+
+参考设计：
+- 滑动窗口：保留最近 3 轮完整历史
+- 关键信息提取：从前面 7 轮中提取"已完成步骤"和"已发现问题"
+- 结构化表示：用 JSON 而不是自然语言保存提取的信息
+- 在模型调用前比较：压缩前和压缩后的 Token 数</code></pre>
+<p><strong>3. 为你的 Agent 设计短期记忆和长期记忆</strong></p>
+<pre class="text"><code>短期记忆设计：
+- 当前 Session 的 State 数据结构（完成进度、发现、状态）
+- 什么时候触发压缩（Token 阈值？轮数阈值？）
+
+长期记忆设计：
+- 哪些信息应该被持久化（规范？模式？偏好？）
+- 存储用什么（向量数据库？SQLite？JSON 文件？）
+- 每次 Session 结束时的"STM → LTM"转化逻辑
+
+记忆检索设计：
+- 什么时候自动检索长期记忆（Session 启动时？特定模块切换时？）
+- 检索到的记忆如何进入 Context（作为独立的 Context Block）
+- 记忆太多时如何处理（最多返回 5 条？按相关性排序？）</code></pre>
+<p><strong>4. 为你的代码审查场景实现层级压缩</strong></p>
+<p>如果审查涉及多个模块（auth、api、db 等）：</p>
+<pre class="text"><code>Level 1 摘要：项目概览（~100 Token）
+  审查进度、已发现的问题总数、严重程度分布
+
+Level 2 模块详情（~300 Token/模块）
+  每个模块的问题列表、关键代码行、修复建议
+
+Level 3 原始记录（不进入上下文，按需引用）
+  工具输出、完整代码片段、详细分析过程
+
+要求：在 Session 中默认只带 Level 1 + 当前活跃模块的 Level 2。
+实现"模型可以请求展开其他模块"的机制。</code></pre>
+<p><strong>5. 做一个实验：有压缩 vs 无压缩的质量对比</strong></p>
+<pre class="text"><code>实验设计：
+- 选择 10 个测试任务的 Session
+- 对照组：不使用压缩，完整保留所有历史（可能超过 Token 限制）
+- 实验组：使用你实现的压缩策略
+
+对比指标：
+- Token 节省率（压缩后 vs 压缩前）
+- 任务成功率（模型是否完成了最终目标）
+- 信息完整性（压缩版本是否丢失了关键信息）
+- 如果 Token 节省 &gt; 40% 且任务成功率不降——你的压缩策略就是有效的</code></pre>
+<p><strong>6. 为你的长期记忆建立质量指标</strong></p>
+<pre class="text"><code>长期记忆质量指标：
+- 准确率：记忆中的信息是否与事实一致（抽查 10 条）
+- 引用率：每条记忆平均被多少 Session 引用（高引用 = 有用的记忆）
+- 信噪比：有用的记忆 / 所有记忆（低于 50% 说明需要更积极的过期策略）
+- 冲突率：互相矛盾的记忆对的比例（高于 10% 说明冲突解决机制有问题）
+
+定期审计：每月运行一次质量检查，清理过时记忆，合并重复记忆，解决冲突记忆。</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-11-rag.html" class="pagination-link" aria-label="Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-13-inference-lifecycle.html" class="pagination-link" aria-label="Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）">
+        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

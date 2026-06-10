@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-16-inference-engine.html" rel="next">
+<link href="./chapter-14-prefill-decode-kvcache.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-15-batching-latency-throughput-cost.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">16.1</span> 本章问题</a></li>
+  <li><a href="#背景从-ch-14-的一个用户到-ch-15-的多个用户" id="toc-背景从-ch-14-的一个用户到-ch-15-的多个用户" class="nav-link" data-scroll-target="#背景从-ch-14-的一个用户到-ch-15-的多个用户"><span class="header-section-number">16.2</span> 背景：从 Ch 14 的”一个用户”到 Ch 15 的”多个用户”</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">16.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#latency从用户按下回车开始" id="toc-latency从用户按下回车开始" class="nav-link" data-scroll-target="#latency从用户按下回车开始"><span class="header-section-number">16.3.1</span> Latency：从用户按下回车开始</a></li>
+  <li><a href="#time-to-first-token-ttft" id="toc-time-to-first-token-ttft" class="nav-link" data-scroll-target="#time-to-first-token-ttft"><span class="header-section-number">16.3.2</span> Time to First Token (TTFT)</a></li>
+  <li><a href="#tokens-per-second-tps生成速度" id="toc-tokens-per-second-tps生成速度" class="nav-link" data-scroll-target="#tokens-per-second-tps生成速度"><span class="header-section-number">16.3.3</span> Tokens per Second (TPS)：生成速度</a></li>
+  <li><a href="#throughput系统视角的吞吐" id="toc-throughput系统视角的吞吐" class="nav-link" data-scroll-target="#throughput系统视角的吞吐"><span class="header-section-number">16.3.4</span> Throughput：系统视角的吞吐</a></li>
+  <li><a href="#batch用户和系统之间的桥梁" id="toc-batch用户和系统之间的桥梁" class="nav-link" data-scroll-target="#batch用户和系统之间的桥梁"><span class="header-section-number">16.3.5</span> Batch：用户和系统之间的桥梁</a></li>
+  <li><a href="#dynamic-batching" id="toc-dynamic-batching" class="nav-link" data-scroll-target="#dynamic-batching"><span class="header-section-number">16.3.6</span> Dynamic Batching</a></li>
+  <li><a href="#continuous-batching" id="toc-continuous-batching" class="nav-link" data-scroll-target="#continuous-batching"><span class="header-section-number">16.3.7</span> Continuous Batching</a></li>
+  <li><a href="#并发请求用户数-并发度" id="toc-并发请求用户数-并发度" class="nav-link" data-scroll-target="#并发请求用户数-并发度"><span class="header-section-number">16.3.8</span> 并发请求：用户数 ≠ 并发度</a></li>
+  <li><a href="#cost-per-token" id="toc-cost-per-token" class="nav-link" data-scroll-target="#cost-per-token"><span class="header-section-number">16.3.9</span> Cost per Token</a></li>
+  <li><a href="#gpu-利用率" id="toc-gpu-利用率" class="nav-link" data-scroll-target="#gpu-利用率"><span class="header-section-number">16.3.10</span> GPU 利用率</a></li>
+  <li><a href="#核心矛盾四者权衡" id="toc-核心矛盾四者权衡" class="nav-link" data-scroll-target="#核心矛盾四者权衡"><span class="header-section-number">16.3.11</span> 核心矛盾：四者权衡</a></li>
+  </ul></li>
+  <li><a href="#案例ai-代码审查的延迟吞吐分析" id="toc-案例ai-代码审查的延迟吞吐分析" class="nav-link" data-scroll-target="#案例ai-代码审查的延迟吞吐分析"><span class="header-section-number">16.4</span> 案例：AI 代码审查的延迟/吞吐分析</a>
+  <ul class="collapse">
+  <li><a href="#场景" id="toc-场景" class="nav-link" data-scroll-target="#场景"><span class="header-section-number">16.4.1</span> 场景</a></li>
+  <li><a href="#第一步计算单请求的延迟分布" id="toc-第一步计算单请求的延迟分布" class="nav-link" data-scroll-target="#第一步计算单请求的延迟分布"><span class="header-section-number">16.4.2</span> 第一步：计算单请求的延迟分布</a></li>
+  <li><a href="#第二步分析并发下的排队和延迟" id="toc-第二步分析并发下的排队和延迟" class="nav-link" data-scroll-target="#第二步分析并发下的排队和延迟"><span class="header-section-number">16.4.3</span> 第二步：分析并发下的排队和延迟</a></li>
+  <li><a href="#第三步瓶颈分析" id="toc-第三步瓶颈分析" class="nav-link" data-scroll-target="#第三步瓶颈分析"><span class="header-section-number">16.4.4</span> 第三步：瓶颈分析</a></li>
+  <li><a href="#第四步优化方案对比" id="toc-第四步优化方案对比" class="nav-link" data-scroll-target="#第四步优化方案对比"><span class="header-section-number">16.4.5</span> 第四步：优化方案对比</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">16.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#关键概念" id="toc-关键概念" class="nav-link" data-scroll-target="#关键概念"><span class="header-section-number">16.5.1</span> 关键概念</a></li>
+  <li><a href="#batching-的演化" id="toc-batching-的演化" class="nav-link" data-scroll-target="#batching-的演化"><span class="header-section-number">16.5.2</span> Batching 的演化</a></li>
+  <li><a href="#核心权衡" id="toc-核心权衡" class="nav-link" data-scroll-target="#核心权衡"><span class="header-section-number">16.5.3</span> 核心权衡</a></li>
+  <li><a href="#连接-ch-16inference-engine" id="toc-连接-ch-16inference-engine" class="nav-link" data-scroll-target="#连接-ch-16inference-engine"><span class="header-section-number">16.5.4</span> 连接 Ch 16：Inference Engine</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">16.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-15-batching-latency-throughput-cost.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">16.1</span> 本章问题</h2>
+<p>第 14 章揭示了 LLM 推理的核心性能约束：Prefill 吃计算、Decode 吃带宽、KV Cache 吃显存。你知道了”一个请求”为什么慢、为什么贵。</p>
+<p>但生产系统很少只服务一个用户。如果你的产品同时有 10 个、100 个、1000 个用户在使用——每个人的延迟、系统的总吞吐、GPU 的利用率、每个 Token 的成本——这些指标之间是什么关系？</p>
+<p>一个常见的误解：“我用 vLLM 部署了模型，Continuous Batching 开着，不就是所有请求一起处理吗？那和单用户有什么区别？”</p>
+<p>区别很大。<strong>单用户体验（Latency、TTFT、TPS）和系统效率（Throughput、GPU Utilization、Cost per Token）是两个不同维度。</strong> 优化一个维度通常会牺牲另一个。</p>
+<p>本章要回答的核心问题是：</p>
+<pre class="text"><code>为什么单用户体验和系统吞吐不是一回事？</code></pre>
+<p>答案是：<strong>它们之间的桥梁是 Batching。</strong> Batching 把多个请求打包在一起处理，提高 GPU 利用率、提高吞吐、降低成本——但同时增加了每个请求的等待时间（排队延迟），降低了单用户体验。</p>
+<p>理解这个权衡，是 LLM 系统从业者从”会调 API”到”能设计和优化推理系统”的关键一步。</p>
+<p>读完本章你应该能：</p>
+<pre class="text"><code>1. 区分单用户指标（Latency、TTFT、TPS）和系统指标（Throughput、Cost per Token、GPU Utilization）
+2. 理解 Batch、Dynamic Batching、Continuous Batching 的区别和演化
+3. 量化分析低延迟、高吞吐、低成本、高并发之间的权衡关系
+4. 为你的系统识别性能瓶颈并确定优化方向</code></pre>
+</section>
+<section id="背景从-ch-14-的一个用户到-ch-15-的多个用户" class="level2" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="背景从-ch-14-的一个用户到-ch-15-的多个用户"><span class="header-section-number">16.2</span> 背景：从 Ch 14 的”一个用户”到 Ch 15 的”多个用户”</h2>
+<p>第 14 章构建了”一个请求”的推理模型：</p>
+<pre class="text"><code>一个请求的推理过程：
+  Prefill 阶段（输入 Token 处理）
+    ↓
+  Decode 阶段 × N 步（逐 Token 生成）
+    ↓
+  返回结果</code></pre>
+<p>这个模型完全正确——但它描述的是一次<strong>独占 GPU</strong> 的理想情况。在真实生产环境中，GPU 同时在处理多个请求：</p>
+<pre class="text"><code>真实情况：
+  时间
+  ├── Prefill[Req-A] ── Decode[Req-A]×N ──→
+  ├── Prefill[Req-B] ── Decode[Req-B]×M ────────→
+  ├── Prefill[Req-C] ── Decode[Req-C]×K ─→
+  └── Prefill[Req-D] ── Decode[Req-D]×L ─────────────→</code></pre>
+<p>这些请求可能<strong>交替执行</strong>（一个请求的 Prefill 夹在另一个请求的 Decode 之间），也可能<strong>合并执行</strong>（多个请求的 Prefill 打包成一个矩阵乘法）。</p>
+<p>前者是并发（Concurrency），后者是批处理（Batching）。两部分都影响延迟和吞吐。本章展开这两部分。</p>
+<p><strong>章节依赖</strong>：本章在 Ch 13（推理过程）+ Ch 14（Prefill/Decode/KV Cache）的基础上，引入”多用户”维度。你不需要理解第 16 章（Inference Engine）的细节——本章是进入推理引擎的前置知识。</p>
+</section>
+<section id="核心内容" class="level2" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">16.3</span> 核心内容</h2>
+<section id="latency从用户按下回车开始" class="level3" data-number="16.3.1">
+<h3 data-number="16.3.1" class="anchored" data-anchor-id="latency从用户按下回车开始"><span class="header-section-number">16.3.1</span> Latency：从用户按下回车开始</h3>
+<p><strong>Latency（延迟）</strong> 是用户最直观的体验指标——从发送请求到收到完整回复的总时间。</p>
+<pre class="text"><code>Latency 的组成（从用户视角）：
+
+用户发送请求
+    │
+    ├── 网络传输延迟（客户端 → 服务器）
+    ├── 排队延迟（等待 GPU 空闲）
+    ├── Prefill 延迟（处理输入 Token）
+    ├── Decode 延迟 × 输出 Token 数（逐 Token 生成）
+    ├── 网络传输延迟（服务器 → 客户端）
+    │
+    ↓
+用户看到完整回复</code></pre>
+<p>Latency 是<strong>端到端</strong>的。从推理系统的角度来看，它控制不了网络延迟（那是前端和后端网络架构的问题），但可以控制<strong>推理延迟</strong>和<strong>排队延迟</strong>。</p>
+<p><strong>Latency 的关键属性</strong>：</p>
+<ol type="1">
+<li><p><strong>Latency 和输出 Token 数成正比。</strong> 输出 100 Token 的延迟约等于输出 10 Token 的 10 倍（假设 Decode 每步时间稳定）。这是 Latency 最容易预测的部分。</p></li>
+<li><p><strong>Latency 受排队影响。</strong> 当系统并发请求多时，排队延迟可能超过推理延迟本身。一个 A100 上的 7B 模型推理延迟可能只有 200ms，但排队等待 800ms——用户感知的 Latency 是 1s。</p></li>
+<li><p><strong>Latency 是用户体验的直接指标，但不是系统效率的直接指标。</strong> 一个系统 Latency 很低（100ms），但如果它只服务一个用户，GPU 利用率可能只有 3%——这是资源的巨大浪费。</p></li>
+</ol>
+<p><strong>Latency 的典型数字</strong>（单用户，无排队）：</p>
+<pre class="text"><code>模型        硬件    Input/Output    Latency
+─────────────────────────────────────────────
+7B FP16     A100    1K / 200        ~400ms
+7B FP16     A100    1K / 2K         ~3s
+70B FP16    A100    1K / 200        ~2s
+70B FP16    A100    1K / 2K         ~18s
+7B AWQ INT4 RTX4090 1K / 200        ~200ms
+7B AWQ INT4 RTX4090 1K / 2K         ~1.5s</code></pre>
+<p>单用户 Latency = Prefill 延迟 + Decode 延迟。公式如下：</p>
+<pre class="text"><code>Latency ≈ t_prefill(input_tokens) + t_decode_per_token × output_tokens
+
+其中：
+t_prefill ≈ input_tokens × compute_time_per_token（输入 Token 并行计算，compute-bound）
+t_decode_per_token = model_params × bytes_per_param / memory_bandwidth
+
+示例（7B FP16 on A100：带宽 935GB/s）：
+  t_decode_per_token ≈ 7B × 2B / 935GB/s ≈ 15ms
+  Input 1K Token, Output 200 Token:
+    Prefill ≈ 50ms（因并行计算，并非 1K × 15ms）
+    Decode = 200 × 15ms = 3s
+    Latency ≈ 3.05s</code></pre>
+<p>注意：Prefill 的并行度远高于 Decode（一次处理完整输入序列），所以 Prefill 延迟通常不是瓶颈——<strong>输出长度才是 Latency 的主要决定因素。</strong></p>
+</section>
+<section id="time-to-first-token-ttft" class="level3" data-number="16.3.2">
+<h3 data-number="16.3.2" class="anchored" data-anchor-id="time-to-first-token-ttft"><span class="header-section-number">16.3.2</span> Time to First Token (TTFT)</h3>
+<p><strong>TTFT（首 Token 延迟）</strong> 是从用户发送请求到收到<strong>第一个 Token</strong> 的时间。它衡量的是”用户多久开始看到响应”。</p>
+<pre class="text"><code>TTFT 的组成：
+
+用户发送请求
+    │
+    ├── 网络传输
+    ├── 排队延迟
+    └── Prefill 延迟（这是关键）
+    │
+    ↓
+用户看到第一个 Token
+
+TTFT ≈ 网络延迟 + 排队延迟 + Prefill 延迟</code></pre>
+<p><strong>TTFT 为什么重要</strong>：</p>
+<ol type="1">
+<li><p><strong>影响用户的第一印象。</strong> 用户按下回车后，如果在 500ms 内看到第一个 Token 出现，感觉系统”很快”。如果超过 2s 还没有任何反应，用户会认为系统卡住了。</p></li>
+<li><p><strong>TTFT 和输入长度直接相关。</strong> 输入越长，Prefill 计算量越大，TTFT 越高。</p></li>
+<li><p><strong>TTFT 受 Batching 影响。</strong> 当一个请求被放进 Batch 时，它需要等待 Batch 中所有请求的 Prefill 完成才能开始 Decode——这增加了 TTFT。</p></li>
+</ol>
+<p><strong>TTFT 的典型数字</strong>：</p>
+<pre class="text"><code>场景                     TTFT
+──────────────────────────────
+短输入（&lt;100 Token）     ~100-300ms
+中等输入（1K Token）     ~300-800ms
+长输入（10K Token）      ~1-3s
+极长输入（100K Token）   ~10-30s
+（单用户，无排队，A100 7B FP16）</code></pre>
+<p><strong>TTFT 的优化</strong>：TTFT 是 Streaming 的基础——如果你使用流式输出（SSE / WebSocket），用户收到第一个 Token 的时间 ≈ TTFT，之后 Token 逐个到达。如果不使用流式，用户需要等完整 Latency 才能看到任何内容。所以<strong>对于长输出任务，流式输出是必需的——它把 Latency 拆解为 TTFT + TPS * Token 数，让用户先看到一部分响应。</strong></p>
+</section>
+<section id="tokens-per-second-tps生成速度" class="level3" data-number="16.3.3">
+<h3 data-number="16.3.3" class="anchored" data-anchor-id="tokens-per-second-tps生成速度"><span class="header-section-number">16.3.3</span> Tokens per Second (TPS)：生成速度</h3>
+<p><strong>TPS（每秒 Token 数）</strong> 是用户感受到的”模型打字速度”。在流式输出中，用户看到 Token 逐个出现，TPS 决定了这些 Token 出现的速率。</p>
+<pre class="text"><code>TPS ≈ 1 / t_decode_per_token
+
+示例（7B FP16 on A100）：
+  t_decode_per_token ≈ 15ms
+  TPS ≈ 1 / 0.015 = ~67 Token/s
+
+示例（70B FP16 on A100）：
+  t_decode_per_token ≈ 150ms（70B / 7B × 15ms，比例近似）
+  TPS ≈ 1 / 0.15 = ~7 Token/s
+
+示例（7B INT4 on RTX 4090）：
+  t_decode_per_token ≈ 7B × 0.5B / 1000GB/s ≈ 3.5ms
+  TPS ≈ 1 / 0.0035 = ~285 Token/s</code></pre>
+<p><strong>TPS 的关键属性</strong>：</p>
+<ol type="1">
+<li><p><strong>TPS 由硬件带宽和模型大小决定。</strong> Decode 阶段是 memory-bound 的——模型权重从显存加载到计算单元的速度决定了 TPS 的上限。</p></li>
+<li><p><strong>TPS 几乎不受输入长度影响。</strong> Decode 每步的计算量相同（都是生成下一个 Token），无论输入是 100 Token 还是 10K Token。</p></li>
+<li><p><strong>TPS 受 Batch Size 影响（复杂）。</strong> 当 Batch Size &gt; 1 时，Decode 的计算变为矩阵乘法（multiple tokens × hidden_dim），这在 GPU 上更高效（compute-bound），但每个 Token 的 TPS 会因为共享权重加载而<strong>提高</strong>。这是 Continuous Batching 的核心优势。</p></li>
+<li><p><strong>TPS 是用户体验的关键。</strong> 太快（&gt;200 Token/s）用户跟不上阅读；太慢（&lt;5 Token/s）用户感觉拖沓。<strong>对于交互式应用，10-50 Token/s 是比较舒适的区间。</strong> 对于批量处理，当然越快越好。</p></li>
+</ol>
+</section>
+<section id="throughput系统视角的吞吐" class="level3" data-number="16.3.4">
+<h3 data-number="16.3.4" class="anchored" data-anchor-id="throughput系统视角的吞吐"><span class="header-section-number">16.3.4</span> Throughput：系统视角的吞吐</h3>
+<p><strong>Throughput（吞吐量）</strong> 衡量系统在单位时间内能处理的 Token 数量。</p>
+<pre class="text"><code>Throughput = 总输出 Token 数 / 总时间
+
+通常量化为：
+  Token/s（每秒处理的 Token 数）
+  或 Requests/s（每秒处理的请求数）
+
+计算公式：
+  Throughput (Token/s) = Batch Size × 平均输出 Token 数 / 单 Batch 处理时间</code></pre>
+<p><strong>Throughput 和 TPS 的区别</strong>：</p>
+<p>这个区别是本章最重要的一张表：</p>
+<pre class="text"><code>            单用户视角         系统视角
+指标        TPS               Throughput
+关注        "我"的体验        整体的效率
+计算        1 / decode_time   Total Tokens / Total Time
+受限于      显存带宽           计算能力和 Batching 效率
+对抗延迟    越低越好            可以接受更高延迟以换取更高吞吐
+优化方向    减少排队、量化      增加 Batch Size、提高 GPU 利用率</code></pre>
+<p><strong>Latency 和 Throughput 的本质矛盾</strong>：</p>
+<pre class="text"><code>假设一个 GPU 每 10ms 能处理 1 个 Token：
+
+如果服务 1 个用户：
+  TPS = 100 Token/s
+  Latency = 很爽（无排队）
+  Throughput = 100 Token/s
+
+如果服务 10 个用户（Batch Size = 1，无 Batching）：
+  每个用户的 TPS = 100 Token/s（不变）
+  但用户需要排队：第 10 个用户要等前 9 个处理完
+  Latency = 10× 单用户 Latency
+  Throughput = 100 Token/s（没变！GPU 全在串行处理）
+
+如果服务 10 个用户（Batch Size = 10，理想 Batching）：
+  GPU 10ms 处理 10 个 Token（矩阵乘法更高效）
+  每个用户的 TPS ≈ 100 Token/s（不变或稍降）
+  Throughput = 1000 Token/s（提升 10 倍！）
+  但每个用户需要等 Batch 装满 → TTFT 增加</code></pre>
+<p><strong>Throughput 的优化公式</strong>：</p>
+<pre class="text"><code>Throughput(Batch Size = B) ≈ B × avg_output_tokens / (t_prefill(B) + B × t_decode)
+
+考虑到 GPU 的并行特性：
+  t_prefill(B) ≈ t_prefill(1)（B 个 Prefill 可以并行）
+  t_decode(B) &lt; t_decode(1)（B 个 Decode 共用权重加载，利用率更高）
+
+所以：
+  Throughput(B) &gt; B × Throughput(1)</code></pre>
+<p><strong>Throughput 的边际收益递减</strong>：</p>
+<pre class="text"><code>Batch Size = 1:   Throughput = 100 Token/s  GPU Util = 10%
+Batch Size = 4:   Throughput = 450 Token/s  GPU Util = 40%
+Batch Size = 16:  Throughput = 1400 Token/s GPU Util = 75%
+Batch Size = 64:  Throughput = 2400 Token/s GPU Util = 90%
+Batch Size = 256: Throughput = 2800 Token/s GPU Util = 95%</code></pre>
+<p>当 Batch Size 增加时，Throughput 提升逐渐放缓。原因：GPU 计算资源接近饱和，继续增加 Batch 不能进一步提高计算效率，反而增加了显存压力（KV Cache 也随之扩大）。</p>
+</section>
+<section id="batch用户和系统之间的桥梁" class="level3" data-number="16.3.5">
+<h3 data-number="16.3.5" class="anchored" data-anchor-id="batch用户和系统之间的桥梁"><span class="header-section-number">16.3.5</span> Batch：用户和系统之间的桥梁</h3>
+<p><strong>Batch（批处理）</strong> 是把多个请求打包在一起处理的技术。Batch 是桥梁，也是矛盾的源头。</p>
+<section id="为什么需要-batch" class="level4" data-number="16.3.5.1">
+<h4 data-number="16.3.5.1" class="anchored" data-anchor-id="为什么需要-batch"><span class="header-section-number">16.3.5.1</span> 为什么需要 Batch</h4>
+<p>不 Batch 的处理方式：每个请求<strong>独占</strong> GPU，串行执行。</p>
+<pre class="text"><code>时间轴：
+Req-1: [Prefill][Decode×100] [Done]
+                      ↓
+Req-2:                [Prefill][Decode×200] [Done]
+                                        ↓
+Req-3:                                  [Prefill][Decode×50] [Done]</code></pre>
+<p>GPU 利用率很低——每次只处理一个请求的 Decode，GPU 的计算单元大部分空闲（因为 Decode 是 memory-bound）。</p>
+<p>Batch 的处理方式：多个请求的 Token 拼接在一起，GPU 一次处理更多数据。</p>
+<pre class="text"><code>时间轴：
+[Batch Prefill: Req-1+2+3] [Batch Decode×100: Req-1+2+3] [Done]
+                ↓                              ↓
+          Prefill 共享 GPU          Decode 共享权重加载
+          计算单元利用率高          计算单元利用率也更高</code></pre>
+</section>
+<section id="batch-的两个影响" class="level4" data-number="16.3.5.2">
+<h4 data-number="16.3.5.2" class="anchored" data-anchor-id="batch-的两个影响"><span class="header-section-number">16.3.5.2</span> Batch 的两个影响</h4>
+<p><strong>正面：GPU 利用率提高。</strong> 当 Batch Size 增大时，矩阵乘法的维度变大，GPU 的 Tensor Core 利用率上升。小矩阵乘法（batch=1, hidden_dim=4096）无法充分利用 GPU 的并行能力；大矩阵乘法（batch=64, hidden_dim=4096）可以。</p>
+<p><strong>负面：TTFT 增加 + KV Cache 膨胀。</strong></p>
+<pre class="text"><code>每个请求的 KV Cache 大小 ≈ 上下文长度 × d_model × 每参数精度 × 层数 × 2（K 和 V）
+
+当 Batch Size = B 时：
+  总 KV Cache 显存 = B × 每个请求的 KV Cache
+
+示例（7B 模型，d_model=4096，32 层，FP16，1K 上下文）：
+  每个请求的 KV Cache ≈ 1K × 4096 × 2B × 32 × 2 ≈ 512MB
+  Batch Size = 64 时的 KV Cache = 64 × 512MB = 32GB
+  而 7B 模型权重本身只有 14GB（FP16）</code></pre>
+<p>KV Cache 随 Batch Size 线性增长。当 Batch 太大时（如 &gt;64 个 1K 上下文的请求），KV Cache 可能比模型权重还大——这还没有考虑输入输出长度差异。</p>
+</section>
+<section id="batch-的时机选择" class="level4" data-number="16.3.5.3">
+<h4 data-number="16.3.5.3" class="anchored" data-anchor-id="batch-的时机选择"><span class="header-section-number">16.3.5.3</span> Batch 的时机选择</h4>
+<p>不是所有场景都需要大 Batch：</p>
+<pre class="text"><code>交互式场景（Chat、Code 辅助）：
+  - 请求到达稀疏，无法凑成大 Batch
+  - 对 TTFT 敏感（&lt;500ms 期望）
+  - Batch Size 通常 1-8
+
+离线批量处理（文档总结、批量分析）：
+  - 请求密集到达，可以凑成大 Batch
+  - 对 TTFT 不敏感（几秒的等待可接受）
+  - Batch Size 可以到 64-256
+
+Batch Size 的最大值受限于：
+  1. GPU 显存（模型权重 + KV Cache + 激活值）
+  2. 请求到达率（必须等足够的请求到达）
+  3. 延迟 SLA（Batch 越大，每个请求的 TTFT 越高）</code></pre>
+</section>
+</section>
+<section id="dynamic-batching" class="level3" data-number="16.3.6">
+<h3 data-number="16.3.6" class="anchored" data-anchor-id="dynamic-batching"><span class="header-section-number">16.3.6</span> Dynamic Batching</h3>
+<p><strong>Dynamic Batching（动态批处理）</strong> 是最早的 Batching 策略。它的工作方式：</p>
+<pre class="text"><code>动态 Batching 的流程：
+
+1. 请求进入队列
+2. 等待时间窗口（如 200ms）或请求数量达到上限（如 32）
+3. 把窗口内到达的所有请求打包成一个 Batch
+4. 一次性 Prefill + Decode 所有请求
+5. 完成后返回所有结果
+6. 继续下一个窗口</code></pre>
+<p><strong>特点</strong>：</p>
+<pre class="text"><code>优点：
+  - 实现简单
+  - 确定性行为（固定窗口或固定 Batch Size）
+  - Throughput 提升明显（vs 不 Batch）
+
+缺点：
+  - 所有请求必须等待窗口关闭 → TTFT 至少 = 窗口大小
+  - 窗口内到来晚的请求：等待 &gt; 窗口大小
+  - Batch 中所有请求必须完整处理完才返回 → 长输出的请求拖慢短输出的请求
+  - 不同请求的输入输出长度差异大 → Batch 内的"慢请求"拖慢全组
+
+典型场景：
+  - 请求分布均匀（输出长度差异不大）
+  - 对 TTFT 要求不高（可接受 1-3s 等待）
+  - 适合离线批处理</code></pre>
+<p><strong>核心问题：Batch 中的 straggler（落后者）。</strong></p>
+<pre class="text"><code>一个 Batch 中的 3 个请求：
+  Req-1: Input=1K, Output=50（短输出）
+  Req-2: Input=2K, Output=500（中等输出）
+  Req-3: Input=500, Output=2000（长输出）
+
+处理时间：
+  Prefill：总 Input Token ≈ 3.5K → ~100ms
+  Decode：所有请求必须一起做 2000 步 Decode
+    即使 Req-1 在第 50 步就完成了，也必须等 Req-3 完成
+  结果：
+    Req-1 的 Latency = 2000 × 15ms = 30s（浪费！明明 50 步就能完成）
+    Req-2 的 Latency = 30s（浪费！500 步被拖到 2000 步）
+    Req-3 的 Latency = 30s（正常，2000 步）
+
+GPU 浪费：
+  在第 51-2000 步中，Req-1 已经完成
+  但 GPU 仍然为它分配了 KV Cache 和计算资源
+  → 这些资源没有被释放，浪费了</code></pre>
+<p>这就是 Dynamic Batching 的根本问题：<strong>Batch 中所有请求同生共死。</strong> Continuous Batching 解决了这个问题。</p>
+</section>
+<section id="continuous-batching" class="level3" data-number="16.3.7">
+<h3 data-number="16.3.7" class="anchored" data-anchor-id="continuous-batching"><span class="header-section-number">16.3.7</span> Continuous Batching</h3>
+<p><strong>Continuous Batching（连续批处理）</strong> 是当前推理引擎（vLLM、SGLang、TensorRT-LLM）的核心技术。它不是等一个 Batch 全部完成再处理下一个——而是在每一步 Decode 中动态决定哪些请求继续留在 Batch 中。</p>
+<pre class="text"><code>Continuous Batching 的工作方式：
+
+Step 1: 初始 Batch
+  [Req-A, Req-B, Req-C] → 同时 Prefill + 开始 Decode
+
+Step 2: Req-B 生成 Stop Token（提前完成）
+  [Req-A, Req-C, Req-D(新)] → Req-B 退出，Req-D 加入
+
+Step 3: Req-A 达到 Max Tokens
+  [Req-C, Req-D, Req-E(新)] → Req-A 退出，Req-E 加入
+
+Step 4: Req-C, Req-D 都完成
+  [Req-E, Req-F(新), Req-G(新)] → 继续</code></pre>
+<p><strong>和 Dynamic Batching 的核心区别</strong>：</p>
+<pre class="text"><code>Dynamic Batching：
+  ┌─ Batch 1 ─┐ ┌─ Batch 2 ─┐ ┌─ Batch 3 ─┐
+  │A B C D    │ │E F G H    │ │I J K L    │
+  └───────────┘ └───────────┘ └───────────┘
+        ↑ 同生共死，完了一起走
+
+Continuous Batching：
+  ┌──────────────────────────────────────┐
+  │A B C D E F G H I J K L (动态进出)    │
+  └──────────────────────────────────────┘
+        ↑ 每步 Decode 后都有请求进出</code></pre>
+<p><strong>Continuous Batching 的优势</strong>：</p>
+<pre class="text"><code>1. 消除 straggler 问题：
+   短输出请求完成后立即退出 Batch，释放资源给新请求
+   → 短请求的 Latency ≈ 自己的 Decode 步数 × decode_time
+   → 不被长请求拖累
+
+2. 提高 GPU 利用率：
+   退出的请求立即被新请求填补
+   → GPU 始终在处理尽可能多的请求
+   → 平均 Batch Size 更高
+
+3. 降低 TTFT：
+   不需要等窗口装满
+   → 请求到达后可立即加入下一个 Decode 步
+   → TTFT 从"等待窗口关闭"降为"等待下一个 Decode 步"</code></pre>
+<p><strong>Continuous Batching 的代价</strong>：</p>
+<pre class="text"><code>1. 调度复杂度增加：
+   - 管理请求的生命周期（加入、退出、暂停）
+   - 管理 KV Cache 的分配和释放
+   - 管理不同请求的不同 Prefill/Decode 阶段
+
+2. Prefill 和 Decode 的冲突：
+   - 新请求需要做 Prefill（计算密集型）
+   - 已有请求在做 Decode（带宽密集型）
+   - 两者在同一个 GPU 上竞争资源
+   - 需要精细的调度策略
+
+3. KV Cache 管理复杂化：
+   - KV Cache 的动态分配和释放
+   - 内存碎片化（不同的请求大小不同）
+   - 需要 KV Cache 的内存池管理</code></pre>
+<p><strong>Continuous Batching 的典型调度策略</strong>：</p>
+<pre class="text"><code>策略 1：先做 Decode，再做 Prefill（vLLM 默认）
+  Step 1: Decode all active requests（1 步）
+  Step 2: Prefill new requests（直到显存满或 Batch 上限）
+  Step 3: 回到 Step 1
+
+  → Decode 优先：已有请求的延迟更稳定
+  → 新请求的 Prefill 被延迟 1 步 → TTFT 增加 1 个 decode_time
+
+策略 2：Preempt 优先（SGLang 风格）
+  Step 1: 如果 Prefill 队列非空，先做 Prefill
+  Step 2: 然后做 Decode
+
+  → Prefill 优先：TTFT 更低
+  → Decode 延迟稍微增加
+
+策略 3：混合调度
+  - 在同一个 GPU Stream 中同时执行 Prefill 和 Decode
+  - Prefill 用高优先级（减少 TTFT）
+  - Decode 占满剩余计算资源
+
+  → 实现最复杂，但在高质量推理引擎中效果最好</code></pre>
+<p><strong>Continuous Batching 带来的 Throughput 提升</strong>（实测近似值）：</p>
+<pre class="text"><code>对比 7B FP16 on A100，随机到达的请求流：
+
+         单请求     Dynamic Batch (32)   Continuous Batch
+TPUT:    100 T/s      ~1500 T/s             ~2000-2500 T/s
+TTFT:    50ms         ~500ms                ~100-300ms
+Latency: 如输出长度   同组最慢请求           几乎等于单请求
+GPU Util: ~5-10%     ~60-70%               ~80-90%</code></pre>
+<p>Continuous Batching 并不总是优于 Dynamic Batching。在请求分布非常均匀（所有请求输出长度接近）时，两者的 Throughput 差距不大。但在<strong>真实世界的请求分布</strong>中（短请求占多数，偶尔有长请求），Continuous Batching 的优势极其显著。</p>
+</section>
+<section id="并发请求用户数-并发度" class="level3" data-number="16.3.8">
+<h3 data-number="16.3.8" class="anchored" data-anchor-id="并发请求用户数-并发度"><span class="header-section-number">16.3.8</span> 并发请求：用户数 ≠ 并发度</h3>
+<p><strong>并发请求（Concurrent Requests）</strong> 指系统同时处理的请求数量。这不是”注册用户数”或”DAU”，而是在同一时刻到达推理引擎并处于处理中的请求数。</p>
+<pre class="text"><code>一个具体的场景：
+
+你的产品有 10000 DAU
+平均每天每人 20 次请求
+→ 每日请求量：200,000
+→ 平均每秒请求量（QPS）：~
+
+但"平均 QPS"不能直接决定并发度。
+
+并发度取决于：
+  - 请求到达的分布（有没有突发流量高峰）
+  - 每个请求的处理时间
+
+实际并发度 ≈ QPS × 平均处理时间（Little's Law）
+  假设 QPS = 5，平均处理时间 = 2s
+  实际并发度 ≈ 5 × 2 = 10</code></pre>
+<p><strong>Little’s Law</strong> 是理解并发和延迟关系的基础公式：</p>
+<pre class="text"><code>L = λ × W
+
+L = 系统中请求的平均数量（并发度）
+λ = 请求到达率（QPS）
+W = 每个请求的平均处理时间（Latency）
+
+这意味着：
+  - 如果保持 λ 不变（用户持续请求）
+  - W 增加（每个请求处理更久）
+  - L 必然增加（更多请求堆积在系统中）
+
+或者反过来：
+  - 如果 Latency 不变
+  - 想支持更高的并发（QPS 增加）
+  - 需要更多的并行处理能力（更大的 Batch 或多个 GPU）</code></pre>
+<p><strong>并发度和 Batch 的关系</strong>：</p>
+<pre class="text"><code>并发度低（&lt; 5）：
+  - 请求无法组成大 Batch
+  - GPU 利用率低
+  - 优化方向：减少模型大小、量化，降低单请求延迟
+
+并发度中（5-50）：
+  - 可以组成中等 Batch
+  - GPU 利用率开始提高
+  - Continuous Batching 效果显著
+  - 需要关注 KV Cache 的内存压力
+
+并发度高（&gt; 50）：
+  - 很容易凑成大 Batch（甚至需要控制 Batch 大小）
+  - GPU 利用率接近饱和
+  - 瓶颈从 GPU 计算转移到显存容量（KV Cache）
+  - 需要模型并行（Tensor Parallelism）或多 GPU</code></pre>
+<p><strong>并发度导致的排队延迟</strong>：</p>
+<pre class="text"><code>排队模型（M/M/1 队列简化）：
+
+平均排队延迟 = ρ / (1 - ρ) × T_service
+
+其中 ρ = 利用率 = 到达率 / 处理率
+
+ρ = 0.1（利用率 10%）：排队延迟 ≈ 0.11 × T_service
+ρ = 0.5（利用率 50%）：排队延迟 ≈ 1.0 × T_service
+ρ = 0.8（利用率 80%）：排队延迟 ≈ 4.0 × T_service
+ρ = 0.9（利用率 90%）：排队延迟 ≈ 9.0 × T_service
+ρ = 0.95（利用率 95%）：排队延迟 ≈ 19.0 × T_service
+ρ = 0.99（利用率 99%）：排队延迟 ≈ 99.0 × T_service
+
+关键洞察：利用率超过 80% 后，排队延迟指数级增长。</code></pre>
+<p>这就是为什么生产系统通常把目标利用率定在 70-80%，而不是追求 99%。利用率 99% 意味着每个请求的排队延迟是处理时间的 99 倍——用户体验不可接受。</p>
+</section>
+<section id="cost-per-token" class="level3" data-number="16.3.9">
+<h3 data-number="16.3.9" class="anchored" data-anchor-id="cost-per-token"><span class="header-section-number">16.3.9</span> Cost per Token</h3>
+<p><strong>Cost per Token（每 Token 成本）</strong> 是 LLM 系统的经济指标。它把性能指标（延迟、吞吐）和硬件成本（GPU 租赁、电力）联系起来。</p>
+<section id="云端-api-的成本" class="level4" data-number="16.3.9.1">
+<h4 data-number="16.3.9.1" class="anchored" data-anchor-id="云端-api-的成本"><span class="header-section-number">16.3.9.1</span> 云端 API 的成本</h4>
+<pre class="text"><code>公开 API 的定价（2025 年参考）：
+
+GPT-4o：     $2.50 / 1M 输入 Token  +  $10.00 / 1M 输出 Token
+Claude 3.5 Sonnet： $3.00 / 1M 输入  +  $15.00 / 1M 输出
+DeepSeek-V3： $0.27 / 1M 输入  +  $1.10 / 1M 输出
+Llama 3 70B（Together）： $0.59 / 1M 输入  +  $0.79 / 1M 输出</code></pre>
+<p>如果每天处理 1000 个请求，平均输入 2K Token、输出 500 Token：</p>
+<pre class="text"><code>GPT-4o：
+  每天输入 Token：1000 × 2000 = 2M
+  每天输出 Token：1000 × 500 = 0.5M
+  每天成本：2M × $2.50/1M + 0.5M × $10/1M = $5 + $5 = $10
+  每月成本（30 天）：$300
+
+DeepSeek-V3：
+  每天输入：2M × $0.27/1M = $0.54
+  每天输出：0.5M × $1.10/1M = $0.55
+  每天成本：$1.09
+  每月成本（30 天）：$32.7</code></pre>
+</section>
+<section id="自部署的成本" class="level4" data-number="16.3.9.2">
+<h4 data-number="16.3.9.2" class="anchored" data-anchor-id="自部署的成本"><span class="header-section-number">16.3.9.2</span> 自部署的成本</h4>
+<p>自部署的成本结构不同：</p>
+<pre class="text"><code>硬件成本（一次性）：
+  A100 80GB：~$15,000-20,000（买断）或 ~$3-5/小时（云租赁）
+  H100 80GB：~$30,000-40,000（买断）或 ~$5-10/小时（云租赁）
+  RTX 4090 24GB：~$1,600（买断）
+
+运营成本（每月）：
+  电力：A100 ≈ 400W × 24h × 30days × $0.1/kWh ≈ $29/月
+  运维：取决于团队规模
+  折旧：$20,000 / 36 个月 ≈ $555/月
+
+成本计算（自部署 7B 模型，Continuous Batching）：
+  假设：Throughput = 2000 Token/s（输出）
+  显存带宽利用率：85%
+  每日处理量：2000 × 86400 × 0.85 ≈ 147M Token/天
+
+  单 Token 成本 ≈ (硬件折旧 + 电力 + 运维) / 总 Token
+               ≈ ($555 + $29) / (147M × 30)
+               ≈ $0.00000013 / Token
+               ≈ $0.13 / 1M Token</code></pre>
+<p>这个数字远低于 API 定价（GPT-4o 的 $10/1M 输出）。但这只是<strong>极限情况</strong>——假设 GPU 持续满载运行。现实中利用率通常在 30-70%。</p>
+</section>
+<section id="成本的决定因素" class="level4" data-number="16.3.9.3">
+<h4 data-number="16.3.9.3" class="anchored" data-anchor-id="成本的决定因素"><span class="header-section-number">16.3.9.3</span> 成本的决定因素</h4>
+<pre class="text"><code>Cost per Token 的公式：
+
+Cost per Token = GPU_Cost_per_Hour / Throughput (Token/hour)
+
+要降低每 Token 成本：
+  1. 提高 Throughput（通过 Batching、Improved Kernel、量化）
+  2. 降低 GPU 单位成本（选更便宜的 GPU 型号）
+  3. 提高 GPU 利用率（减少空闲时间）</code></pre>
+<p><strong>Batch Size 对 Cost 的影响</strong>：</p>
+<pre class="text"><code>以 A100 80GB（$5/小时）运行 7B FP16：
+
+Batch = 1:  Throughput ≈ 6,000 Token/分钟
+            Cost = $5 / 360K Token ≈ $13.9/1M Token
+            ← 非常贵，GPU 利用率极低
+
+Batch = 16: Throughput ≈ 80,000 Token/分钟
+            Cost = $5 / 4.8M Token ≈ $1.04/1M Token
+            ← 合理，GPU 利用率提高
+
+Batch = 64: Throughput ≈ 140,000 Token/分钟
+            Cost = $5 / 8.4M Token ≈ $0.60/1M Token
+            ← 几乎最优，GPU 利用率 ~80-90%
+
+注：数字为近似估算，实际值因模型、硬件和引擎实现而异。</code></pre>
+</section>
+</section>
+<section id="gpu-利用率" class="level3" data-number="16.3.10">
+<h3 data-number="16.3.10" class="anchored" data-anchor-id="gpu-利用率"><span class="header-section-number">16.3.10</span> GPU 利用率</h3>
+<p><strong>GPU 利用率（GPU Utilization）</strong> 是衡量 GPU 资源被有效使用的比例。它不是简单的”GPU 在忙”，而是<strong>计算单元（Tensor Core / CUDA Core）被有效使用</strong>的程度。</p>
+<pre class="text"><code>GPU 利用率的两个层面：
+
+1. 时间利用率：
+   GPU 处于工作状态的时间 ÷ 总时间
+   = 1 - 空闲时间 / 总时间
+   如果 GPU 有 30% 的时间什么都不做 → 利用率 70%
+
+2. 计算利用率：
+   实际使用的计算能力 ÷ 峰值计算能力
+   即使 GPU 在"忙"，如果它在处理小矩阵乘法
+   → Tensor Core 利用率可能只有 10-20%</code></pre>
+<p><strong>Decode 阶段的 GPU 利用率问题</strong>：</p>
+<p>这是 LLM 推理的核心痛点和所有 Batching 技术的出发点。</p>
+<pre class="text"><code>Decode 阶段的"矛盾"：
+  计算需求：小（一次加载一个 Token，生成一个 Token）
+  权重体积：大（7B 模型需要加载 14GB 权重）
+  计算 / 数据比：极低
+
+结果：
+  GPU 的 Tensor Core 大部分空闲
+  瓶颈在显存带宽（把权重从 HBM 拉到计算单元）
+  计算利用率只有 5-10%</code></pre>
+<p><strong>Batch 为什么提高利用率</strong>：</p>
+<pre class="text"><code>Batch Size = 1:
+  计算：1 × d_model × hidden_dim（小矩阵乘法）
+  Tensor Core 利用率：~5% → 很多核心空转
+
+Batch Size = 32:
+  计算：32 × d_model × hidden_dim（较大的矩阵乘法）
+  Tensor Core 利用率：~60% → 核心被充分利用
+
+Batch Size = 256:
+  计算：256 × d_model × hidden_dim（大矩阵乘法）
+  Tensor Core 利用率：~90%+ → 接近峰值</code></pre>
+<p><strong>GPU 利用率的目标</strong>：</p>
+<pre class="text"><code>交互式应用：
+  目标利用率：50-70%
+  原因：需要预留余量处理突发流量，避免排队延迟爆炸
+  太低（&lt;30%）：GPU 浪费，每 Token 成本高
+  太高（&gt;90%）：排队延迟不可接受
+
+批量处理：
+  目标利用率：85-95%
+  原因：可以接受排队延迟，追求最低每 Token 成本
+  太低（&lt;70%）：还可以进一步提高 Batch Size
+  太高（&gt;95%）：可能有隐性的瓶颈未被发现</code></pre>
+</section>
+<section id="核心矛盾四者权衡" class="level3" data-number="16.3.11">
+<h3 data-number="16.3.11" class="anchored" data-anchor-id="核心矛盾四者权衡"><span class="header-section-number">16.3.11</span> 核心矛盾：四者权衡</h3>
+<p>这是本章最核心的洞察——低延迟、高吞吐、低成本、高并发，这四者不能同时达到最优：</p>
+<pre class="text"><code>低延迟 ←→ 高吞吐
+（冲突）  （冲突）
+低成本 ←→ 高并发</code></pre>
+<p>具体关系：</p>
+<pre class="text"><code>低延迟 vs 高吞吐：
+  - 低延迟要求小 Batch、无排队
+  - 高吞吐要求大 Batch、高 GPU 利用率
+  - 两者的 Batch Size 偏好在两端
+
+低延迟 vs 低成本：
+  - 低延迟需要更强的硬件（更快 GPU、独占设备）
+  - 低成本需要高利用率、大 Batch
+  - 优化低成本通常牺牲延迟
+
+高吞吐 vs 高并发：
+  - 高吞吐需要足够的并行度（大 Batch）
+  - 高并发意味着更多请求在系统中
+  - 当并发太高 → 排队延迟增长 → 系统"看上去"吞吐下降
+
+低成本 vs 高并发：
+  - 低成本用少数 GPU 处理更多请求
+  - 高并发需要更多 GPU 或更大 Batch
+  - 两者在 GPU 数量上矛盾</code></pre>
+<p><strong>四个场景的四维取舍</strong>：</p>
+<pre class="text"><code>场景一：在线 Chat（如 ChatGPT）
+  目标：低延迟 + 高并发
+  牺牲：低成本（API 成本较高）
+  策略：小 Batch（1-8），流式输出，高效推理引擎
+  典型：GPT-4o API
+
+场景二：离线批处理（如文档批量总结）
+  目标：高吞吐 + 低成本
+  牺牲：低延迟（几分钟的等待可接受）
+  策略：大 Batch（64-256），量化模型，连续批处理
+  典型：自部署 7B INT4，持续处理队列
+
+场景三：实时 Agent（如代码自动补全）
+  目标：极低延迟（&lt;200ms TTFT）+ 高并发
+  牺牲：低成本（必须用足够强的硬件）
+  策略：小模型（3-8B），FP16/INT8，独占 GPU
+  典型：GitHub Copilot 的本地模型
+
+场景四：高吞吐 API 服务（如 AI 翻译）
+  目标：高吞吐 + 低延迟（平衡）
+  牺牲：需要足够 GPU 数量
+  策略：多 GPU 负载均衡，Continuous Batching
+  典型：自部署多卡，每个 GPU 服务 20-30 并发</code></pre>
+<p><strong>四维取舍不是固定不变的</strong>——技术进步（更快的 GPU、更好的推理引擎、更有效的量化）可以把”不可能三角”变成”可能椭圆”。但<strong>在给定硬件和模型的情况下，四个维度的权衡是硬约束</strong>。</p>
+<pre class="text"><code>系统的"效率边界"：
+
+GPU 利用率
+    ↑
+  100% ┼───────────────────────── 最优效率边界
+       │                      ╱
+   80% ┼─────────────────╱────
+       │              ╱
+   50% ┼─────────╱──────────────
+       │       ╱
+   20% ┼──╱────────────────────
+       │  ╱
+    0% ┼╱───────────────────────→ Batch Size
+       0   16   32   48   64   80
+
+在这个边界左侧：效率上升快（Batch 增加 → 利用率大幅提升）
+在这个边界右侧：效率上升慢（接近饱和，再增加 Batch 收益很小）
+最优操作点：Batch Size 在拐点附近（通常在 16-64 之间）</code></pre>
+</section>
+</section>
+<section id="案例ai-代码审查的延迟吞吐分析" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="案例ai-代码审查的延迟吞吐分析"><span class="header-section-number">16.4</span> 案例：AI 代码审查的延迟/吞吐分析</h2>
+<p>现在是 AI 代码审查系统在本章的出场。这次我们不是讨论上下文管理——而是分析它的延迟和吞吐特征，找到瓶颈和优化方向。</p>
+<section id="场景" class="level3" data-number="16.4.1">
+<h3 data-number="16.4.1" class="anchored" data-anchor-id="场景"><span class="header-section-number">16.4.1</span> 场景</h3>
+<pre class="text"><code>代码审查工具，为 500 人团队服务
+
+典型请求分布：
+  80% 变更 &lt; 100 行（短 PR）
+  15% 变更 100-500 行（中等 PR）
+  5% 变更 &gt; 500 行（长 PR）
+
+模型：Llama 3 8B FP16（自部署 on A100）
+平均输入长度：2K Token（代码 + 上下文）
+平均输出长度：200 Token（审查意见）
+
+并发模式：工作时间持续有请求，QPS 约 5-15</code></pre>
+</section>
+<section id="第一步计算单请求的延迟分布" class="level3" data-number="16.4.2">
+<h3 data-number="16.4.2" class="anchored" data-anchor-id="第一步计算单请求的延迟分布"><span class="header-section-number">16.4.2</span> 第一步：计算单请求的延迟分布</h3>
+<pre class="text"><code>模型：Llama 3 8B FP16 on A100（显存带宽 935GB/s）
+每步 Decode 时间 ≈ 8B × 2B / 935GB/s ≈ 17ms
+Prefill 时间（2K 输入）≈ 100ms（因并行计算）
+
+延迟分布：
+  短 PR（80%）：Input=1K, Output=100
+    TTFT ≈ 50ms（Prefill）+ 0（排队）= 50ms
+    Decode = 100 × 17ms = 1.7s
+    Latency ≈ 1.75s
+    用户体验：好（&lt;2s 完成审查）
+
+  中等 PR（15%）：Input=2K, Output=300
+    TTFT ≈ 100ms
+    Decode = 300 × 17ms = 5.1s
+    Latency ≈ 5.2s
+    用户体验：可接受（但希望更快）
+
+  长 PR（5%）：Input=4K, Output=800
+    TTFT ≈ 200ms
+    Decode = 800 × 17ms = 13.6s
+    Latency ≈ 13.8s
+    用户体验：需要等待（但不太频繁）</code></pre>
+<p>看起来不错，单个请求的延迟在可接受范围内。但<strong>这是无并发的情况。</strong></p>
+</section>
+<section id="第二步分析并发下的排队和延迟" class="level3" data-number="16.4.3">
+<h3 data-number="16.4.3" class="anchored" data-anchor-id="第二步分析并发下的排队和延迟"><span class="header-section-number">16.4.3</span> 第二步：分析并发下的排队和延迟</h3>
+<pre class="text"><code>当前 QPS = 10（中等负载）
+Mean Latency ≈ 3s（加权平均）
+
+使用 Little's Law：
+  并发请求数 L = λ × W = 10 × 3 = 30
+  → 平均 30 个请求在排队或处理中
+
+如果使用 Dynamic Batching（Batch Size = 16）：
+  Batch 装满时间 = 16 / 10 = 1.6s
+  Batch 处理时间 = Prefill(平均 2K×16=32K) + Decode(平均 200×16=3.2K 步)
+                 ≈ 800ms + 3.2K × 17ms = 55.2s
+  每个请求的 Latency ≈ 1.6s(等Batch) + 55.2s(处理) → 57s ❌
+
+  问题出在哪？——不同请求的输出长度差异巨大！
+  长 PR（800 Token）拖累了所有短 PR（100 Token）
+  Batch 中的 straggler 问题
+
+如果使用 Continuous Batching（vLLM）：
+  每步 Decode ≈ 17ms（共享权重加载）
+  每个请求的 Latency ≈ 自己的 Decode 步数 × decode_time
+  短 PR：100 × 17ms = 1.7s ✅
+  长 PR：800 × 17ms = 13.6s ✅
+  排队时间：请求到达后等 1-2 步 Decode ≈ 17-34ms
+  TTFT ≈ 100ms + 34ms ≈ 134ms ✅
+
+  Throughput: Batch Size 动态维持在 ~20-30
+    每步输出 Token = 20-30
+    TPS = 20-30 / 17ms ≈ 1176-1765 Token/s
+    GPU 利用率 ≈ 70-85%</code></pre>
+<p>Continuous Batching 在这里优势显著。短 PR 不再被长 PR 拖累，用户体验大幅改善。</p>
+</section>
+<section id="第三步瓶颈分析" class="level3" data-number="16.4.4">
+<h3 data-number="16.4.4" class="anchored" data-anchor-id="第三步瓶颈分析"><span class="header-section-number">16.4.4</span> 第三步：瓶颈分析</h3>
+<pre class="text"><code>瓶颈 1：长 PR 的 Decode 延迟
+  800 步 Decode × 17ms = 13.6s 是硬性上限
+  用户等待接近 14s——对于交互式代码审查太慢了
+  优化方向：
+    a) 量化到 INT8（降低每步 Decode 到 ~8.5ms → 800 步 = 6.8s）
+    b) 限制单个 PR 的审查 Token 数（例如 max_output=400，分多轮）
+    c) 长 PR 降级为异步审查（提交后后台处理，邮件通知）
+
+瓶颈 2：高并发下的 TTFT
+  当 QPS 飙升到 30+（代码发布前的高峰）：
+    排队时间从 34ms 增长到 500ms+
+    TTFT 从 134ms 增长到 600ms+
+  优化方向：
+    a) 引入优先级队列（短 PR 优先处理）
+    b) 预留 30% 的 GPU 余量（降低利用率 → 减少排队）
+    c) 负载均衡到多个 GPU
+
+瓶颈 3：Batch Size 大时的 KV Cache 压力
+  并发 30 个请求，平均上下文 2K Token：
+    每个请求 KV Cache ≈ 2K × 4096 × 2B × 32 × 2 ≈ 1GB
+    30 个请求的 KV Cache ≈ 30GB
+    模型权重（8B FP16）≈ 16GB
+    总显存 ≈ 30GB + 16GB + 5GB（预留）≈ 51GB
+    A100 80GB 够用，但如果并发增加到 60 → 超显存
+  优化方向：
+    a) KV Cache 量化（INT8 或 FP8 降低 KV Cache 体积）
+    b) 请求排队限制最大并发数
+    c) 使用 PagedAttention（vLLM）减少碎片</code></pre>
+</section>
+<section id="第四步优化方案对比" class="level3" data-number="16.4.5">
+<h3 data-number="16.4.5" class="anchored" data-anchor-id="第四步优化方案对比"><span class="header-section-number">16.4.5</span> 第四步：优化方案对比</h3>
+<pre class="text"><code>方案 A：保持现状（Continuous Batching on A100）
+  Latency（短PR/中PR/长PR）：1.7s / 5.2s / 13.8s
+  P95 Latency：~12s（长 PR 导致）
+  GPU 利用率：~75%
+  成本：$5/小时（A100 云租赁）→ 月 $3,600
+
+方案 B：量化到 INT8 + Continuous Batching
+  Latency（短/中/长）：0.9s / 2.6s / 6.9s
+  优化来源：每步 Decode 减半（17ms → 8.5ms）
+  质量影响：~1-2% 的审查质量下降（可接受）
+  GPU 利用率：~70%（更快的 Decode → 同样时间内更少的请求堆积）
+  成本：$5/小时 → 月 $3,600（相同 GPU）
+  优势：用户体验显著提升（P95 从 12s 降到 6s）
+
+方案 C：INT8 + 短 PR 优先调度
+  Latency（短/中/长）：0.5s / 3.0s / 10s
+  优化来源：短 PR 插队优先处理
+  代价：长 PR 延迟增加（被短 PR 插队）
+  P50 Latency：大幅改善（影响 80% 的用户体验）
+  P95 Latency：略改善（长 PR 用户被牺牲）
+  适用场景：大部分用户是短 PR，损失小部分用户的体验换取整体改善
+
+方案 D：2 × A100 负载均衡
+  Latency（短/中/长）：0.9s / 2.6s / 6.9s
+  并发能力：翻倍（QPS 从 10 提升到 20+）
+  GPU 利用率：~50%（有更多余量）
+  排队时间：接近 0
+  P95 Latency：从 12s 降到 6s（同量化效果）
+  成本：$10/小时 → 月 $7,200（翻倍）
+  优势：吞吐量大，延迟低，余量大
+  劣势：成本翻倍
+
+推荐方案（基于该 500 人团队的情况）：
+  Benchmark 量化后的审查质量
+  如果质量下降在可接受范围内 → 方案 B（成本不变，延迟减半）
+  如果质量下降不可接受 → 方案 A 改进调度 + 余量管理
+  如果预算允许 → 方案 D（双卡，成本和可靠性都可以）</code></pre>
+</section>
+</section>
+<section id="小结" class="level2" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">16.5</span> 小结</h2>
+<p>本章的核心是这一句话：<strong>单用户体验和系统吞吐不是一回事，它们之间的桥梁和矛盾点都在 Batching。</strong></p>
+<section id="关键概念" class="level3" data-number="16.5.1">
+<h3 data-number="16.5.1" class="anchored" data-anchor-id="关键概念"><span class="header-section-number">16.5.1</span> 关键概念</h3>
+<pre class="text"><code>单用户指标（关注个人体验）：
+  - Latency：端到端延迟，决定用户等待多长时间
+  - TTFT：首 Token 延迟，决定用户何时开始看到响应
+  - TPS：生成速度，决定用户的"阅读节奏"
+
+系统指标（关注整体效率）：
+  - Throughput：单位时间处理的总 Token 数
+  - Cost per Token：每 Token 的经济成本
+  - GPU 利用率：计算资源的有效使用程度</code></pre>
+</section>
+<section id="batching-的演化" class="level3" data-number="16.5.2">
+<h3 data-number="16.5.2" class="anchored" data-anchor-id="batching-的演化"><span class="header-section-number">16.5.2</span> Batching 的演化</h3>
+<pre class="text"><code>不 Batch → Dynamic Batching → Continuous Batching
+  ↓            ↓                  ↓
+串行处理      等窗口装满         动态进出
+利用率低      有 straggler       利用率高
+无等待        窗口等待           几乎无等待
+            实现简单           实现复杂</code></pre>
+</section>
+<section id="核心权衡" class="level3" data-number="16.5.3">
+<h3 data-number="16.5.3" class="anchored" data-anchor-id="核心权衡"><span class="header-section-number">16.5.3</span> 核心权衡</h3>
+<pre class="text"><code>所有优化决策都围绕 4 个维度的取舍：
+
+低延迟 ↔ 高吞吐（Batch Size 的对立方向）
+低成本 ↔ 高并发（GPU 数量的对立方向）
+
+最佳操作点取决于场景：
+  交互式：1-8 Batch，50-70% 利用率
+  批量式：64-256 Batch，85-95% 利用率</code></pre>
+</section>
+<section id="连接-ch-16inference-engine" class="level3" data-number="16.5.4">
+<h3 data-number="16.5.4" class="anchored" data-anchor-id="连接-ch-16inference-engine"><span class="header-section-number">16.5.4</span> 连接 Ch 16：Inference Engine</h3>
+<p>本章讲了 Batching 的”为什么”和”是什么”——为什么需要 Batch，不同 Batching 策略的区别，Batch 如何影响延迟、吞吐和成本。</p>
+<p>第 16 章打开推理引擎的黑盒，讲 Batching 的”怎么做”：</p>
+<pre class="text"><code>第 15 章（本章）：Batching 的概念和取舍
+  ↓ 这些问题在推理引擎中如何实现？
+第 16 章：Inference Engine
+  - Request Scheduling：怎么把请求排入 Batch
+  - Memory Management：怎么分配和释放 KV Cache
+  - KV Cache Management：PagedAttention 如何减少碎片
+  - Continuous Batching：引擎如何管理请求的生命周期
+  - Token Streaming：怎么实现流式输出
+  - Serving API：怎么提供 OpenAI 兼容的 API</code></pre>
+<pre class="text"><code>两章的边界清晰：
+
+本章说："Continuous Batching 比 Dynamic Batching 好，因为它消除了 straggler。"
+
+第 16 章说："vLLM 用 PagedAttention 和 Block Manager 实现了 Continuous Batching。
+   具体来说，每个请求的 KV Cache 被分割成固定大小的 Block，
+   Req 完成时直接回收其 Block，新 Req 到来时分配空闲 Block。"
+
+本章说："Batch Size 增加时 Throughput 增加，但显存压力增加。"
+
+第 16 章说："推理引擎用 Memory Pool 管理显存，用 Memory Prefetch 减少碎片。
+   Batch Size 的上限由 '模型权重 + 所有请求 KV Cache + 激活值' 的显存总和决定。
+   当显存不足时，引擎做 Swapping 或 Preemption（把请求的 KV Cache 换出到 CPU 内存）。"</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">16.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 计算你的系统的延迟分布</strong></p>
+<pre class="text"><code>为你的典型场景填写：
+
+模型：______  硬件：______
+平均输入 Token：______  平均输出 Token：______
+
+计算：
+  每步 Decode 时间 = 模型参数 × 精度字节 / 显存带宽
+  = ______ × ______ / ______ = ______ ms
+
+  Prefill 时间(平均输入) ≈ ______ ms
+  Decode 时间 = ______ Token × ______ ms = ______ ms
+  单用户 Latency ≈ ______ ms</code></pre>
+<p><strong>2. 估算你的系统的吞吐上限</strong></p>
+<pre class="text"><code>在当前硬件下（单 GPU）：
+
+最大 Throughput (Token/s) ≈ 显存带宽 × 利用率系数 / (每 Token 加载的权重字节)
+  ≈ ______ GB/s × 0.8 / (______ B) ≈ ______ Token/s
+
+如果需要支持 ______ 个请求/秒，每个请求平均 ______ Token：
+  需要的 Throughput = ______ Token/s
+  需要的 GPU 数量 = ______ GPU
+
+LLaMA 3 8B:  0.8 × 935GB/s / 16GB = 46.75 batches/s → 计算具体 Token/s
+    但这是"每步批处理"的概念，实际计算更复杂。</code></pre>
+<p><strong>3. 判断当前系统的瓶颈</strong></p>
+<pre class="text"><code>瓶颈检查清单：
+
+① 高延迟 + 低 GPU 利用率
+  → 问题：Batch Size 太小，GPU 空转
+  → 方向：增大 Batch Size 或实施 Continuous Batching
+
+② 高延迟 + 高 GPU 利用率
+  → 问题：GPU 过载，排队严重
+  → 方向：增加 GPU 数量，或限制并发，或减少模型大小
+
+③ 低延迟 + 低 GPU 利用率（少数请求）
+  → 问题：成本太高，每 Token 成本过大
+  → 方向：把多个服务的请求路由到同一 GPU，共享资源
+
+④ 低延迟 + 低 GPU 利用率（持续）
+  → 问题：过度配置，硬件浪费
+  → 方向：降级到更便宜的 GPU 或量化模型
+
+⑤ P50 延迟低，P95 延迟极高
+  → 问题：有 straggler（长请求拖累了整体 P95）
+  → 方向：实施 Continuous Batching，或对长请求做超时/降级</code></pre>
+<p><strong>4. 为你的 AI 代码审查系统做延迟/吞吐分析</strong></p>
+<pre class="text"><code>以 15.4 的案例为模板，分析你的系统：
+
+① 请求分布统计：
+   - 典型输入长度分布（P25 / P50 / P75 / P95）
+   - 典型输出长度分布
+   - 日请求量 / 高峰期 QPS
+
+② 单请求延迟计算：
+   - 每 Token Decode 时间
+   - Prefill 时间（按输入长度）
+   - 不同百分位的预期 Latency
+
+③ 并发下的性能评估：
+   - 使用 Little's Law 估算并发请求数
+   - 排对延迟估算（基于目标利用率）
+   - 是否使用 Continuous Batching？效果如何？
+
+④ 瓶颈识别：
+   - 当前最慢的 5% 请求长什么样？
+   - GPU 利用率多少？目标利用率多少？
+   - 瓶颈是计算？显存？还是 IO？
+
+⑤ 优化优先级排序：
+   - 哪些优化可以在不增加成本的情况下提升用户体验？
+   - 哪些优化值得投入硬件成本？
+   - 列出 3 个最高优先级的优化动作</code></pre>
+<p><strong>5. 做四维取舍决策</strong></p>
+<pre class="text"><code>为你的系统定位：
+
+当前状态：
+  延迟：____（快/中/慢）  吞吐：____（高/中/低）
+  成本：____（高/中/低）  并发：____（高/中/低）
+
+目标状态（下一季度）：
+  延迟：____  吞吐：____
+  成本：____  并发：____
+
+优化方向（最多选 2 个优先方向）：
+  □ 降低延迟：_____（量化 / 小模型 / 更快的硬件 / 减少 Batch）
+  □ 提高吞吐：_____（增大 Batch / 模型并行 / 优化 Kernel）
+  □ 降低成本：_____（量化 / 更便宜的 GPU / 提高利用率 / 换 API）
+  □ 提高并发：_____（增加 GPU / 更好的调度 / 异步处理）
+
+为什么要限制为 2 个方向？
+  因为试图同时优化 4 个维度会导致在每个维度都达不到最优。
+  清晰的取舍好过含糊的"全都要"。</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-14-prefill-decode-kvcache.html" class="pagination-link" aria-label="Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-16-inference-engine.html" class="pagination-link" aria-label="Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

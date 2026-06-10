@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-06-agent-basics.html" rel="next">
+<link href="./chapter-04-task-modeling.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-05-workflow.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">6.1</span> 本章问题</a></li>
+  <li><a href="#背景从任务到执行方式" id="toc-背景从任务到执行方式" class="nav-link" data-scroll-target="#背景从任务到执行方式"><span class="header-section-number">6.2</span> 背景：从任务到执行方式</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">6.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#workflow-的基本概念" id="toc-workflow-的基本概念" class="nav-link" data-scroll-target="#workflow-的基本概念"><span class="header-section-number">6.3.1</span> Workflow 的基本概念</a></li>
+  <li><a href="#三种结构pipelinedag状态机" id="toc-三种结构pipelinedag状态机" class="nav-link" data-scroll-target="#三种结构pipelinedag状态机"><span class="header-section-number">6.3.2</span> 三种结构：Pipeline、DAG、状态机</a></li>
+  <li><a href="#workflow-的核心设计要素" id="toc-workflow-的核心设计要素" class="nav-link" data-scroll-target="#workflow-的核心设计要素"><span class="header-section-number">6.3.3</span> Workflow 的核心设计要素</a></li>
+  <li><a href="#workflow-vs-agent选择框架" id="toc-workflow-vs-agent选择框架" class="nav-link" data-scroll-target="#workflow-vs-agent选择框架"><span class="header-section-number">6.3.4</span> Workflow vs Agent：选择框架</a></li>
+  <li><a href="#什么时候不要过度-agent-化" id="toc-什么时候不要过度-agent-化" class="nav-link" data-scroll-target="#什么时候不要过度-agent-化"><span class="header-section-number">6.3.5</span> 什么时候不要过度 Agent 化</a></li>
+  </ul></li>
+  <li><a href="#例子与实践ai-代码审查-workflow-完整设计" id="toc-例子与实践ai-代码审查-workflow-完整设计" class="nav-link" data-scroll-target="#例子与实践ai-代码审查-workflow-完整设计"><span class="header-section-number">6.4</span> 例子与实践：AI 代码审查 Workflow 完整设计</a>
+  <ul class="collapse">
+  <li><a href="#场景回顾" id="toc-场景回顾" class="nav-link" data-scroll-target="#场景回顾"><span class="header-section-number">6.4.1</span> 场景回顾</a></li>
+  <li><a href="#workflow-设计概览" id="toc-workflow-设计概览" class="nav-link" data-scroll-target="#workflow-设计概览"><span class="header-section-number">6.4.2</span> Workflow 设计概览</a></li>
+  <li><a href="#step-1fetchcontext获取上下文" id="toc-step-1fetchcontext获取上下文" class="nav-link" data-scroll-target="#step-1fetchcontext获取上下文"><span class="header-section-number">6.4.3</span> Step 1：FetchContext（获取上下文）</a></li>
+  <li><a href="#step-2staticanalysis并行静态分析" id="toc-step-2staticanalysis并行静态分析" class="nav-link" data-scroll-target="#step-2staticanalysis并行静态分析"><span class="header-section-number">6.4.4</span> Step 2：StaticAnalysis（并行静态分析）</a></li>
+  <li><a href="#step-3evaluatescope条件分支" id="toc-step-3evaluatescope条件分支" class="nav-link" data-scroll-target="#step-3evaluatescope条件分支"><span class="header-section-number">6.4.5</span> Step 3：EvaluateScope（条件分支）</a></li>
+  <li><a href="#step-4llmreview模型审查" id="toc-step-4llmreview模型审查" class="nav-link" data-scroll-target="#step-4llmreview模型审查"><span class="header-section-number">6.4.6</span> Step 4：LLMReview（模型审查）</a></li>
+  <li><a href="#step-5postprocess后处理" id="toc-step-5postprocess后处理" class="nav-link" data-scroll-target="#step-5postprocess后处理"><span class="header-section-number">6.4.7</span> Step 5：PostProcess（后处理）</a></li>
+  <li><a href="#完整执行路径示例" id="toc-完整执行路径示例" class="nav-link" data-scroll-target="#完整执行路径示例"><span class="header-section-number">6.4.8</span> 完整执行路径示例</a></li>
+  <li><a href="#降级场景" id="toc-降级场景" class="nav-link" data-scroll-target="#降级场景"><span class="header-section-number">6.4.9</span> 降级场景</a></li>
+  <li><a href="#这个例子的关键启示" id="toc-这个例子的关键启示" class="nav-link" data-scroll-target="#这个例子的关键启示"><span class="header-section-number">6.4.10</span> 这个例子的关键启示</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">6.5</span> 小结</a></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">6.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-05-workflow.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">6.1</span> 本章问题</h2>
+<p>2024 年，整个行业陷入了”Agent 狂热”——每个团队都在搭建 Agent，每个 Demo 都叫 Agent，每个框架都叫 Agent Framework。在这种氛围下，一个很容易被忽略的事实是：<strong>绝大多数生产级的 LLM 系统，核心运行逻辑是 Workflow，不是 Agent</strong>。</p>
+<p>代码审查是 Workflow（获取 diff → 运行 lint → 模型审查 → 输出报告）。RAG 是 Workflow（检索 → 重排序 → 上下文组装 → 生成回答）。文档处理流水线是 Workflow。客户工单分类是 Workflow。内容审核流水线是 Workflow。</p>
+<p>这些系统看起来都”用”了模型，但它们之所以可靠、可预测、可调试，不是因为模型本身够强，而是因为 <strong>Workflow 提供了可预测的执行路径</strong>。</p>
+<p>本章回答一个核心问题：<strong>为什么很多任务不需要 Agent，而只需要 Workflow？</strong></p>
+</section>
+<section id="背景从任务到执行方式" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="背景从任务到执行方式"><span class="header-section-number">6.2</span> 背景：从任务到执行方式</h2>
+<p>第 4 章结束时，一个模糊的用户请求已经被转化为结构化的 Task Schema，并且标明了复杂度等级：</p>
+<pre class="text"><code>Task Schema
+  ├─ complexity: "simple"     → Direct Inference（单次模型调用）
+  ├─ complexity: "multi_step" → Workflow（确定性流程）★ 本章重点
+  └─ complexity: "complex"    → Agent（自主决策循环）→ 第 6 章</code></pre>
+<p>当 Task Layer 判断一个任务为 <code>multi_step</code> 时，它会把任务交给 Workflow Engine。这引出了本章的核心问题：<strong>Workflow 到底是什么？</strong></p>
+<p><strong>从第 2 章的架构视角来看</strong>，Workflow/Agent Layer 位于 Task Layer 之下、Context Layer 之上：</p>
+<pre class="text"><code>Product Layer       → 接收用户请求
+    ↓
+Task Layer          → 定义结构化任务（做什么）★ 第 4 章
+    ↓
+Workflow/Agent Layer → 执行任务（怎么做）★ 本章 &amp; 第 6 章
+  ├─ Workflow：确定性路径，按预定义步骤执行
+  └─ Agent：自主决策，根据状态选择下一步
+    ↓
+Context Layer       → 构造模型输入</code></pre>
+<p><strong>本章的立场很清晰</strong>：Workflow 是比 Agent 更基础、更常用的系统单元。Agent 不是 Workflow 的替代品，而是 Workflow 在不确定条件下的扩展。大多数多步骤任务应该先问”能不能用 Workflow 解决”，只有在 Workflow 不够时才考虑 Agent。</p>
+<p><strong>从第 3 章的请求生命周期来看</strong>，Workflow 对应的是阶段四（Task Routing）到阶段七（Result Processing）之间的执行过程——当任务被路由到 Workflow Engine 后，Engine 按预定义步骤依次执行，每一步可以调用模型、调用工具、或执行逻辑判断。</p>
+</section>
+<section id="核心内容" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">6.3</span> 核心内容</h2>
+<section id="workflow-的基本概念" class="level3" data-number="6.3.1">
+<h3 data-number="6.3.1" class="anchored" data-anchor-id="workflow-的基本概念"><span class="header-section-number">6.3.1</span> Workflow 的基本概念</h3>
+<p><strong>Workflow（工作流）</strong> 是将一个多步骤任务拆分为一系列<strong>确定的、有序的步骤</strong>，每个步骤有明确的输入、处理和输出，步骤之间通过预定义的规则连接和流转。</p>
+<p>听上去就像”写代码”——确实，Workflow 就是把业务流程翻译为可执行的代码。但 Workflow 在 LLM 系统中的特殊性在于：<strong>Workflow 的某些步骤的执行实体是模型（LLM）</strong>，而不是传统代码。这带来了 LLM 系统独有的设计挑战——模型可能出错、可能延迟、可能输出不符合格式。</p>
+<p><strong>Workflow 的核心属性：</strong></p>
+<p><strong>确定性（Deterministic）</strong>：相同的输入，在 Workflow 中一定会走相同的步骤路径（可能因为条件分支走到不同路径，但分支条件是确定的）。这和 Agent 形成鲜明对比——Agent 面对相同输入，可能因为模型采样的随机性而选择不同的行动路径。</p>
+<p><strong>可预测性（Predictable）</strong>：Workflow 执行前，系统的行为就已经明确——每一步做什么、每一步花多少时间、每一步可能出什么错。这让 Workflow 非常适合于<strong>可靠性要求高、行为边界明确</strong>的生产环境。</p>
+<p><strong>可观测性（Observable）</strong>：因为步骤是预定义的，每一步的进出都清晰可记录、可追踪、可调试。一个 Workflow 执行完成后，你清楚地知道每一步花了多久、消耗了多少 Token、是否出错。</p>
+<p><strong>一个简单的例子：</strong></p>
+<pre class="text"><code>Input: PR #42 的代码变更
+
+Workflow:
+  Step 1: GetDiff      → 从 GitHub API 获取 PR 的 git diff
+  Step 2: RunLint      → 对变更文件运行 linter
+  Step 3: LLMReview    → 构造包含 diff + lint 结果的上下文，调用模型
+  Step 4: FormatReport → 把模型输出转为 Markdown 评论
+  Step 5: PostComment  → 通过 GitHub API 发布评论
+
+Output: PR #42 上的代码审查评论</code></pre>
+<p>这个 Workflow 包含 5 个步骤，其中 Step 3 是模型调用，其余步骤是确定性的代码逻辑或 API 调用。整个流程中，执行路径是固定的——不会有”模型突然决定先做 Step 5 再做 Step 2”的情况。</p>
+<p><strong>Executable Step（可执行步骤）</strong>：Workflow 中的每一步，都是一个可执行的单元。它可以是：</p>
+<ul>
+<li><strong>系统步骤（System Step）</strong>：纯代码逻辑，不需要模型参与。如 “从数据库读取数据”、“格式化输出”、“调用外部 API”。</li>
+<li><strong>模型步骤（Model Step）</strong>：需要调用 LLM 完成的操作。如 “分析这段代码是否安全”、“总结这份文档”。</li>
+<li><strong>逻辑步骤（Logic Step）</strong>：条件判断、分支选择、聚合、转换等流程控制。如 “如果 lint 检查通过，跳过模型审查”、“合并多个工具的扫描结果”。</li>
+</ul>
+<p><strong>Workflow 的基本约束</strong>：Workflow 的设计目标是<strong>可预测性</strong>。这意味着：</p>
+<ol type="1">
+<li><strong>步骤顺序是预定义的</strong>——不是模型决定的，是系统设计者决定的</li>
+<li><strong>步骤之间的关系是确定的</strong>——A 完成后执行 B，或 A 完成后根据条件选择 B 或 C</li>
+<li><strong>每个步骤有明确的成功/失败标准</strong>——失败时采取预定义的兜底行为</li>
+<li><strong>整个 Workflow 有超时和终止条件</strong>——不会无限执行下去</li>
+</ol>
+</section>
+<section id="三种结构pipelinedag状态机" class="level3" data-number="6.3.2">
+<h3 data-number="6.3.2" class="anchored" data-anchor-id="三种结构pipelinedag状态机"><span class="header-section-number">6.3.2</span> 三种结构：Pipeline、DAG、状态机</h3>
+<p>Workflow 不止一种形态。根据任务的依赖关系和流程复杂度，Workflow 有三种基本结构。</p>
+<section id="pipeline流水线" class="level4" data-number="6.3.2.1">
+<h4 data-number="6.3.2.1" class="anchored" data-anchor-id="pipeline流水线"><span class="header-section-number">6.3.2.1</span> Pipeline（流水线）</h4>
+<p><strong>定义</strong>：步骤线性排列，前一步的输出是后一步的输入。每一步有固定的顺序，没有分支，没有回退。</p>
+<p><strong>结构</strong>：</p>
+<pre class="text"><code>Input → A → B → C → D → Output</code></pre>
+<p><strong>特点</strong>： - 最简单、最可靠的结构 - 所有步骤必须按顺序执行 - 中间某一步失败会导致整条流水线终止</p>
+<p><strong>适用场景</strong>： - 有明确上下游关系的任务（必须先有 A 的数据才能做 B 的处理） - 不需要条件判断的固定流程</p>
+<p><strong>真实例子</strong>——基础 RAG Workflow：</p>
+<pre class="text"><code>User Question
+    ↓
+Retrieve：从向量数据库检索相关文档（System Step）
+    ↓
+Rerank：对检索结果重新排序（System Step）
+    ↓
+Assemble：组装上下文（System Step）
+    ↓
+Generate：调用模型生成答案（Model Step）
+    ↓
+Output：返回结果</code></pre>
+<p>Pipeline 的优势在于简洁：5 个步骤依次执行，每个步骤只依赖前一步的输出。问题和排查都直接——如果结果不好，检查哪一步出问题了就行。</p>
+<p><strong>伪代码实现</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Pipeline:</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.steps: <span class="bu">list</span>[Step] <span class="op">=</span> []</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add_step(<span class="va">self</span>, step: Step):</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.steps.append(step)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> execute(<span class="va">self</span>, <span class="bu">input</span>: Any) <span class="op">-&gt;</span> Any:</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        context <span class="op">=</span> <span class="bu">input</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> step <span class="kw">in</span> <span class="va">self</span>.steps:</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>            context <span class="op">=</span> <span class="cf">await</span> step.run(context)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> context</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Pipeline 的局限性也很明显：如果任务是”同时做 A 和 B，把结果合起来给 C”，Pipeline 做不到——它只能线性执行。</p>
+</section>
+<section id="dag有向无环图" class="level4" data-number="6.3.2.2">
+<h4 data-number="6.3.2.2" class="anchored" data-anchor-id="dag有向无环图"><span class="header-section-number">6.3.2.2</span> DAG（有向无环图）</h4>
+<p><strong>定义</strong>：步骤之间的依赖关系形成一个有向无环图。一个步骤可以在多个前置步骤完成后开始执行。DAG 支持并行执行、条件分支和结果聚合。</p>
+<p><strong>结构</strong>：</p>
+<pre class="text"><code>        ┌→ B ─┐
+Input → A     E → Output
+        └→ C → D ─┘</code></pre>
+<p>这个例子中： - A 完成后，B 和 C 可以<strong>并行执行</strong> - D 需要等待 C 完成 - E 需要等待 B 和 D 都完成</p>
+<p><strong>特点</strong>： - 支持并行执行，减少总执行时间 - 支持条件分支（根据前一步结果选择走哪个分支） - 依赖关系显式定义，可复杂但不可有环（否则无法终止） - 比 Pipeline 更灵活，但实现复杂度也更高</p>
+<p><strong>适用场景</strong>： - 步骤之间有复杂的依赖关系 - 需要并行执行以缩短延迟 - 需要根据中间结果决定后续路径</p>
+<p><strong>真实例子</strong>——完整代码审查 Workflow：</p>
+<pre class="text"><code>                    ┌→ Lint ─┐
+GetDiff → FileList →┤         ├→ Aggregate → LLMReview → Format → Post
+                    └→ SAST ─┘</code></pre>
+<p>获取 diff 后，系统可以<strong>同时</strong>运行 Lint 和 SAST 扫描，然后等待两个结果都返回后，聚合结果送入模型审查。</p>
+<p><strong>DAG 的关键设计问题</strong>：并行步骤的<strong>同步</strong>——当一个步骤需要等待多个前置步骤完成时，必须有一个”汇聚点”（Join Point），等待所有依赖完成后再继续。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DAGNode:</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, name: <span class="bu">str</span>, runnable: Callable, depends_on: <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">=</span> <span class="va">None</span>):</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.name <span class="op">=</span> name</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.runnable <span class="op">=</span> runnable</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.depends_on <span class="op">=</span> depends_on <span class="kw">or</span> []</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DAG:</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.nodes: <span class="bu">dict</span>[<span class="bu">str</span>, DAGNode] <span class="op">=</span> {}</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.completed: <span class="bu">dict</span>[<span class="bu">str</span>, Any] <span class="op">=</span> {}</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add_node(<span class="va">self</span>, node: DAGNode):</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.nodes[node.name] <span class="op">=</span> node</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> execute(<span class="va">self</span>, <span class="bu">input</span>: Any) <span class="op">-&gt;</span> Any:</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.completed <span class="op">=</span> {}</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 拓扑排序，确定执行顺序</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 并行执行没有依赖的节点</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 等待所有依赖完成后执行下一批</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>        ...</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>DAG 的优势是灵活性和效率，但代价是<strong>执行路径的多样性</strong>——同一个 DAG 在不同条件下可能走不同路径，这增加了测试和调试的复杂度。</p>
+</section>
+<section id="状态机state-machine" class="level4" data-number="6.3.2.3">
+<h4 data-number="6.3.2.3" class="anchored" data-anchor-id="状态机state-machine"><span class="header-section-number">6.3.2.3</span> 状态机（State Machine）</h4>
+<p><strong>定义</strong>：Workflow 的步骤不是固定的序列，而是<strong>状态</strong>和<strong>状态间转移</strong>的集合。系统根据当前状态和触发条件决定下一步做什么。</p>
+<p><strong>结构</strong>：</p>
+<pre class="text"><code>        ┌──────────────┐
+        ↓              │
+  Init → Fetching → Processing → Validating → Done
+                  ↑       │          │
+                  └───────┘          ↓
+                                  Failed</code></pre>
+<p><strong>特点</strong>： - 状态显式定义，转移条件明确 - 支持循环、回退、重试——可以回到之前的状态 - 适合任务步骤不固定、需要根据结果反复执行的场景 - 比 DAG 更灵活，但设计也更复杂</p>
+<p><strong>适用场景</strong>： - 任务执行过程中的路径取决于中间结果 - 需要重试或回退机制（某一步失败后尝试替代方案） - 任务不是线性完成，可能需要反复执行某些步骤</p>
+<p><strong>真实例子</strong>——多轮审查 Workflow 的状态机：</p>
+<pre class="text"><code>状态：Init → FetchData → StaticAnalysis → LLMReview → ReviewOutput
+      → [若发现关键问题] → RequestClarification → WaitForResponse
+      → [收到回应] → ContinueReview → FinalOutput
+
+转移条件：
+  - FetchData → StaticAnalysis（数据获取完成）
+  - StaticAnalysis → LLMReview（静态分析完成）
+  - LLMReview → ReviewOutput（审查完成，无关键问题）
+  - LLMReview → RequestClarification（发现需要澄清的问题）
+  - RequestClarification → WaitForResponse（已发送澄清请求）
+  - WaitForResponse → ContinueReview（收到开发者回应）
+  - WaitForResponse → ReviewOutput（超时未回应，基于现有信息输出）
+  - ContinueReview → FinalOutput（补充审查完成）</code></pre>
+<p>状态机的执行不是”一条直线走到头”，而是状态之间的跳跃。这让它非常适合<strong>需要和人交互或需要等待外部事件</strong>的场景。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StateMachine:</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.states: <span class="bu">dict</span>[<span class="bu">str</span>, State] <span class="op">=</span> {}</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.transitions: <span class="bu">dict</span>[<span class="bu">tuple</span>[<span class="bu">str</span>, Event], <span class="bu">str</span>] <span class="op">=</span> {}</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.current_state: <span class="bu">str</span> <span class="op">=</span> <span class="st">"init"</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add_transition(<span class="va">self</span>, from_state: <span class="bu">str</span>, event: Event, to_state: <span class="bu">str</span>):</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.transitions[(from_state, event)] <span class="op">=</span> to_state</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> handle_event(<span class="va">self</span>, event: Event):</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        key <span class="op">=</span> (<span class="va">self</span>.current_state, event)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> key <span class="kw">in</span> <span class="va">self</span>.transitions:</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>            next_state <span class="op">=</span> <span class="va">self</span>.transitions[key]</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> <span class="va">self</span>.states[next_state].enter(<span class="va">self</span>.context)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>.current_state <span class="op">=</span> next_state</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>三种结构的对比选择</strong>：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 34%">
+<col style="width: 17%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>Pipeline</th>
+<th>DAG</th>
+<th>状态机</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>步骤关系</td>
+<td>线性顺序</td>
+<td>图依赖</td>
+<td>状态转移</td>
+</tr>
+<tr class="even">
+<td>并行能力</td>
+<td>无</td>
+<td>有</td>
+<td>有</td>
+</tr>
+<tr class="odd">
+<td>循环/回退</td>
+<td>不支持</td>
+<td>不支持（无环）</td>
+<td>支持</td>
+</tr>
+<tr class="even">
+<td>实现复杂度</td>
+<td>低</td>
+<td>中</td>
+<td>高</td>
+</tr>
+<tr class="odd">
+<td>可预测性</td>
+<td>最高</td>
+<td>高</td>
+<td>中</td>
+</tr>
+<tr class="even">
+<td>适用场景</td>
+<td>固定顺序流程</td>
+<td>复杂依赖 + 并行</td>
+<td>条件分支 + 循环 + 人机交互</td>
+</tr>
+<tr class="odd">
+<td>代码审查场景</td>
+<td>基础单次审查</td>
+<td>多工具并行审查</td>
+<td>多轮交互式审查</td>
+</tr>
+</tbody>
+</table>
+<p><strong>不是非此即彼</strong>：一个复杂的 Workflow 可以同时包含这三种结构——主体是 DAG，某些路段是 Pipeline，某些节点内部是状态机。</p>
+</section>
+</section>
+<section id="workflow-的核心设计要素" class="level3" data-number="6.3.3">
+<h3 data-number="6.3.3" class="anchored" data-anchor-id="workflow-的核心设计要素"><span class="header-section-number">6.3.3</span> Workflow 的核心设计要素</h3>
+<p>设计一个 Workflow 不只是”把步骤连起来”。生产级的 Workflow 需要考虑六个核心要素。</p>
+<section id="要素一步骤定义step-definition" class="level4" data-number="6.3.3.1">
+<h4 data-number="6.3.3.1" class="anchored" data-anchor-id="要素一步骤定义step-definition"><span class="header-section-number">6.3.3.1</span> 要素一：步骤定义（Step Definition）</h4>
+<p>每个步骤都需要明确以下内容：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StepDefinition:</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    name: <span class="bu">str</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    description: <span class="bu">str</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    input_schema: <span class="bu">dict</span>          <span class="co"># 这个步骤需要什么输入</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    output_schema: <span class="bu">dict</span>         <span class="co"># 这个步骤产出什么输出</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    step_type: StepType         <span class="co"># SYSTEM | MODEL | LOGIC</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    timeout_seconds: <span class="bu">int</span>        <span class="co"># 这个步骤最多执行多久</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    max_retries: <span class="bu">int</span>            <span class="co"># 失败时最多重试几次</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>    fallback: Optional[Callable]  <span class="co"># 失败时的兜底行为</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>    depends_on: <span class="bu">list</span>[<span class="bu">str</span>]       <span class="co"># 依赖哪些前置步骤</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>步骤定义的精确度直接决定了 Workflow 的可靠性。一个模糊的步骤定义（如”分析代码质量”）无法校验输出——你无法判断模型是否”足够分析”。一个精确的步骤定义（如”为每个变更文件输出一个安全风险评分 0-10”）让校验变得可行。</p>
+</section>
+<section id="要素二状态传递state-passing" class="level4" data-number="6.3.3.2">
+<h4 data-number="6.3.3.2" class="anchored" data-anchor-id="要素二状态传递state-passing"><span class="header-section-number">6.3.3.2</span> 要素二：状态传递（State Passing）</h4>
+<p>Workflow 中的每一步都需要访问和修改”Workflow 状态”。状态传递有三种模式：</p>
+<p><strong>全局上下文（Global Context）</strong>：所有步骤共享一个上下文对象，每一步可以读取和写入。这是最常用的模式。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> WorkflowContext:</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, task: TaskSchema):</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.task <span class="op">=</span> task</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.results: <span class="bu">dict</span>[<span class="bu">str</span>, Any] <span class="op">=</span> {}    <span class="co"># 每个步骤的输出</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.errors: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="pp">Exception</span>] <span class="op">=</span> {}  <span class="co"># 记录错误</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.metadata: <span class="bu">dict</span> <span class="op">=</span> {</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"start_time"</span>: time.time(),</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"total_tokens"</span>: <span class="dv">0</span>,</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"total_cost"</span>: <span class="fl">0.0</span>,</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.shared: <span class="bu">dict</span>[<span class="bu">str</span>, Any] <span class="op">=</span> {}     <span class="co"># 步骤间共享数据</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>全局上下文的优点：实现简单，任何步骤都可以访问任何数据。缺点：步骤间的依赖不显式——Step B 可能隐式依赖 Step A 写入的某个字段，但从步骤定义上看不出来。</p>
+<p><strong>显式数据流（Explicit Data Flow）</strong>：每个步骤只能访问它的直接依赖步骤的输出。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> execute_step(<span class="va">self</span>, step: Step, context: WorkflowContext):</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 只传入步骤显式依赖的输入</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    step_input <span class="op">=</span> {</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>        dep: context.results[dep]</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> dep <span class="kw">in</span> step.depends_on</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    output <span class="op">=</span> <span class="cf">await</span> step.runnable(step_input)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    context.results[step.name] <span class="op">=</span> output</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>需要 Step D 的数据，但 Step D 不是你的直接依赖？不行——强制显式声明依赖关系。这增加了一点编写代码的负担，但大幅提升了可维护性。</p>
+<p><strong>文件/数据库持久化（File/DB Persistence）</strong>：对于长时间运行的 Workflow（小时级），状态需要持久化到数据库，以防系统重启或崩溃时丢失进度。</p>
+<p>状态传递的选择取决于 Workflow 的复杂度：3-5 步的简单 Workflow 用全局上下文就够了；20+ 步的复杂 Workflow 建议用显式数据流来保持可维护性；长时间运行的 Workflow 必须做状态持久化。</p>
+</section>
+<section id="要素三条件分支conditional-branching" class="level4" data-number="6.3.3.3">
+<h4 data-number="6.3.3.3" class="anchored" data-anchor-id="要素三条件分支conditional-branching"><span class="header-section-number">6.3.3.3</span> 要素三：条件分支（Conditional Branching）</h4>
+<p>不是所有步骤每次都会执行。Workflow 需要根据前置步骤的结果决定下一步走哪条路径。</p>
+<p><strong>条件分支的三种模式：</strong></p>
+<p><strong>值分支（Value Switch）</strong>：根据某个条件值走不同路径。</p>
+<pre class="text"><code>SAST 扫描结果：
+  ├─ 发现 Critical 漏洞 → Step: 阻塞 PR，通知安全团队
+  ├─ 发现 Warning       → Step: 添加到审查报告
+  └─ 无问题             → Step: 跳过模型审查（直接通过）</code></pre>
+<p><strong>阈值分支（Threshold Branch）</strong>：根据连续值是否超过阈值。</p>
+<pre class="text"><code>代码变更行数：
+  ├─ &lt; 50 行   → Step: 快路径（小模型审查）
+  ├─ 50-500 行 → Step: 标准路径（完整 Workflow）
+  └─ &gt; 500 行  → Step: 长路径（分片审查 + 合并结果）</code></pre>
+<p><strong>异常分支（Exception Branch）</strong>：步骤执行失败时的分支。</p>
+<pre class="text"><code>Git diff 获取：
+  ├─ 成功 → 继续正常流程
+  └─ 失败 → Step: 降级——输入代码片段，要求用户补充</code></pre>
+</section>
+<section id="要素四错误处理error-handling" class="level4" data-number="6.3.3.4">
+<h4 data-number="6.3.3.4" class="anchored" data-anchor-id="要素四错误处理error-handling"><span class="header-section-number">6.3.3.4</span> 要素四：错误处理（Error Handling）</h4>
+<p>LLM 系统的错误来源比传统系统更多——模型返回格式错误、Token 超限、工具调用失败、模型超时不可用等。Workflow 的每个步骤都应该有明确的错误处理策略。</p>
+<p><strong>错误分类</strong>：</p>
+<pre class="text"><code>可重试错误（Retriable Error）：
+  - 模型超时（临时负载高）
+  - 网络抖动
+  - API 限流（Rate Limit）
+  → 策略：重试（带指数退避）
+
+不可重试错误（Non-Retriable Error）：
+  - 输入数据无效（diff 为空）
+  - 模型返回格式不符合 Schema
+  - 工具返回 401（权限问题）
+  → 策略：降级或终止
+
+严重错误（Fatal Error）：
+  - 关键工具不可用（GitHub API 完全宕机）
+  - 配置错误（模型不存在、API Key 无效）
+  → 策略：立即终止，通知运维</code></pre>
+<p><strong>重试策略</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> run_with_retry(step: Step, context: WorkflowContext):</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    last_error <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> attempt <span class="kw">in</span> <span class="bu">range</span>(step.max_retries <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="cf">await</span> step.runnable(context)</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> RetriableError <span class="im">as</span> e:</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>            last_error <span class="op">=</span> e</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>            wait <span class="op">=</span> <span class="bu">min</span>(<span class="dv">2</span> <span class="op">**</span> attempt <span class="op">*</span> <span class="fl">1.0</span>, <span class="fl">30.0</span>)  <span class="co"># 指数退避</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> asyncio.sleep(wait)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> FatalError:</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span>  <span class="co"># 不重试</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 所有重试失败，执行 fallback</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> step.fallback:</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="cf">await</span> step.fallback(context)</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> last_error</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>降级策略（Degradation）</strong>：不是所有的 Workflow 都要成功才能返回结果。降级指的是：在某个步骤失败后，用<strong>次优方案</strong>继续执行。</p>
+<pre class="text"><code>正常路径：
+  Lint → SAST → LLMReview → Report
+                                        
+降级路径 1（SAST 失败）：
+  Lint → LLMReview → Report（只有 Lint 结果，没有 SAST）
+                                        
+降级路径 2（LLM 超时）：
+  Lint → SAST → Report（只有工具扫描结果，没有模型审查）</code></pre>
+<p>设计降级策略的关键原则：<strong>不要因为一个步骤失败而丢弃所有完成的工作</strong>。失败的步骤标记为”unavailable”，Workflow 继续用可用的结果执行。</p>
+</section>
+<section id="要素五超时控制timeout-control" class="level4" data-number="6.3.3.5">
+<h4 data-number="6.3.3.5" class="anchored" data-anchor-id="要素五超时控制timeout-control"><span class="header-section-number">6.3.3.5</span> 要素五：超时控制（Timeout Control）</h4>
+<p>LLM 模型的响应时间不可预测——同一个模型处理同一个请求，可能有时 2 秒、有时 20 秒。Workflow 的每个步骤都需要独立的超时控制。</p>
+<p><strong>两个层级的超时</strong>：</p>
+<p><strong>步骤层级超时</strong>：每个步骤独立设置超时时间，防止某一个步骤拖垮整个 Workflow。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> execute_with_timeout(step: Step, context: WorkflowContext):</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="cf">await</span> asyncio.wait_for(</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>            step.runnable(context),</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>            timeout<span class="op">=</span>step.timeout_seconds</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> asyncio.<span class="pp">TimeoutError</span>:</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 处理步骤超时</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        ...</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Workflow 层级超时</strong>：整个 Workflow 的总执行时间上限。即使所有步骤都快速完成，总时长也不得超过这个限制。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> WorkflowEngine:</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, workflow: WorkflowDefinition):</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.workflow <span class="op">=</span> workflow</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.deadline <span class="op">=</span> time.time() <span class="op">+</span> workflow.global_timeout_seconds</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> execute(<span class="va">self</span>, task: TaskSchema):</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> time.time() <span class="op">&gt;</span> <span class="va">self</span>.deadline:</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> WorkflowTimeoutError(<span class="st">"Workflow 总执行时间超限"</span>)</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        ...</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>超时的处理</strong>： - 步骤超时 → 执行该步骤的 fallback 或降级 - Workflow 超时 → 返回所有已完成步骤的结果（如果已完成部分有可用结果），或返回”处理超时”错误</p>
+</section>
+<section id="要素六日志与追踪logging-tracing" class="level4" data-number="6.3.3.6">
+<h4 data-number="6.3.3.6" class="anchored" data-anchor-id="要素六日志与追踪logging-tracing"><span class="header-section-number">6.3.3.6</span> 要素六：日志与追踪（Logging &amp; Tracing）</h4>
+<p>没有日志的 Workflow 是黑箱。每个步骤的执行情况都应该被记录，以便定位问题和优化性能。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StepTrace:</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    step_name: <span class="bu">str</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    status: <span class="bu">str</span>  <span class="co"># "success" | "failed" | "skipped" | "degraded"</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    input_summary: <span class="bu">str</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    output_summary: <span class="bu">str</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    start_time: <span class="bu">float</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    end_time: <span class="bu">float</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    duration_ms: <span class="bu">float</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    tokens_used: <span class="bu">int</span></span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    error: Optional[<span class="bu">str</span>]</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    retry_count: <span class="bu">int</span></span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> WorkflowTrace:</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>    workflow_id: <span class="bu">str</span></span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>    task_id: <span class="bu">str</span></span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    steps: <span class="bu">list</span>[StepTrace]</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    total_duration_ms: <span class="bu">float</span></span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    total_tokens: <span class="bu">int</span></span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>    final_status: <span class="bu">str</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>一条完整的 Workflow Trace 应该在每个步骤执行时记录关键信息——不仅是”走完了没有”，还包括”走了哪些路径”、“为什么走这个路径”、“遇到了什么错误”、“花了多少资源”。这些数据是后续优化的基础。</p>
+</section>
+</section>
+<section id="workflow-vs-agent选择框架" class="level3" data-number="6.3.4">
+<h3 data-number="6.3.4" class="anchored" data-anchor-id="workflow-vs-agent选择框架"><span class="header-section-number">6.3.4</span> Workflow vs Agent：选择框架</h3>
+<p>不是所有多步骤任务都适合 Workflow，也不是所有任务都需要 Agent。Task Layer 的复杂度判断是第一步筛选，但即使任务被标记为 <code>multi_step</code>，在某些情况下也应该选择 Agent。反之，有些 <code>complex</code> 任务也可以选择 Workflow 来增强可控性。</p>
+<p><strong>选择决策树</strong>：</p>
+<pre class="text"><code>任务是否可以用确定的步骤序列完成？
+  ├─ 是：步骤是否固定且可预测？
+  │   ├─ 是 → Workflow（Pipeline / DAG / 状态机）
+  │   └─ 否：步骤选择是否取决于中间结果？
+  │       ├─ 是且选择模式可枚举 → 状态机式 Workflow
+  │       └─ 选择模式无法枚举 → Agent
+  └─ 否：不确定 → Agent</code></pre>
+<p><strong>Workflow 优先的实践原则</strong>：</p>
+<p><strong>原则一：用最少的不确定性完成任务</strong></p>
+<p>Workflow 把不确定性压缩到最小范围——只有模型调用步骤是不确定的，其他步骤都是确定的代码。Agent 则把不确定性扩散到了整个流程——每一步都可能”不走寻常路”。</p>
+<pre class="text"><code>Workflow 的不确定性：模型输出的内容不可预测（但路径不可预测）
+Agent 的不确定性：模型输出的内容 + 模型选择的路径都不可预测</code></pre>
+<p>如果你的任务核心价值在”内容”（生成一段代码、写一份报告），路径固定不影响质量。如果你的任务核心价值在”探索”（在未知领域找到答案），那就需要 Agent 的路径自由度。</p>
+<p><strong>原则二：能用代码表达的逻辑不要用模型决定</strong></p>
+<p>无论能力多强的模型，在逻辑判断上都不如一行确定的代码。如果一个分支条件可以写成 <code>if len(diff_lines) &gt; 500</code>，不要用模型来判断”这个变更算不算大”。</p>
+<pre class="text"><code>功能              Workflow（最优）         Agent（可用但不推荐）
+─────────────     ──────────────           ─────────────────────
+条件判断          if/else 代码逻辑         模型判断"这个条件是否满足"
+数据传递          上下文对象传递            模型在工具调用结果中寻找
+状态管理          显式状态变量             模型在对话历史中维持
+错误处理          try/except + fallback    模型自主决定如何补救</code></pre>
+<p><strong>原则三：可预测性 &gt; 灵活性，除非灵活性是刚需</strong></p>
+<p>Workflow 做唯一承诺：<strong>同一个输入，永远走相同的执行路径</strong>。这个承诺让系统变得可理解、可调试、可测试。Agent 的灵活性是资产，也是负债——你无法保证一个 Agent 在下一个请求中不会做出意料之外的事。</p>
+<p><strong>什么时候必须用 Agent</strong>：</p>
+<pre class="text"><code>必须用 Agent 的信号：
+  1. 步骤数量和执行顺序在任务定义时无法确定
+     → 例如："研究数据库性能问题，提出优化方案"
+       你无法预知需要多少步，每一步做什么
+  2. 每一步的行动选择依赖于模型对中间结果的推理
+     → 例如："调试一个生产环境 Bug"
+       下一步做什么取决于模型对当前错误日志的理解
+  3. 任务边界开放，可能需要在执行中引入新工具
+     → 例如："帮我自动化这个工作流程"
+       在 Agent 发现新的优化点时，引入新工具</code></pre>
+<p><strong>Workflow 加分 Agent 的组合</strong>：现实中，更常见的模式不是”非此即彼”，而是组合。</p>
+<pre class="text"><code>Workflow（外层编排）：
+  Step 1: 获取输入数据（确定）
+  Step 2: 调用 Agent 处理复杂分析（Agent 承担最难的部分）
+  Step 3: 验证 Agent 输出格式（确定）
+  Step 4: 发布结果（确定）
+
+Agent（内层灵活）：
+  在 Step 2 中，Agent 自主决定如何分析——查文档、运行实验、写代码</code></pre>
+<p>这种模式称为 <strong>Workflow-with-Agent</strong>：外层用 Workflow 保证可预测性，内层用 Agent 提供灵活性。在真实生产系统中，这是最常见的黄金组合。</p>
+</section>
+<section id="什么时候不要过度-agent-化" class="level3" data-number="6.3.5">
+<h3 data-number="6.3.5" class="anchored" data-anchor-id="什么时候不要过度-agent-化"><span class="header-section-number">6.3.5</span> 什么时候不要过度 Agent 化</h3>
+<p>前几节从正面讲了什么时候用 Workflow。这一节从反面讲——什么时候不应该用 Agent。</p>
+<p><strong>“Agent 狂热”的五种典型表现</strong>：</p>
+<p><strong>表现一：把简单任务塞进 Agent</strong></p>
+<p>用户请求：“检查这个变量名是否符合规范”——这是一次模型调用就能完成的事情。但团队搭建了一个完整的 Agent 系统来处理它：ReAct 循环、工具调用、状态管理。结果：Agent 正常运行，但 90% 的运行时开销都在”维持 Agent 循环”，只有 10% 在真正做代码检查。</p>
+<p><strong>为什么发生</strong>：团队搭建了 Agent 框架，需要”体现 Agent 的能力”，于是把所有任务都路由到 Agent。</p>
+<p><strong>正确做法</strong>：Task Layer 判断复杂度为 simple 的任务走 Direct Inference（零编排开销），只有 multi_step 和 complex 才需要编排层介入。</p>
+<p><strong>表现二：用模型做逻辑判断</strong></p>
+<p>工具扫描出 3 个安全漏洞，系统让模型决定”这 3 个漏洞是否需要 Review”。但模型给出的答案和简单的规则判断 <code>if severity == 'critical' or count &gt; 5</code> 几乎一致，还多花了 3 秒和 500 Token。</p>
+<p><strong>为什么发生</strong>：团队陷入了”模型什么都能做”的思维定式，忽略了最直接的代码逻辑。</p>
+<p><strong>正确做法</strong>：能用代码表达的判断用代码；只有代码无法表达（语义理解、主观判断）时才用模型。</p>
+<p><strong>表现三：Agent 循环中做不需要循环的事</strong></p>
+<p>Agent 的 ReAct 循环中，每一步都调用模型：理解状态 → 决定下一步 → 执行步骤 → 观察结果 → 理解状态 → …。对于”获取 diff → 运行 lint → 模型审查”这个固定序列，ReAct 循环每一步的”理解状态”和”决定下一步”都是多余的——这些步骤的顺序在任务定义时就已经确定。</p>
+<p><strong>为什么发生</strong>：Agent Framework 默认所有步骤都在循环中执行，没有区分”这个步骤是否需要决策”。</p>
+<p><strong>正确做法</strong>：固定序列用 Workflow，只有”下一步不确定”时才进入 Agent 循环。或者用 Workflow-with-Agent 模式：外层 Workflow 固定步骤，内层 Agent 只在需要灵活性的步骤启用。</p>
+<p><strong>表现四：一个模型调用的后果被放大</strong></p>
+<p>某个 Workflow 需要模型在 Release Notes 的 10 个可能类别中选择一个。开发团队决定用 Agent——Agent 理解 Release Notes、分析变更、选择类别、输出结果。整个过程用了 3 次模型调用、2 次工具调用。实际上一个简单的分类模型调用或 Few-shot Prompt 就能做到。</p>
+<p><strong>为什么发生</strong>：过度设计——把”分类”这种问题放大为”需要 Agent 自主理解”。</p>
+<p><strong>正确做法</strong>：区分任务的真实复杂度。分类、提取、格式转换这些任务几乎不需要 Agent 的灵活性。</p>
+<p><strong>表现五：Agent 替代了应该由人类做的控制</strong></p>
+<p>系统使用 Agent 来自主决定”是否合并 PR”。Agent 的分析能力很强，但它做决定的标准和团队的风险偏好可能不一致。结果：Agent 合并了一个含有高风险变更的 PR，因为它”认为风险可控”。</p>
+<p><strong>为什么发生</strong>：把”建议权”和”决策权”都交给了 Agent。</p>
+<p><strong>正确做法</strong>：Agent 提供分析（建议权），决策按钮留给人类（决策权）。或者至少在关键决策点设置 Human-in-the-loop 检查。</p>
+<p><strong>“过度 Agent 化”的三个判断标准</strong>：</p>
+<pre class="text"><code>1. 这个任务执行路径是否在任务定义时就已经可以确定？
+   是 → Workflow（不一定是全部，至少外层是 Workflow）
+
+2. 这个任务中有没有"代码无法直接表达、必须靠模型理解"的判断点？
+   否 → 全代码路径（不需要模型参与判断）
+   有且只有一处 → 单点模型调用，其他步骤代码
+   有且多处但可枚举 → 状态机 Workflow
+   多处且不可枚举 → Agent
+
+3. 如果我用 Workflow 做这件事，会损失什么？
+   损失 = Agent 可能发现的新路径
+   收益 = 可预测性 + 可调试性 + 低成本
+   收益 &gt; 损失 → 用 Workflow</code></pre>
+</section>
+</section>
+<section id="例子与实践ai-代码审查-workflow-完整设计" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="例子与实践ai-代码审查-workflow-完整设计"><span class="header-section-number">6.4</span> 例子与实践：AI 代码审查 Workflow 完整设计</h2>
+<p>第 4 章结尾给出了 Review Workflow 的 4 步模板（获取 diff → 静态分析 → 模型审查 → 输出报告）。现在用本章的概念把每一步展开，展示完整的 Workflow 设计——包括状态管理、条件分支、错误处理、并行执行和降级策略。</p>
+<section id="场景回顾" class="level3" data-number="6.4.1">
+<h3 data-number="6.4.1" class="anchored" data-anchor-id="场景回顾"><span class="header-section-number">6.4.1</span> 场景回顾</h3>
+<p>Task Layer 输出：</p>
+<pre><code>task: review-pr-42-user-module-refactor
+complexity: multi_step
+goal: 审查 PR #42 的用户模块重构
+input: git diff, 3 个变更文件 + 关联调用方文件
+output: 结构化 Review Report (comments + summary + verdict)
+constraints: max_steps=5, timeout=120s, max_tokens=48000</code></pre>
+<p>Workflow Engine 根据 <code>goal.type: "code_review"</code> 选择 Review Workflow。</p>
+</section>
+<section id="workflow-设计概览" class="level3" data-number="6.4.2">
+<h3 data-number="6.4.2" class="anchored" data-anchor-id="workflow-设计概览"><span class="header-section-number">6.4.2</span> Workflow 设计概览</h3>
+<pre class="text"><code>┌────────────────────────────────────────────────────────────┐
+│ Review Workflow                                            │
+│                                                            │
+│ Input: Task Schema + 外部依赖 (GitHub API, Linter, SAST)  │
+│                                                            │
+│ Step 1: FetchContext ────────────────────────────────────── │
+│   ├─ 从 GitHub API 获取 git diff                           │
+│   ├─ 获取 3 个变更文件的完整内容                            │
+│   └─ 获取关联调用方文件（direct_caller_depth）              │
+│                                                            │
+│ Step 2: StaticAnalysis（并行执行）                          │
+│   ├─ 2a: RunLint ── 对每个变更文件运行 linter              │
+│   │   └─ 输出: lint_errors[], lint_warnings[]               │
+│   └─ 2b: RunSAST ── 对变更代码运行安全扫描                 │
+│       └─ 输出: sast_vulnerabilities[]                       │
+│                                                            │
+│         Step 3: EvaluateScope（条件分支）                   │
+│           ├─ 如果: 变更 &gt; 200 行 → 需要分片审查            │
+│           └─ 否则: → 单次模型审查                           │
+│                                                            │
+│ Step 4: LLMReview ──────────────────────────────────────── │
+│   ├─ 上下文构造: diff + lint 结果 + SAST 结果 + 项目规范   │
+│   ├─ 模型调用: 审查代码质量                                 │
+│   └─ 输出: 结构化 Review 结果                               │
+│                                                            │
+│ Step 5: PostProcess ────────────────────────────────────── │
+│   ├─ 格式校验: 检查输出是否符合 JSON Schema                 │
+│   ├─ 去重: 合并 lint/SAST 和模型发现的重复问题              │
+│   └─ 过滤: 移除低置信度的建议                               │
+│                                                            │
+│ Output: Review Report (JSON, 直接通过 GitHub API 发布)     │
+└────────────────────────────────────────────────────────────┘</code></pre>
+<p>下面逐一展开每个步骤的细节。</p>
+</section>
+<section id="step-1fetchcontext获取上下文" class="level3" data-number="6.4.3">
+<h3 data-number="6.4.3" class="anchored" data-anchor-id="step-1fetchcontext获取上下文"><span class="header-section-number">6.4.3</span> Step 1：FetchContext（获取上下文）</h3>
+<p>这一步是<strong>系统步骤</strong>——不涉及模型调用，执行的是确定性的数据获取逻辑。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> fetch_context(step_input: <span class="bu">dict</span>, ctx: WorkflowContext) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>    task <span class="op">=</span> ctx.task</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    github <span class="op">=</span> GitHubClient(token<span class="op">=</span>config.GITHUB_TOKEN)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1.1 获取 git diff</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    diff <span class="op">=</span> <span class="cf">await</span> github.get_diff(</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>        repo<span class="op">=</span>task.input_spec.required[<span class="dv">0</span>].source</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1.2 获取变更文件内容</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    changed_files <span class="op">=</span> <span class="cf">await</span> github.get_file_contents(</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        files<span class="op">=</span>step_input[<span class="st">"changed_files"</span>]</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1.3 获取关联调用方文件（依赖边界定义中的 include_related_files）</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>    caller_files <span class="op">=</span> []</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> task.boundary.scope.get(<span class="st">"include_related_files"</span>):</span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>        caller_files <span class="op">=</span> <span class="cf">await</span> github.get_caller_files(</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>            files<span class="op">=</span>changed_files,</span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>            depth<span class="op">=</span>task.boundary.scope.get(<span class="st">"related_file_depth"</span>)</span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">"diff"</span>: diff,</span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>        <span class="st">"changed_files"</span>: changed_files,</span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"caller_files"</span>: caller_files,</span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"total_changes"</span>: <span class="bu">sum</span>(</span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>            f[<span class="st">"additions"</span>] <span class="op">+</span> f[<span class="st">"deletions"</span>]</span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> f <span class="kw">in</span> changed_files</span>
+<span id="cb33-30"><a href="#cb33-30" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb33-31"><a href="#cb33-31" aria-hidden="true" tabindex="-1"></a>    }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>错误处理</strong>： - GitHub API 超时 → 重试 3 次（指数退避） - GitHub API 返回 404（PR 被删除） → 终止 Workflow，记录”输入无效” - 部分文件无法获取 → 标记为 unavailable，继续处理可用文件</p>
+</section>
+<section id="step-2staticanalysis并行静态分析" class="level3" data-number="6.4.4">
+<h3 data-number="6.4.4" class="anchored" data-anchor-id="step-2staticanalysis并行静态分析"><span class="header-section-number">6.4.4</span> Step 2：StaticAnalysis（并行静态分析）</h3>
+<p>这一步利用了 DAG 结构的并行能力——Lint 和 SAST 不相互依赖，可以同时执行。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 步骤定义</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>lint_step <span class="op">=</span> StepDefinition(</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">"RunLint"</span>,</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>    step_type<span class="op">=</span>StepType.SYSTEM,</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>    depends_on<span class="op">=</span>[<span class="st">"FetchContext"</span>],</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>    timeout_seconds<span class="op">=</span><span class="dv">15</span>,</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>    max_retries<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>    fallback<span class="op">=</span><span class="kw">lambda</span> ctx: {<span class="st">"lint_errors"</span>: [], <span class="st">"lint_warnings"</span>: []}</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>sast_step <span class="op">=</span> StepDefinition(</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">"RunSAST"</span>,</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>    step_type<span class="op">=</span>StepType.SYSTEM,</span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>    depends_on<span class="op">=</span>[<span class="st">"FetchContext"</span>],</span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>    timeout_seconds<span class="op">=</span><span class="dv">30</span>,</span>
+<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a>    max_retries<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a>    fallback<span class="op">=</span><span class="kw">lambda</span> ctx: {<span class="st">"sast_vulnerabilities"</span>: []}</span>
+<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>两个步骤并行执行：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> run_parallel_steps(steps: <span class="bu">list</span>[StepDefinition], ctx: WorkflowContext):</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>    tasks <span class="op">=</span> [</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>        execute_step(step, ctx)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> step <span class="kw">in</span> steps</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>    results <span class="op">=</span> <span class="cf">await</span> asyncio.gather(<span class="op">*</span>tasks, return_exceptions<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> step, result <span class="kw">in</span> <span class="bu">zip</span>(steps, results):</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">isinstance</span>(result, <span class="pp">Exception</span>):</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>            step_result <span class="op">=</span> ctx.steps[step.name].fallback(ctx) <span class="cf">if</span> ctx.steps[step.name].fallback <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>            step_result <span class="op">=</span> result</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>        ctx.results[step.name] <span class="op">=</span> step_result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 2a：RunLint</strong></p>
+<p>对每个变更文件运行 linter。如果 Lint 工具本身失败（如项目没有配置 linter），fallback 返回空结果。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"lint_errors"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"file"</span><span class="fu">:</span> <span class="st">"internal/service/user.go"</span><span class="fu">,</span> <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">45</span><span class="fu">,</span> <span class="dt">"message"</span><span class="fu">:</span> <span class="st">"unused parameter 'ctx'"</span><span class="fu">,</span> <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"warning"</span><span class="fu">}</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"lint_warnings"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"file"</span><span class="fu">:</span> <span class="st">"internal/handler/user.go"</span><span class="fu">,</span> <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">12</span><span class="fu">,</span> <span class="dt">"message"</span><span class="fu">:</span> <span class="st">"exported function NewHandler should have comment or be unexported"</span><span class="fu">}</span></span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Step 2b：RunSAST</strong></p>
+<p>运行 Semgrep 或类似工具做安全模式匹配扫描。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"sast_vulnerabilities"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"file"</span><span class="fu">:</span> <span class="st">"internal/repository/user.go"</span><span class="fu">,</span> <span class="dt">"line"</span><span class="fu">:</span> <span class="dv">78</span><span class="fu">,</span> <span class="dt">"rule"</span><span class="fu">:</span> <span class="st">"sql-injection"</span><span class="fu">,</span> <span class="dt">"severity"</span><span class="fu">:</span> <span class="st">"critical"</span><span class="fu">}</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>关键设计</strong>：Fallback 返回空数组而不是 null。这确保了下游步骤（Step 4 LLMReview）总是能接收到一个数组——不管 Lint 或 SAST 是否成功执行。空数组和 null 的区别在于：空数组意味着”执行了，没发现问题”，null 意味着”不知道有没有问题”。模型在下游步骤中需要对这两种情况做不同处理。</p>
+</section>
+<section id="step-3evaluatescope条件分支" class="level3" data-number="6.4.5">
+<h3 data-number="6.4.5" class="anchored" data-anchor-id="step-3evaluatescope条件分支"><span class="header-section-number">6.4.5</span> Step 3：EvaluateScope（条件分支）</h3>
+<p>这一步决定是走”单次审查”路径还是”分片审查”路径。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> evaluate_scope(step_input: <span class="bu">dict</span>, ctx: WorkflowContext) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    total_lines <span class="op">=</span> ctx.results[<span class="st">"FetchContext"</span>][<span class="st">"total_changes"</span>]</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> total_lines <span class="op">&gt;</span> <span class="dv">200</span>:</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 需要分片：按文件分组，每个文件独立审查</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"strategy"</span>: <span class="st">"sharded"</span>,</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"reason"</span>: <span class="ss">f"变更过大 (</span><span class="sc">{</span>total_lines<span class="sc">}</span><span class="ss"> 行)，需要分片审查"</span>,</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"shard_count"</span>: ...  <span class="co"># 计算分片数</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {</span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"strategy"</span>: <span class="st">"single_pass"</span>,</span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a>            <span class="st">"reason"</span>: <span class="ss">f"变更在阈值内 (</span><span class="sc">{</span>total_lines<span class="sc">}</span><span class="ss"> 行)，单次审查即可"</span></span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a>        }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>EvaluateScope 输出 → 分支选择:
+  ┌─ "strategy": "single_pass"
+  │   → Step 4: 一次模型调用，审查所有变更
+  │
+  └─ "strategy": "sharded"
+      → Step 4a: 按文件/模块分片
+      → Step 4b: 每个分片独立审查（可并行）
+      → Step 4c: 聚合所有分片结果</code></pre>
+</section>
+<section id="step-4llmreview模型审查" class="level3" data-number="6.4.6">
+<h3 data-number="6.4.6" class="anchored" data-anchor-id="step-4llmreview模型审查"><span class="header-section-number">6.4.6</span> Step 4：LLMReview（模型审查）</h3>
+<p>这是整个 Workflow 的核心步骤——唯一需要调用模型的地方。其他所有步骤都是为这一步准备输入数据，或对这一步的输出做后处理。</p>
+<p><strong>上下文构造</strong>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> llm_review(step_input: <span class="bu">dict</span>, ctx: WorkflowContext) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>    fetch <span class="op">=</span> ctx.results[<span class="st">"FetchContext"</span>]</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>    lint <span class="op">=</span> ctx.results.get(<span class="st">"RunLint"</span>, {})</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>    sast <span class="op">=</span> ctx.results.get(<span class="st">"RunSAST"</span>, {})</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    scope <span class="op">=</span> ctx.results.get(<span class="st">"EvaluateScope"</span>, {<span class="st">"strategy"</span>: <span class="st">"single_pass"</span>})</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 构造模型上下文</span></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>    system_prompt <span class="op">=</span> load_template(<span class="st">"code_review_system.tmpl"</span>, {</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"project_language"</span>: <span class="st">"Go"</span>,</span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"project_framework"</span>: <span class="st">"Chi Router + GORM"</span>,</span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"review_focus"</span>: task.boundary.focus.dimensions,</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"output_schema"</span>: json.dumps(task.output_spec.schema)</span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>    user_prompt <span class="op">=</span> load_template(<span class="st">"code_review_user.tmpl"</span>, {</span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">"diff"</span>: fetch[<span class="st">"diff"</span>],</span>
+<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"changed_files"</span>: [f[<span class="st">"path"</span>] <span class="cf">for</span> f <span class="kw">in</span> fetch[<span class="st">"changed_files"</span>]],</span>
+<span id="cb40-18"><a href="#cb40-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"lint_results"</span>: lint.get(<span class="st">"lint_errors"</span>, []) <span class="op">+</span> lint.get(<span class="st">"lint_warnings"</span>, []),</span>
+<span id="cb40-19"><a href="#cb40-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"sast_results"</span>: sast.get(<span class="st">"sast_vulnerabilities"</span>, []),</span>
+<span id="cb40-20"><a href="#cb40-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"project_config"</span>: fetch.get(<span class="st">"project_config"</span>, <span class="st">""</span>),</span>
+<span id="cb40-21"><a href="#cb40-21" aria-hidden="true" tabindex="-1"></a>        <span class="st">"commit_messages"</span>: fetch.get(<span class="st">"commit_messages"</span>, [])</span>
+<span id="cb40-22"><a href="#cb40-22" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb40-23"><a href="#cb40-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-24"><a href="#cb40-24" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 调用模型</span></span>
+<span id="cb40-25"><a href="#cb40-25" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> <span class="cf">await</span> model_service.chat(</span>
+<span id="cb40-26"><a href="#cb40-26" aria-hidden="true" tabindex="-1"></a>        model<span class="op">=</span><span class="st">"claude-sonnet-4-20250514"</span>,</span>
+<span id="cb40-27"><a href="#cb40-27" aria-hidden="true" tabindex="-1"></a>        messages<span class="op">=</span>[</span>
+<span id="cb40-28"><a href="#cb40-28" aria-hidden="true" tabindex="-1"></a>            {<span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: system_prompt},</span>
+<span id="cb40-29"><a href="#cb40-29" aria-hidden="true" tabindex="-1"></a>            {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: user_prompt}</span>
+<span id="cb40-30"><a href="#cb40-30" aria-hidden="true" tabindex="-1"></a>        ],</span>
+<span id="cb40-31"><a href="#cb40-31" aria-hidden="true" tabindex="-1"></a>        response_format<span class="op">=</span>{<span class="st">"type"</span>: <span class="st">"json_object"</span>},</span>
+<span id="cb40-32"><a href="#cb40-32" aria-hidden="true" tabindex="-1"></a>        max_tokens<span class="op">=</span><span class="dv">4096</span>,</span>
+<span id="cb40-33"><a href="#cb40-33" aria-hidden="true" tabindex="-1"></a>        temperature<span class="op">=</span><span class="fl">0.1</span>  <span class="co"># 审查任务用低温度以保持一致性</span></span>
+<span id="cb40-34"><a href="#cb40-34" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb40-35"><a href="#cb40-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-36"><a href="#cb40-36" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 追踪 Token 消耗</span></span>
+<span id="cb40-37"><a href="#cb40-37" aria-hidden="true" tabindex="-1"></a>    ctx.metadata[<span class="st">"total_tokens"</span>] <span class="op">+=</span> response.usage.total_tokens</span>
+<span id="cb40-38"><a href="#cb40-38" aria-hidden="true" tabindex="-1"></a>    ctx.metadata[<span class="st">"total_cost"</span>] <span class="op">+=</span> calculate_cost(response.usage)</span>
+<span id="cb40-39"><a href="#cb40-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-40"><a href="#cb40-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> json.loads(response.choices[<span class="dv">0</span>].message.content)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>模型步骤的独特挑战</strong>：</p>
+<p><strong>格式不正确</strong>：模型可能输出不符合 JSON Schema 的文本。必须在模型输出后做格式校验，校验失败则重试或降级。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>    review_result <span class="op">=</span> validate_json_schema(</span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>        model_output, task.output_spec.schema</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> SchemaValidationError <span class="im">as</span> e:</span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> attempt <span class="op">&lt;</span> max_retries:</span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 重试：在 Prompt 中加入"上次输出格式有误，请注意格式"</span></span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>        ...</span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 降级：返回空报告 + 格式错误标记</span></span>
+<span id="cb41-11"><a href="#cb41-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">"comments"</span>: [], <span class="st">"summary"</span>: <span class="st">"模型输出格式校验失败"</span>, <span class="st">"overall_verdict"</span>: <span class="st">"requires_discussion"</span>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>内容幻觉</strong>：模型可能指出不存在的代码问题。这是最难处理的问题——格式可以校验，内容正确性很难自动验证。生产系统中通常的做法是在 Step 5（PostProcess）中做去重和置信度筛选。</p>
+</section>
+<section id="step-5postprocess后处理" class="level3" data-number="6.4.7">
+<h3 data-number="6.4.7" class="anchored" data-anchor-id="step-5postprocess后处理"><span class="header-section-number">6.4.7</span> Step 5：PostProcess（后处理）</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> post_process(step_input: <span class="bu">dict</span>, ctx: WorkflowContext) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>    raw_review <span class="op">=</span> ctx.results[<span class="st">"LLMReview"</span>]</span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 5.1 去重</span></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    seen <span class="op">=</span> <span class="bu">set</span>()</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    deduped <span class="op">=</span> []</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> comment <span class="kw">in</span> raw_review.get(<span class="st">"comments"</span>, []):</span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>        key <span class="op">=</span> (comment[<span class="st">"file"</span>], comment[<span class="st">"line"</span>], comment[<span class="st">"message"</span>])</span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> key <span class="kw">not</span> <span class="kw">in</span> seen:</span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>            seen.add(key)</span>
+<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a>            deduped.append(comment)</span>
+<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 5.2 移除与工具结果重复的模型建议</span></span>
+<span id="cb42-14"><a href="#cb42-14" aria-hidden="true" tabindex="-1"></a>    lint_issues <span class="op">=</span> {</span>
+<span id="cb42-15"><a href="#cb42-15" aria-hidden="true" tabindex="-1"></a>        (e[<span class="st">"file"</span>], e[<span class="st">"line"</span>])</span>
+<span id="cb42-16"><a href="#cb42-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> e <span class="kw">in</span> ctx.results.get(<span class="st">"RunLint"</span>, {}).get(<span class="st">"lint_errors"</span>, [])</span>
+<span id="cb42-17"><a href="#cb42-17" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb42-18"><a href="#cb42-18" aria-hidden="true" tabindex="-1"></a>    sast_issues <span class="op">=</span> {</span>
+<span id="cb42-19"><a href="#cb42-19" aria-hidden="true" tabindex="-1"></a>        (v[<span class="st">"file"</span>], v[<span class="st">"line"</span>])</span>
+<span id="cb42-20"><a href="#cb42-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> v <span class="kw">in</span> ctx.results.get(<span class="st">"RunSAST"</span>, {}).get(<span class="st">"sast_vulnerabilities"</span>, [])</span>
+<span id="cb42-21"><a href="#cb42-21" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb42-22"><a href="#cb42-22" aria-hidden="true" tabindex="-1"></a>    already_covered <span class="op">=</span> lint_issues <span class="op">|</span> sast_issues</span>
+<span id="cb42-23"><a href="#cb42-23" aria-hidden="true" tabindex="-1"></a>    filtered <span class="op">=</span> [</span>
+<span id="cb42-24"><a href="#cb42-24" aria-hidden="true" tabindex="-1"></a>        c <span class="cf">for</span> c <span class="kw">in</span> deduped</span>
+<span id="cb42-25"><a href="#cb42-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (c[<span class="st">"file"</span>], c[<span class="st">"line"</span>]) <span class="kw">not</span> <span class="kw">in</span> already_covered</span>
+<span id="cb42-26"><a href="#cb42-26" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb42-27"><a href="#cb42-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-28"><a href="#cb42-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 5.3 按严重级别排序</span></span>
+<span id="cb42-29"><a href="#cb42-29" aria-hidden="true" tabindex="-1"></a>    severity_order <span class="op">=</span> {<span class="st">"error"</span>: <span class="dv">0</span>, <span class="st">"warning"</span>: <span class="dv">1</span>, <span class="st">"suggestion"</span>: <span class="dv">2</span>, <span class="st">"info"</span>: <span class="dv">3</span>}</span>
+<span id="cb42-30"><a href="#cb42-30" aria-hidden="true" tabindex="-1"></a>    filtered.sort(key<span class="op">=</span><span class="kw">lambda</span> c: severity_order.get(c[<span class="st">"severity"</span>], <span class="dv">99</span>))</span>
+<span id="cb42-31"><a href="#cb42-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-32"><a href="#cb42-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb42-33"><a href="#cb42-33" aria-hidden="true" tabindex="-1"></a>        <span class="st">"comments"</span>: filtered,</span>
+<span id="cb42-34"><a href="#cb42-34" aria-hidden="true" tabindex="-1"></a>        <span class="st">"summary"</span>: raw_review.get(<span class="st">"summary"</span>, <span class="st">""</span>),</span>
+<span id="cb42-35"><a href="#cb42-35" aria-hidden="true" tabindex="-1"></a>        <span class="st">"overall_verdict"</span>: raw_review.get(<span class="st">"overall_verdict"</span>, <span class="st">"requires_discussion"</span>),</span>
+<span id="cb42-36"><a href="#cb42-36" aria-hidden="true" tabindex="-1"></a>        <span class="st">"stats"</span>: {</span>
+<span id="cb42-37"><a href="#cb42-37" aria-hidden="true" tabindex="-1"></a>            <span class="st">"total_comments"</span>: <span class="bu">len</span>(filtered),</span>
+<span id="cb42-38"><a href="#cb42-38" aria-hidden="true" tabindex="-1"></a>            <span class="st">"errors"</span>: <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> c <span class="kw">in</span> filtered <span class="cf">if</span> c[<span class="st">"severity"</span>] <span class="op">==</span> <span class="st">"error"</span>),</span>
+<span id="cb42-39"><a href="#cb42-39" aria-hidden="true" tabindex="-1"></a>            <span class="st">"warnings"</span>: <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> c <span class="kw">in</span> filtered <span class="cf">if</span> c[<span class="st">"severity"</span>] <span class="op">==</span> <span class="st">"warning"</span>),</span>
+<span id="cb42-40"><a href="#cb42-40" aria-hidden="true" tabindex="-1"></a>            <span class="st">"redundant_removed"</span>: <span class="bu">len</span>(raw_review.get(<span class="st">"comments"</span>, [])) <span class="op">-</span> <span class="bu">len</span>(filtered),</span>
+<span id="cb42-41"><a href="#cb42-41" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb42-42"><a href="#cb42-42" aria-hidden="true" tabindex="-1"></a>    }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="完整执行路径示例" class="level3" data-number="6.4.8">
+<h3 data-number="6.4.8" class="anchored" data-anchor-id="完整执行路径示例"><span class="header-section-number">6.4.8</span> 完整执行路径示例</h3>
+<p>一个”中等规模、无安全问题”的 PR 执行流程：</p>
+<pre class="text"><code>Start: 2026-06-10T10:00:00Z
+  │
+  Step 1: FetchContext
+  │   ✔ 成功 (1.2s, 0 tokens)
+  │
+  Step 2a: RunLint ──┐
+  │   ✔ 成功 (3.5s)  ├─ 并行执行
+  Step 2b: RunSAST ──┘
+  │   ✔ 成功 (4.1s)
+  │
+  Step 3: EvaluateScope
+  │   ✔ 成功 (0.01s) → single_pass（165 行变更）
+  │
+  Step 4: LLMReview
+  │   ✗ 失败：输出格式不正确
+  │   └─ Retry #1 (2s 延迟)
+  │   ✔ 成功 (8.3s, 12,480 tokens)
+  │
+  Step 5: PostProcess
+  │   ✔ 成功 (0.05s) → 去除了 3 条重复建议
+  │
+End: 2026-06-10T10:00:18Z
+  Total: 18s | 12,480 tokens | $0.037
+  Status: completed (with 1 retry)</code></pre>
+</section>
+<section id="降级场景" class="level3" data-number="6.4.9">
+<h3 data-number="6.4.9" class="anchored" data-anchor-id="降级场景"><span class="header-section-number">6.4.9</span> 降级场景</h3>
+<p><strong>场景：SAST 工具宕机</strong></p>
+<pre class="text"><code>Step 2b: RunSAST
+  ✗ 执行超时 (30s)
+  └─ Fallback: 返回空结果 {"sast_vulnerabilities": []}
+
+Step 3: EvaluateScope
+  └─ 正常进行（SAST 失败不影响 Scope 判断）
+
+Step 4: LLMReview
+  └─ Prompt 中不包含 SAST 结果
+  └─ 模型在审查中备注"未进行安全扫描"
+
+Workflow 输出：
+  Status: "degraded"
+  Degradation: "RunSAST 失败，审查未包含安全扫描"
+  Comments: [...] (无安全扫描，其余正常)</code></pre>
+<p>降级的关键设计：<strong>不因为一个工具失败阻塞整个 Workflow</strong>。Workflow 继续执行，但在最终报告中标记”某些检查未执行”。消费者（Human Reviewer）知道哪些信息是完整的、哪些是缺失的，从而做出更好的判断。</p>
+</section>
+<section id="这个例子的关键启示" class="level3" data-number="6.4.10">
+<h3 data-number="6.4.10" class="anchored" data-anchor-id="这个例子的关键启示"><span class="header-section-number">6.4.10</span> 这个例子的关键启示</h3>
+<ol type="1">
+<li><p><strong>Workflow 的可预测性展现在每个步骤的显式定义上</strong>——每一步做什么、花多久、出什么错、怎么兜底，在 Workflow 设计时就已经确定。18 秒的总执行时间不是估计，是设计目标。</p></li>
+<li><p><strong>模型调用被压缩到一个步骤（Step 4）</strong>——其余所有步骤都是确定性的代码或 API 调用。这意味着系统 90% 的行为是可预测的，只有 10% 涉及 LLM 的不确定性。</p></li>
+<li><p><strong>条件分支（Step 3）和降级策略（SAST Fallback）是 Workflow 灵活性的来源</strong>——不需要 Agent 的自主决策，通过设计时的预判和代码逻辑，就已经覆盖了大部分”异常”场景。</p></li>
+<li><p><strong>错误处理的粒度是”步骤级别”的不是”Workflow 级别”的</strong>——SAST 失败不影响 Lint 结果，Lint 失败不影响 FetchContext。只有最关键步骤（LLMReview）的失败才影响最终输出质量。</p></li>
+</ol>
+</section>
+</section>
+<section id="小结" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">6.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>Workflow 是比 Agent 更基础的系统单元</strong>——大多数生产级 LLM 系统的核心运行逻辑是 Workflow，不是 Agent。Workflow 提供确定性、可预测性和可观测性，而这三者是生产系统的核心需求。</p></li>
+<li><p><strong>三种 Workflow 结构对应不同的任务复杂度</strong>——Pipeline（线性、简单）、DAG（并行、灵活依赖）、状态机（循环、条件、人机交互）。选择一个不复杂的结构本身就是一种设计——不要用状态机处理可以被 Pipeline 解决的流程。</p></li>
+<li><p><strong>Workflow 的六个核心设计要素缺一不可</strong>——步骤定义、状态传递、条件分支、错误处理、超时控制、日志追踪。任何一个要素的缺失都会在运行中暴露为”不可预测的行为”。</p></li>
+<li><p><strong>Workflow 和 Agent 不是替代关系，是互补关系</strong>——Workflow 负责确定性路径，Agent 负责不确定性决策。真实系统中更常见的模式是 Workflow-with-Agent：外层 Workflow 编排保证可预测性，内层 Agent 提供灵活性。</p></li>
+<li><p><strong>“过度 Agent 化”是 2024-2025 年最显著的系统设计反模式之一</strong>——简单任务塞进 Agent 循环、用模型做代码能解决的逻辑判断、固定序列用 ReAct 循环执行——这些做法增加了系统延迟、成本和不可预测性，却没有提升任务质量。</p></li>
+<li><p><strong>Workflow 的质量取决于设计质量，不只是实现质量</strong>——一个只定义了步骤序列但没有定义错误处理和降级策略的 Workflow，和没有错误处理的代码一样脆弱。</p></li>
+</ol>
+<p>现在任务已经定义了（第 4 章），确定性路径也有了。下一章将进入另一种执行路径——<strong>Agent（第 6 章）</strong>：当任务的执行路径在定义时无法确定，需要模型自主规划、选择工具、做出决策时，Agent 就登场了。Agent 不是 Workflow 的替代品，而是 Workflow 在不确定领域的扩展。</p>
+</section>
+<section id="从业者输出" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">6.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 分析你系统中最常用的执行路径</strong></p>
+<p>选择你的 LLM 应用中一个”看起来像 Agent”的流程。检查它：步骤顺序是不是固定的？分支条件能不能用代码表达？如果可以，它其实是一个 Workflow。重新设计它——去掉不必要的 Agent 循环，用确定的步骤和条件分支实现。</p>
+<p><strong>2. 为一个多步骤任务选择 Workflow 结构</strong></p>
+<p>取你系统中的任意一个多步骤任务，判断它适合 Pipeline、DAG 还是状态机： - 步骤是否严格顺序？→ Pipeline - 是否有不相互依赖的并行步骤？→ DAG - 是否需要条件循环和人机交互？→ 状态机</p>
+<p><strong>3. 为你的 Workflow 设计降级策略</strong></p>
+<p>列出 Workflow 中每个步骤可能的失败模式。然后为每一个问：“如果这个步骤失败了，系统是应该终止、重试还是降级？”降级路径的具体输出是什么样？下游步骤是否能处理降级后的数据？</p>
+<p><strong>4. 检查你的系统有没有”过度 Agent 化”</strong></p>
+<p>用下面的三个问题审视你的系统： - 有没有把”if-else 能解决”的条件判断交给了模型？ - 有没有在固定步骤序列中使用 ReAct 循环？ - 有没有把决策权（如”是否合并 PR”）完全交给了 Agent？</p>
+<p>每回答一个”是”，你就找到了一个可以简化为 Workflow 的点。</p>
+<p><strong>5. 实现一个最小 Workflow Engine</strong></p>
+<p>用你熟悉的语言，实现一个支持 Pipeline 和 DAG 的 Workflow Engine（不需要状态机）。核心接口只需要三个： - <code>register_step(name, runnable, depends_on)</code>: 注册一个步骤 - <code>set_global_timeout(seconds)</code>: 设置 Workflow 总超时 - <code>execute(input)</code>: 执行 Workflow，返回所有步骤的输出</p>
+<p>实现完你就会发现：Workflow Engine 的核心逻辑并不复杂——复杂的部分在”每个步骤的设计是否周全”。</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-04-task-modeling.html" class="pagination-link" aria-label="Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-06-agent-basics.html" class="pagination-link" aria-label="Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）">
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

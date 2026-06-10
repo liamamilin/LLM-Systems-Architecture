@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>17&nbsp; Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-17-quantization-local-deployment.html" rel="next">
+<link href="./chapter-15-batching-latency-throughput-cost.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-16-inference-engine.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">17.1</span> 本章问题</a></li>
+  <li><a href="#背景从推理原理到推理系统" id="toc-背景从推理原理到推理系统" class="nav-link" data-scroll-target="#背景从推理原理到推理系统"><span class="header-section-number">17.2</span> 背景：从推理原理到推理系统</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">17.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#model-loading把权重变成可用的推理状态" id="toc-model-loading把权重变成可用的推理状态" class="nav-link" data-scroll-target="#model-loading把权重变成可用的推理状态"><span class="header-section-number">17.3.1</span> Model Loading：把权重变成可用的推理状态</a></li>
+  <li><a href="#request-scheduling并发请求的交通警察" id="toc-request-scheduling并发请求的交通警察" class="nav-link" data-scroll-target="#request-scheduling并发请求的交通警察"><span class="header-section-number">17.3.2</span> Request Scheduling：并发请求的交通警察</a></li>
+  <li><a href="#memory-managementgpu-显存的物业管理" id="toc-memory-managementgpu-显存的物业管理" class="nav-link" data-scroll-target="#memory-managementgpu-显存的物业管理"><span class="header-section-number">17.3.3</span> Memory Management：GPU 显存的物业管理</a></li>
+  <li><a href="#kv-cache-management推理的最大显存吞噬者" id="toc-kv-cache-management推理的最大显存吞噬者" class="nav-link" data-scroll-target="#kv-cache-management推理的最大显存吞噬者"><span class="header-section-number">17.3.4</span> KV Cache Management：推理的最大显存吞噬者</a></li>
+  <li><a href="#continuous-batching推理吞吐的突破性优化" id="toc-continuous-batching推理吞吐的突破性优化" class="nav-link" data-scroll-target="#continuous-batching推理吞吐的突破性优化"><span class="header-section-number">17.3.5</span> Continuous Batching：推理吞吐的突破性优化</a></li>
+  <li><a href="#token-streaming让用户不用等到最后" id="toc-token-streaming让用户不用等到最后" class="nav-link" data-scroll-target="#token-streaming让用户不用等到最后"><span class="header-section-number">17.3.6</span> Token Streaming：让用户不用等到最后</a></li>
+  <li><a href="#serving-api把推理变成服务" id="toc-serving-api把推理变成服务" class="nav-link" data-scroll-target="#serving-api把推理变成服务"><span class="header-section-number">17.3.7</span> Serving API：把推理变成服务</a></li>
+  <li><a href="#openai-compatible-api降低集成成本" id="toc-openai-compatible-api降低集成成本" class="nav-link" data-scroll-target="#openai-compatible-api降低集成成本"><span class="header-section-number">17.3.8</span> OpenAI-compatible API：降低集成成本</a></li>
+  <li><a href="#代表系统对比" id="toc-代表系统对比" class="nav-link" data-scroll-target="#代表系统对比"><span class="header-section-number">17.3.9</span> 代表系统对比</a></li>
+  </ul></li>
+  <li><a href="#例子为-ai-代码审查选择推理引擎" id="toc-例子为-ai-代码审查选择推理引擎" class="nav-link" data-scroll-target="#例子为-ai-代码审查选择推理引擎"><span class="header-section-number">17.4</span> 例子：为 AI 代码审查选择推理引擎</a>
+  <ul class="collapse">
+  <li><a href="#场景回顾" id="toc-场景回顾" class="nav-link" data-scroll-target="#场景回顾"><span class="header-section-number">17.4.1</span> 场景回顾</a></li>
+  <li><a href="#step-1确定推理硬件" id="toc-step-1确定推理硬件" class="nav-link" data-scroll-target="#step-1确定推理硬件"><span class="header-section-number">17.4.2</span> Step 1：确定推理硬件</a></li>
+  <li><a href="#step-2引擎选型" id="toc-step-2引擎选型" class="nav-link" data-scroll-target="#step-2引擎选型"><span class="header-section-number">17.4.3</span> Step 2：引擎选型</a></li>
+  <li><a href="#step-3最终选择" id="toc-step-3最终选择" class="nav-link" data-scroll-target="#step-3最终选择"><span class="header-section-number">17.4.4</span> Step 3：最终选择</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">17.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接-part-v生产工程" id="toc-连接-part-v生产工程" class="nav-link" data-scroll-target="#连接-part-v生产工程"><span class="header-section-number">17.5.1</span> 连接 Part V：生产工程</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">17.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-16-inference-engine.html"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="17.1">
+<h2 data-number="17.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">17.1</span> 本章问题</h2>
+<p>前三章已经回答了一个完整的问题链：推理怎么工作（第 13 章）、推理为什么慢（第 14 章）、系统级的取舍是什么（第 15 章）。这些问题有一个共同的假设：<strong>你能跑起模型</strong>。</p>
+<p>但”跑起模型”本身就是一个工程问题。如果你打开一个 Python Notebook，从 Hugging Face 加载一个 LLaMA 模型，用 <code>model.generate()</code> 调一次推理，你会发现：</p>
+<pre class="text"><code>- 模型加载要 30 秒（下载权重、初始化 CUDA）
+- 第二次调用要重新加载（你手动做了缓存吗？）
+- 两个用户同时请求怎么办（你写了并发控制吗？）
+- 显存用满怎么办（你知道该释放什么吗？）
+- 输出是完整的，不是流式的（用户体验差）
+- 没有 API，只能 Python 调用（其他服务怎么接入？）</code></pre>
+<p>直接把模型裸跑（Bare-metal Model Execution）等于把<strong>系统工程师的工作</strong>丢给每个调用者。你的产品需要的不只是”能推理的模型”，而是一个<strong>可服务的推理系统</strong>。</p>
+<p>本章要回答的问题是：<strong>推理引擎到底是什么？它做了哪些事，让你不用做？</strong></p>
+<pre class="text"><code>裸模型 → 推理引擎 → 可服务系统
+
+裸模型只负责：
+  输入 Token → 输出 Token
+
+推理引擎额外负责：
+  Model Loading、Request Scheduling、Memory Management、
+  KV Cache Management、Continuous Batching、Token Streaming、
+  Serving API、OpenAI-compatible API</code></pre>
+<p>读完本章你能理解这些机制对系统工程师意味着什么，以及什么场景选择什么推理引擎。</p>
+</section>
+<section id="背景从推理原理到推理系统" class="level2" data-number="17.2">
+<h2 data-number="17.2" class="anchored" data-anchor-id="背景从推理原理到推理系统"><span class="header-section-number">17.2</span> 背景：从推理原理到推理系统</h2>
+<p>前三章是 Part IV 的”原理”部分：</p>
+<pre class="text"><code>第 13 章：模型内部——Token 怎么变成文本
+第 14 章：性能瓶颈——Prefill/Decode/KV Cache 为什么慢
+第 15 章：系统取舍——Latency/Throughput/Cost/GPU 利用率怎么平衡</code></pre>
+<p>这三章回答的问题是”推理是什么”。第 16 章回答的问题是”推理系统怎么建”。</p>
+<p>一个直觉上的跳跃在于：<strong>你知道推理怎么工作，不等于你能建一个推理服务。</strong> 就像你知道内燃机怎么工作，不等于能建一条汽车生产线。推理引擎就是这条生产线——它把”模型推理”这个原子操作，包装成一个多用户、高并发、低延迟、可观测、可扩展的服务系统。</p>
+<p><strong>章节依赖</strong>：理解本章需要你已经理解第 13-15 章的核心概念（Token、Prefill、Decode、KV Cache、Batching），不需要深入 Transformer 架构细节。第 14 章的 KV Cache 概念是本章 KV Cache Management 的前置知识。</p>
+</section>
+<section id="核心内容" class="level2" data-number="17.3">
+<h2 data-number="17.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">17.3</span> 核心内容</h2>
+<p>推理引擎的 8 个核心能力，按”从模型到服务”的顺序展开。</p>
+<section id="model-loading把权重变成可用的推理状态" class="level3" data-number="17.3.1">
+<h3 data-number="17.3.1" class="anchored" data-anchor-id="model-loading把权重变成可用的推理状态"><span class="header-section-number">17.3.1</span> Model Loading：把权重变成可用的推理状态</h3>
+<section id="裸模型的问题" class="level4" data-number="17.3.1.1">
+<h4 data-number="17.3.1.1" class="anchored" data-anchor-id="裸模型的问题"><span class="header-section-number">17.3.1.1</span> 裸模型的问题</h4>
+<p>模型的权重只是一堆浮点数文件。直接加载它们需要处理：</p>
+<pre class="text"><code># 裸加载需要做的事：
+1. 下载权重文件（可能是 10-100 个 .safetensors 或 .bin 文件）
+2. 解析模型配置（config.json, tokenizer.json 等）
+3. 按正确的顺序组装权重（哪些是 Attention 的 QKV，哪些是 FFN）
+4. 把所有权重放在正确的 GPU 设备上
+5. 设置正确的精度（FP16/BF16/INT8/INT4）
+6. 执行 Warmup（第一次推理通常比后续慢 2-5 倍）
+7. 检查是否 OOM</code></pre>
+<p>这不是”一行代码”能搞定的事。即使你写了 50 行加载代码，换一个模型架构（如从 LLaMA 换成 Qwen）就可能全盘重写。</p>
+</section>
+<section id="推理引擎做了什么" class="level4" data-number="17.3.1.2">
+<h4 data-number="17.3.1.2" class="anchored" data-anchor-id="推理引擎做了什么"><span class="header-section-number">17.3.1.2</span> 推理引擎做了什么</h4>
+<p>推理引擎把 Model Loading 标准化为一条命令：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># vLLM</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ex">vllm</span> serve meta-llama/Llama-3.1-8B-Instruct <span class="at">--dtype</span> bfloat16 <span class="at">--max-model-len</span> 8192</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># llama.cpp</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="ex">./llama-cli</span> <span class="at">-m</span> llama-3.1-8b-instruct.Q4_K_M.gguf <span class="at">-p</span> <span class="st">"Hello"</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Ollama</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="ex">ollama</span> run llama3.1:8b</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>引擎自动处理：</p>
+<pre class="text"><code>权重发现 → 根据权重文件自动识别架构
+     ↓
+模型初始化 → 分配 CUDA 图、创建 kernel、设置 Tensor Parallelism
+     ↓
+精度转换 → FP16/BF16/INT8/INT4（如果需要量化）
+     ↓
+设备映射 → 单卡/多卡（Pipeline Parallelism / Tensor Parallelism）
+     ↓
+Warmup → 执行一次空推理预热 CUDA kernel 和缓存
+     ↓
+               Ready for Serving</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<pre class="text"><code>加载时间：
+  - 7B 模型：10-30 秒（包括 warmup）
+  - 70B 模型：2-5 分钟（多卡初始化）
+  - GGUF 格式：更快（单文件，不依赖 Hugging Face）
+  
+内存预分配：
+  - vLLM 等方式：启动时预分配大部分显存 → 避免运行时 OOM
+  - llama.cpp 等方式：按需分配 → 启动快但运行时可能 OOM
+  
+冷启动（Cold Start）：
+  - 推理引擎的加载时间决定了你的服务 Elastic Scaling 的最小响应时间
+  - 如果流量波动大，需要 Keep-alive 或 Model Pooling</code></pre>
+</section>
+</section>
+<section id="request-scheduling并发请求的交通警察" class="level3" data-number="17.3.2">
+<h3 data-number="17.3.2" class="anchored" data-anchor-id="request-scheduling并发请求的交通警察"><span class="header-section-number">17.3.2</span> Request Scheduling：并发请求的交通警察</h3>
+<section id="为什么需要调度" class="level4" data-number="17.3.2.1">
+<h4 data-number="17.3.2.1" class="anchored" data-anchor-id="为什么需要调度"><span class="header-section-number">17.3.2.1</span> 为什么需要调度</h4>
+<p>裸模型一次只能处理一个请求。如果有两个用户同时发送请求：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 裸模型的多用户场景</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>user1_result <span class="op">=</span> model.generate(prompt1)  <span class="co"># 阻塞 5 秒</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>user2_result <span class="op">=</span> model.generate(prompt2)  <span class="co"># 等 user1 完成后才能开始</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># user2 等待了 5 秒 → 用户体验极差</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>即使你开了多个进程/线程，每个进程各自加载一个模型副本，问题更大：</p>
+<pre class="text"><code>两个进程各加载一个 7B 模型 → 显存不够用（14GB vs 单卡 24GB）
+两个请求挤在一个模型上 → 你需要自己写排队、锁、条件变量</code></pre>
+</section>
+<section id="推理引擎的调度策略" class="level4" data-number="17.3.2.2">
+<h4 data-number="17.3.2.2" class="anchored" data-anchor-id="推理引擎的调度策略"><span class="header-section-number">17.3.2.2</span> 推理引擎的调度策略</h4>
+<p>推理引擎维护一个请求队列（Request Queue），所有请求进入队列后由调度器（Scheduler）决定执行顺序：</p>
+<pre class="text"><code>Request A (长上下文，低优先级)
+Request B (短上下文，高优先级)
+Request C (短上下文，高优先级)
+Request D (长上下文，低优先级)
+         ↓
+    [Scheduler]
+         ↓
+Batch 1: B + C（短请求优先组合）
+Batch 2: A + D（长请求放后面）
+
+调度决策维度：
+  - 优先级（Priority）：付费用户 vs 免费用户
+  - 上下文长度：长上下文尽量在一起（减少 Prefill 的碎片）
+  - 等待时间：防止 starvation（请求永远得不到执行）
+  - Preemption：高优先级请求可以抢占低优先级请求的资源</code></pre>
+<p><strong>关键调度策略</strong>：</p>
+<pre class="text"><code>FCFS (First Come First Serve):
+  - 最简单的策略
+  - 问题：短请求被长请求阻塞（Head-of-line Blocking）
+  - 场景：单用户或实验环境
+
+Priority Scheduling:
+  - 支持优先级队列
+  - 问题：低优先级请求可能饿死
+  - 场景：多租户 SaaS 服务
+
+SRPT (Shortest Remaining Processing Time First):
+  - 优先处理预计执行时间最短的请求
+  - 问题：长请求可能被无限推迟
+  - 场景：延迟敏感的应用
+
+Preemptive Scheduling:
+  - 高优先级请求抢占正在执行的低优先级请求
+  - 被抢占的请求可以"暂停"（KV Cache 被保存到 CPU 内存）
+  - 场景：交互式 + 批处理混合负载</code></pre>
+<p><strong>对系统工程师的影响</strong>：</p>
+<pre class="text"><code>Scheduling 策略直接影响用户体验：
+  - Time to First Token（TTFT）：优先级高的请求 TTFT 更短
+  - 长请求的延迟波动：在 SRPT 策略下，长请求的延迟波动更大
+  
+实践建议：
+  - 交互式请求（chat、code review）→ 高优先级，使用 Preemptive
+  - 批量处理（offline inference）→ 低优先级，使用 FCFS
+  - 如果无法区分优先级 → 至少用公平队列（Fair Queuing）</code></pre>
+</section>
+</section>
+<section id="memory-managementgpu-显存的物业管理" class="level3" data-number="17.3.3">
+<h3 data-number="17.3.3" class="anchored" data-anchor-id="memory-managementgpu-显存的物业管理"><span class="header-section-number">17.3.3</span> Memory Management：GPU 显存的物业管理</h3>
+<section id="显存分配难题" class="level4" data-number="17.3.3.1">
+<h4 data-number="17.3.3.1" class="anchored" data-anchor-id="显存分配难题"><span class="header-section-number">17.3.3.1</span> 显存分配难题</h4>
+<p>GPU 显存是一个有限的共享资源。模型推理需要在同一块显存上共存三种数据：</p>
+<pre class="text"><code>┌─────────────────────────────────────┐
+│          GPU Memory (24GB)          │
+├─────────────────────────────────────┤
+│ Model Weights            ~14GB      │ ← 读多写少，基本固定
+│ (LLaMA 7B FP16)                     │
+├─────────────────────────────────────┤
+│ KV Cache               ~2-8GB       │ ← 动态增长，每请求不同
+│ (取决于序列长度和并发数)             │
+├─────────────────────────────────────┤
+│ Activations             ~1-2GB      │ ← 临时，每步变化
+│ (中间计算结果)                       │
+├─────────────────────────────────────┤
+│ Scratch Space           ~1-2GB      │ ← CUDA kernel 临时空间
+└─────────────────────────────────────┘</code></pre>
+<p>直接管理这个内存（尤其是动态的 KV Cache 和 Activations）是裸模型的最大痛点。你经常会遇到：一个请求正常，两个请求 OOM，但你不知道在哪里设上限。</p>
+</section>
+<section id="推理引擎的内存管理机制" class="level4" data-number="17.3.3.2">
+<h4 data-number="17.3.3.2" class="anchored" data-anchor-id="推理引擎的内存管理机制"><span class="header-section-number">17.3.3.2</span> 推理引擎的内存管理机制</h4>
+<p>推理引擎引入了比 PyTorch 原生的 <code>torch.cuda.empty_cache()</code> 更精细的内存管理：</p>
+<pre class="text"><code>Memory Pools（内存池）：
+  预分配一大块显存，由引擎内部管理分配和回收
+  → 避免频繁 cudaMalloc / cudaFree（这些操作很慢）
+  → 避免内存碎片
+
+Paged Memory（分页内存 — vLLM 的核心贡献）：
+  灵感来自操作系统的虚拟内存
+  → 把 KV Cache 切分成固定大小的 Block（Page）
+  → Block 可以放在显存中，也可以 swap 到 CPU 内存
+  → 只有在需要时才实际分配物理内存
+
+Memory Reservation（内存预留）：
+  为模型权重预留固定大小的显存
+  → 剩余的显存用于 KV Cache 和 Activations
+  → 可以在启动时估算：max_kv_cache_size = total_memory - weights - scratch
+
+OOM Guard：
+  在显存不足时：
+  1. 尝试释放缓存池中的空闲 Block
+  2. 尝试把低优先级请求的 KV Cache swap 到 CPU 内存
+  3. 拒绝新请求（而非崩溃）</code></pre>
+<p><strong>设计取舍</strong>：</p>
+<pre class="text"><code>显存效率 vs 吞吐：
+  - 为 KV Cache 预留更多显存 → 可以处理更长的序列或更多并发
+  - 但模型权重也可能需要额外精度（FP16 vs INT4）
+
+Paged Memory 的开销：
+  - Block 太小 → 管理开销大，GPU 利用率低
+  - Block 太大 → 内部碎片（Internal Fragmentation），浪费显存
+  - vLLM 默认 Block size = 16 Token，是一个经过调优的平衡点
+
+CPU Swap 的价值：
+  - 理论上可以无限扩展序列长度（CPU 内存比 GPU 显存大得多）
+  - 但 CPU ↔ GPU 传输带宽远低于 GPU 内部带宽
+  - 实际场景中，Swap 只能在少数请求上使用</code></pre>
+</section>
+</section>
+<section id="kv-cache-management推理的最大显存吞噬者" class="level3" data-number="17.3.4">
+<h3 data-number="17.3.4" class="anchored" data-anchor-id="kv-cache-management推理的最大显存吞噬者"><span class="header-section-number">17.3.4</span> KV Cache Management：推理的最大显存吞噬者</h3>
+<section id="kv-cache-为什么需要管理" class="level4" data-number="17.3.4.1">
+<h4 data-number="17.3.4.1" class="anchored" data-anchor-id="kv-cache-为什么需要管理"><span class="header-section-number">17.3.4.1</span> KV Cache 为什么需要管理</h4>
+<p>第 14 章解释了 KV Cache 的必要性：避免在每一步 Decode 时重新计算所有 Token 的 Key 和 Value。但 KV Cache 也是显存的最大消费者：</p>
+<pre class="text"><code>KV Cache 大小 = 2（K + V）× num_layers × num_heads × head_dim × sequence_length × precision_bytes
+
+LLaMA 7B（FP16）：
+  每 Token 的 KV Cache ≈ 2 × 32 × 32 × 128 × 2 = 0.5 MB
+  4096 Token 的 KV Cache ≈ 0.5 MB × 4096 = 2 GB
+  
+    如果并发 8 个请求：2 GB × 8 = 16 GB
+  
+  这已经是模型权重（14GB）之外的另一大块显存消耗。</code></pre>
+</section>
+<section id="kv-cache-的优化技术" class="level4" data-number="17.3.4.2">
+<h4 data-number="17.3.4.2" class="anchored" data-anchor-id="kv-cache-的优化技术"><span class="header-section-number">17.3.4.2</span> KV Cache 的优化技术</h4>
+<p>推理引擎对 KV Cache 做了多层优化：</p>
+<p><strong>1. Memory-Efficient Storage</strong></p>
+<pre class="text"><code>Paged KV Cache（vLLM）：
+  KV Cache 按 Block 分配，不是按请求一次性分配
+  → 避免"按最大可能长度预分配"的浪费
+  → 假设每个请求预分配 4096 Token 的 KV Cache，但实际只用了 512 Token
+  → 预分配浪费了 87.5% 的显存
+
+K V 独立存储（SGLang）：
+  K 和 V 可以有不同的存储策略
+  → K 需要更多精度（对 Attention 分数影响更大）
+  → V 可以用更低精度（不影响 Attention 分数，只影响加权求和）
+
+INT8 / INT4 KV Cache：
+  KV Cache 可以用比模型权重更低的精度
+  → 质量损失通常可接受（KV Cache 的量化噪声被 Attention 加权求和平均了）
+  → INT8 KV Cache 减少 50% 显存；INT4 减少 75%</code></pre>
+<p><strong>2. Prefix Caching（前缀缓存）</strong></p>
+<p>同一个系统 Prompt 反复出现在多个请求中（比如 ChatGPT 的系统消息 “You are a helpful assistant”）。这些 Token 的 KV Cache 是相同的，不需要重复计算。</p>
+<pre class="text"><code>没有 Prefix Caching：
+  Request 1: [System Prompt + User Message 1] → 计算全部 KV Cache
+  Request 2: [System Prompt + User Message 2] → 重新计算 System Prompt 的 KV Cache
+
+有 Prefix Caching（如 SGLang, vLLM）：
+  Request 1: [System Prompt + User Message 1] → 计算全部 KV Cache
+  Request 2: [System Prompt + User Message 2] → 复用 System Prompt 的 KV Cache！
+
+收益：
+  - System Prompt 越长、复用次数越多，收益越大
+  - 极端场景：System Prompt 2048 Token，1000 次请求
+    节省的计算量 = 2048 × 999 × Transformer Block 的计算量</code></pre>
+<p><strong>3. KV Cache 的共享与隔离</strong></p>
+<pre class="text"><code>多轮对话场景：
+  同一个用户的多轮消息，前一轮的 KV Cache 需要保留给后一轮使用
+  不保留：每轮都需要重新计算整个历史
+  保留：只计算新消息，复用历史 KV Cache
+
+推理引擎需要处理：
+  - 哪些 KV Cache 要保留（活跃会话）
+  - 哪些 KV Cache 可以释放（已结束的会话、超时的会话）
+  - 哪些 KV Cache 可以共享（相同 Prompt 前缀的不同请求）</code></pre>
+</section>
+</section>
+<section id="continuous-batching推理吞吐的突破性优化" class="level3" data-number="17.3.5">
+<h3 data-number="17.3.5" class="anchored" data-anchor-id="continuous-batching推理吞吐的突破性优化"><span class="header-section-number">17.3.5</span> Continuous Batching：推理吞吐的突破性优化</h3>
+<section id="从-static-batching-到-continuous-batching" class="level4" data-number="17.3.5.1">
+<h4 data-number="17.3.5.1" class="anchored" data-anchor-id="从-static-batching-到-continuous-batching"><span class="header-section-number">17.3.5.1</span> 从 Static Batching 到 Continuous Batching</h4>
+<p>第 15 章介绍了 Batching 的基本概念。Static Batching 是”等所有人到齐再发车”：</p>
+<pre class="text"><code>Static Batching：
+  
+  ┌─────┐┌─────┐┌─────┐
+  │  A  ││  B  ││  C  │ ← 等所有请求都到达才开始
+  └──┬──┘└──┬──┘└──┬──┘
+     ↓      ↓      ↓
+  ┌─────────────────┐
+  │   Batch 1       │ ← Prefill + Decode（一次性处理完）
+  │ A | B | C       │
+  └─────────────────┘
+     ↓
+  所有请求完成后才释放 → Batch 2 开始
+
+问题：
+  - 请求 A 短（100 输出 Token），请求 B 长（1000 输出 Token）
+  - A 必须等 B 完成才能释放 → GPU 资源被浪费</code></pre>
+<p>Continuous Batching（持续批处理，由 vLLM 和 ORCA 率先提出）改变了这个模式：</p>
+<pre class="text"><code>Continuous Batching：
+  
+  ┌─────────────────┐
+  │   Batch 1       │ ← A(做完了!) 
+  │ A | B | C       │    A 的 Decode 完成 → A 退出 Batch
+  └─────────────────┘
+     ↓
+  ┌─────────────────┐
+  │   Batch 1'      │ ← D(新请求!)
+  │ B | C | D       │    D 进入 Batch（做 Prefill）
+  └─────────────────┘
+     ↓
+  ┌─────────────────┐
+  │   Batch 1''     │ ← C(做完了!)
+  │ B | D | E       │    C 退出，E 进入
+  └─────────────────┘
+
+核心改变：
+  - Batch 是动态的：请求在生成完成后立刻退出
+  - 新请求可以立即加入正在运行的 Batch
+  - 不需要"等人齐"——减少了 Bubble 时间</code></pre>
+</section>
+<section id="continuous-batching-的实现" class="level4" data-number="17.3.5.2">
+<h4 data-number="17.3.5.2" class="anchored" data-anchor-id="continuous-batching-的实现"><span class="header-section-number">17.3.5.2</span> Continuous Batching 的实现</h4>
+<p>Continuous Batching 对推理引擎的实现有严格要求：</p>
+<pre class="text"><code>Kernel 支持：
+  - 需要 CUDA kernel 支持"不规则"的 Batch
+  - 不是所有 kernel 都支持动态添加/删除请求
+  - vLLM 为此重写了 Attention Kernel（PagedAttention）
+
+Scheduling 配合：
+  - 当前 Batch 中一个请求做完后，引擎立即插入新请求
+  - 新请求需要做 Prefill（计算完整的 KV Cache）
+  - 新请求的 Prefill 和现有请求的 Decode 可以在同一个 kernel 中混合执行
+
+内存管理配合：
+  - 请求退出时，其 KV Cache 的显存立即回收
+  - 新请求加入时，从 Paged Memory Pool 分配 KV Cache 空间</code></pre>
+<p><strong>性能收益</strong>：</p>
+<pre class="text"><code>场景：7B 模型，A100，100 个请求
+  Static Batching：
+    - 理想情况：吞吐 ~1000 Token/s
+    - 实际情况：请求长度不均 → 50% 的 GPU 时间在等长请求完成
+    - 有效吞吐：~500 Token/s
+
+  Continuous Batching：
+    - 请求长度不均的影响大大降低
+    - 吞吐接近理想情况：~900-950 Token/s
+    - 收益在请求长度差异大时最显著</code></pre>
+</section>
+</section>
+<section id="token-streaming让用户不用等到最后" class="level3" data-number="17.3.6">
+<h3 data-number="17.3.6" class="anchored" data-anchor-id="token-streaming让用户不用等到最后"><span class="header-section-number">17.3.6</span> Token Streaming：让用户不用等到最后</h3>
+<section id="为什么需要-streaming" class="level4" data-number="17.3.6.1">
+<h4 data-number="17.3.6.1" class="anchored" data-anchor-id="为什么需要-streaming"><span class="header-section-number">17.3.6.1</span> 为什么需要 Streaming</h4>
+<p>裸模型默认是<strong>一次性输出</strong>：模型生成完所有 Token 后才返回给调用者。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 裸模型调用</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> model.generate(prompt)  <span class="co"># 等 10 秒</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result)  <span class="co"># 用户等了 10 秒才看到第一个字</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Streaming 调用</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> token <span class="kw">in</span> model.generate_stream(prompt):  <span class="co"># 第一 Token ~200ms</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(token, end<span class="op">=</span><span class="st">""</span>)  <span class="co"># 用户几乎立即看到文字在生成</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>从用户体验看，200ms 显示第一个字和 10 秒后全部显示，差异巨大。从系统看，Streaming 改变了 Token 的传输方式——不是最后一次性传输，而是逐 Token 传输。</p>
+</section>
+<section id="推理引擎的-streaming-实现" class="level4" data-number="17.3.6.2">
+<h4 data-number="17.3.6.2" class="anchored" data-anchor-id="推理引擎的-streaming-实现"><span class="header-section-number">17.3.6.2</span> 推理引擎的 Streaming 实现</h4>
+<pre class="text"><code>模型内部（GPU）：
+  Decode Step 1: 生成 Token 1
+    ↓
+  Streaming 中间件：
+    Detokenize Token 1 → "我"
+    把 "我" 放入 Response Buffer
+    立即通过 HTTP SSE 推送
+    ↓
+  用户看到 "我"
+    ↓
+  Decode Step 2: 生成 Token 2
+    ↓
+  Streaming 中间件：
+    Detokenize Token 2 → "是"
+    推送 "是"
+    ↓
+  用户看到 "我 是"
+
+技术细节：
+  - 使用 Server-Sent Events（SSE）协议推送
+  - 每个 Token 不是一个独立的 HTTP 响应，而是一个 Event Stream
+  - 浏览器原生支持 EventSource API 读取 SSE</code></pre>
+<p><strong>Streaming 带来的新问题</strong>：</p>
+<pre class="text"><code>1. Detokenization 的频率：
+   每步 Detokenize → 频繁 CPU 操作（可能成为瓶颈）
+   批量 Detokenize → 延迟增加，失去了 streaming 的优势
+   平衡点：每 1-3 个 Token Detokenize 一次
+
+2. 输出验证的时机：
+   一次性输出：可以在返回前验证格式、合规性
+   Streaming 输出：无法在第一个 Token 出现前验证
+   → 如果输出最终不合规，用户已经看到了部分内容
+   → 常见策略：流式输出 + 后台并行验证，不合规时中断
+
+3. 下游系统的负担：
+   每个 Token 一个事件 → 下游系统每秒可能收到数百个事件
+   → 下游 API 网关、日志系统、评估系统都需要支持高频事件</code></pre>
+</section>
+</section>
+<section id="serving-api把推理变成服务" class="level3" data-number="17.3.7">
+<h3 data-number="17.3.7" class="anchored" data-anchor-id="serving-api把推理变成服务"><span class="header-section-number">17.3.7</span> Serving API：把推理变成服务</h3>
+<section id="为什么需要-serving-api" class="level4" data-number="17.3.7.1">
+<h4 data-number="17.3.7.1" class="anchored" data-anchor-id="为什么需要-serving-api"><span class="header-section-number">17.3.7.1</span> 为什么需要 Serving API</h4>
+<p>裸模型是在 Python 进程内运行的。你的其他服务（Web 后端、CI/CD Pipeline、Agent Runtime）无法直接调用一个 Python 进程的 <code>model.generate()</code>。它们需要一个<strong>网络接口</strong>。</p>
+<p>推理引擎把模型包装成一个 HTTP/gRPC 服务：</p>
+<pre class="text"><code>┌─────────────┐    HTTP/gRPC     ┌──────────────┐
+│  Your App    │ ──────────────→  │  Inference    │
+│  (Go/Python) │ ←──────────────  │  Engine       │
+│  (Agent)     │    Response      │  (vLLM/SGLang)│
+│  (Web)       │                  │              │
+└─────────────┘                  │  Model       │
+                                  │  GPU         │
+                                  └──────────────┘</code></pre>
+</section>
+<section id="serving-api-的核心能力" class="level4" data-number="17.3.7.2">
+<h4 data-number="17.3.7.2" class="anchored" data-anchor-id="serving-api-的核心能力"><span class="header-section-number">17.3.7.2</span> Serving API 的核心能力</h4>
+<pre class="text"><code>RESTful API：
+  POST /v1/completions
+  POST /v1/chat/completions
+  GET  /v1/models
+  
+  参数控制：
+    model, messages/prompt, max_tokens, temperature,
+    top_p, top_k, stop, stream, frequency_penalty,
+    presence_penalty, logprobs
+  
+  返回格式：
+    HTTP Status Code
+    Response Body（JSON 或 SSE Stream）
+
+并发控制：
+  - 最大并发请求数（max_concurrent_requests）
+  - 请求排队（超过并发上限时排队等待）
+  - Rate Limiting（限制每个用户/API Key 的调用频率）
+  - Backpressure（告诉客户端"我忙不过来"）
+
+健康检查：
+  /health → 200 OK（服务正常运行）
+  /metrics → Prometheus 格式的监控指标
+
+动态配置：
+  - 在线更新模型参数（如 temperature、max_tokens）
+  - 在线切换模型（某些引擎支持热加载）</code></pre>
+</section>
+</section>
+<section id="openai-compatible-api降低集成成本" class="level3" data-number="17.3.8">
+<h3 data-number="17.3.8" class="anchored" data-anchor-id="openai-compatible-api降低集成成本"><span class="header-section-number">17.3.8</span> OpenAI-compatible API：降低集成成本</h3>
+<section id="为什么需要兼容-openai-api" class="level4" data-number="17.3.8.1">
+<h4 data-number="17.3.8.1" class="anchored" data-anchor-id="为什么需要兼容-openai-api"><span class="header-section-number">17.3.8.1</span> 为什么需要兼容 OpenAI API</h4>
+<p>OpenAI 的 API 已经成为 LLM 服务的事实标准。几乎所有 LLM 工具链（LangChain、LlamaIndex、OpenAI Python SDK、Vercel AI SDK）都原生支持 OpenAI API 格式。</p>
+<p>如果推理引擎提供 OpenAI-compatible API，你的服务可以在 OpenAI API 和自部署引擎之间无缝切换，改一行基地址即可：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 之前：用 OpenAI API</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> OpenAI(api_key<span class="op">=</span><span class="st">"sk-xxx"</span>, base_url<span class="op">=</span><span class="st">"https://api.openai.com/v1"</span>)</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 之后：用自部署引擎（改一行）</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> OpenAI(api_key<span class="op">=</span><span class="st">"not-needed"</span>, base_url<span class="op">=</span><span class="st">"http://localhost:8000/v1"</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 代码不需要任何其他改动</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="openai-api-兼容层的实现" class="level4" data-number="17.3.8.2">
+<h4 data-number="17.3.8.2" class="anchored" data-anchor-id="openai-api-兼容层的实现"><span class="header-section-number">17.3.8.2</span> OpenAI API 兼容层的实现</h4>
+<p>推理引擎需要实现的 API 端点：</p>
+<pre class="text"><code>Required for basic compatibility:
+  POST /v1/chat/completions
+    messages[{"role": "system", "content": "..."},
+             {"role": "user", "content": "..."}]
+    → 返回 Chat Completion Response
+
+  POST /v1/completions
+    prompt="..."
+    → 返回 Completion Response
+
+  GET /v1/models
+    → 返回可用模型列表
+
+Optional for advanced compatibility:
+  POST /v1/embeddings      (embedding 模型)
+  POST /v1/moderations     (内容审核)
+  POST /v1/audio/speech    (TTS)
+  POST /v1/audio/transcriptions (STT)</code></pre>
+<p><strong>兼容性的挑战</strong>：</p>
+<pre class="text"><code>Chat Template 的差异：
+  OpenAI API 使用 messages[] 格式，屏蔽了底层 prompt 构造
+  推理引擎需要把 messages[] 转换成模型实际需要的 Chat Template
+  每个模型的 Chat Template 不同：
+    LLaMA: &lt;|begin_of_text|&gt;&lt;|start_header_id|&gt;system&lt;|end_header_id|&gt;...
+    Qwen: &lt;|im_start|&gt;system...
+    ChatML: &lt;|im_start|&gt;system...
+  → 引擎需要内置每个模型的 Chat Template 处理
+
+Sampling 参数的差异：
+  OpenAI API 的参数集（temperature, top_p, max_tokens）
+  自部署模型可能支持更多参数（如 repetition_penalty, min_p）
+  → 引擎需要做参数映射和验证
+
+Tool Calling（函数调用）：
+  OpenAI API 的 tool_calling 格式
+  → 引擎需要为不自带 Tool Calling 能力的模型
+    生成 Tool Calling 的格式提示和输出解析</code></pre>
+</section>
+</section>
+<section id="代表系统对比" class="level3" data-number="17.3.9">
+<h3 data-number="17.3.9" class="anchored" data-anchor-id="代表系统对比"><span class="header-section-number">17.3.9</span> 代表系统对比</h3>
+<p>6 个主流推理引擎的定位、取舍和适用场景。</p>
+<section id="引擎全景" class="level4" data-number="17.3.9.1">
+<h4 data-number="17.3.9.1" class="anchored" data-anchor-id="引擎全景"><span class="header-section-number">17.3.9.1</span> 引擎全景</h4>
+<pre class="text"><code>             GPU 推理              CPU/混合推理
+         ┌─────────────────┬─────────────────────┐
+高性能    │  vLLM            │                     │
+生产级    │  SGLang          │    llama.cpp        │
+         │  TensorRT-LLM    │    (GGUF)           │
+         ├─────────────────┼─────────────────────┤
+易用性    │                  │    Ollama           │
+友好      │  LMDeploy        │    (llama.cpp 封装)  │
+         │                  │                     │
+         └─────────────────┴─────────────────────┘</code></pre>
+</section>
+<section id="vllm" class="level4" data-number="17.3.9.2">
+<h4 data-number="17.3.9.2" class="anchored" data-anchor-id="vllm"><span class="header-section-number">17.3.9.2</span> vLLM</h4>
+<pre class="text"><code>定位：高性能 GPU 推理引擎，当前最主流的生产级选择
+核心贡献：PagedAttention（分页 KV Cache）、Continuous Batching
+形态：Python 库 + HTTP 服务
+
+优势：
+  - Continuous Batching 实现成熟，吞吐领先
+  - PagedAttention 显著降低 KV Cache 内存碎片
+  - OpenAI-compatible API 完善
+  - 社区活跃，Hugging Face 深度集成
+  - 支持 Prefix Caching（自动缓存相同 Prompt 前缀的 KV Cache）
+
+劣势：
+  - 仅支持 GPU（NVIDIA CUDA, AMD ROCm）
+  - 不支持 CPU 推理
+  - 配置参数多（需要做 tuning）
+  - 冷启动较慢（20-60 秒加载模型）
+
+典型使用方式：
+  vllm serve meta-llama/Llama-3.1-8B-Instruct --dtype bfloat16
+
+场景：生产级 GPU 推理，多用户并发，延迟敏感</code></pre>
+</section>
+<section id="sglang" class="level4" data-number="17.3.9.3">
+<h4 data-number="17.3.9.3" class="anchored" data-anchor-id="sglang"><span class="header-section-number">17.3.9.3</span> SGLang</h4>
+<pre class="text"><code>定位：下一代推理引擎，面向复杂推理场景
+核心贡献：RadixAttention（前缀树的 KV Cache 管理）、Structured Generation
+形态：Python 库 + HTTP 服务
+
+优势：
+  - RadixAttention：比 Prefix Caching 更精细——自动管理和复用
+    所有请求的 KV Cache 公共前缀（不是整个 Prompt 前缀）
+  - Structured Generation：原生支持 JSON Schema、正则约束的生成
+    适合函数调用、结构化输出场景
+  - 多模态支持好（图片、视频、音频）
+  - 对 System Prompt 高度复用的场景优化出色
+
+劣势：
+  - 较新（社区和工具链不如 vLLM 成熟）
+  - 同样仅支持 GPU
+  - Structured Generation 对简单场景可能过度设计
+
+典型使用方式：
+  python -m sglang.launch_server --model meta-llama/Llama-3.1-8B-Instruct
+
+场景：需要结构化生成、System Prompt 高度复用、复杂推理管线</code></pre>
+</section>
+<section id="tensorrt-llm" class="level4" data-number="17.3.9.4">
+<h4 data-number="17.3.9.4" class="anchored" data-anchor-id="tensorrt-llm"><span class="header-section-number">17.3.9.4</span> TensorRT-LLM</h4>
+<pre class="text"><code>定位：NVIDIA 官方推理引擎，极致 GPU 优化
+核心优势：NVIDIA 深度优化（TensorRT, CUDA Kernel, FP8）
+形态：C++ 运行时 + Python API
+
+优势：
+  - NVIDIA GPU 上的最高性能（FP8 推理、In-Flight Batching）
+  - FP8 推理：H100 专属优化，比 FP16 吞吐提升 2x
+  - In-Flight Batching（TensorRT-LLM 版的 Continuous Batching）
+  - 和 NVIDIA 生态（NIM, Triton Inference Server）深度集成
+
+劣势：
+  - 仅支持 NVIDIA GPU（不支持 AMD）
+  - 构建过程繁琐（需要模型编译，编译时间 10-60 分钟）
+  - 需要 NVIDIA 生态（Triton, NIM）才能发挥最大价值
+  - 对非 NVIDIA 用户几乎不可用
+
+典型使用方式：
+  # 先编译模型
+  python build.py --model_dir llama-8b --output_dir ./engines
+  # 再运行服务
+  python run.py --engine_dir ./engines
+
+场景：NVIDIA 全栈用户，追求极致吞吐，H100 集群</code></pre>
+</section>
+<section id="llama.cpp" class="level4" data-number="17.3.9.5">
+<h4 data-number="17.3.9.5" class="anchored" data-anchor-id="llama.cpp"><span class="header-section-number">17.3.9.5</span> llama.cpp</h4>
+<pre class="text"><code>定位：CPU / 混合推理引擎，GGUF 格式
+核心贡献：GGUF 格式、CPU 推理优化、量化推理
+形态：C++ 命令行工具 + HTTP 服务
+
+优势：
+  - CPU 推理：不需要 GPU，在 MacBook、树莓派上也能跑
+  - GGUF 统一格式：模型权重 + 配置 + 分词器在一个文件
+  - 20+ 种量化级别：从 Q4_0 到 Q8_0，精细控制质量和速度
+  - Apple Silicon 优化（Metal GPU 加速）
+  - 启动快（秒级加载 GGUF 模型）
+
+劣势：
+  - GPU 推理性能不如 vLLM / TensorRT-LLM
+  - Continuous Batching 支持较弱
+  - API 功能少（OpenAI-compatible 需要额外配置）
+  - 大规模部署的工具链不成熟
+
+典型使用方式：
+  llama-server -m llama-3.1-8b-instruct.Q4_K_M.gguf --port 8080
+
+场景：本地开发、个人使用、CPU 部署、低成本边缘推理</code></pre>
+</section>
+<section id="ollama" class="level4" data-number="17.3.9.6">
+<h4 data-number="17.3.9.6" class="anchored" data-anchor-id="ollama"><span class="header-section-number">17.3.9.6</span> Ollama</h4>
+<pre class="text"><code>定位：llama.cpp 的易用封装，用户友好的本地推理工具
+核心贡献：模型管理和下载（"Docker for LLM"）
+形态：Go 语言服务 + CLI
+
+优势：
+  - 极简体验：ollama run llama3.1:8b 即可运行
+  - 自动下载模型（从 Ollama Library）
+  - OpenAI-compatible API（默认 /v1/chat/completions）
+  - 跨平台（macOS, Linux, Windows, Docker）
+  - 模型管理（list, pull, rm, cp）
+
+劣势：
+  - 底层依赖 llama.cpp，GPU 推理性能上限不高
+  - 自定义配置能力弱（不如直接使用 llama.cpp）
+  - 大规模生产部署的权威性不足
+  - 企业级功能缺失（多卡、分布式）
+
+典型使用方式：
+  ollama run llama3.1:8b
+  # 或作为服务：
+  ollama serve &amp;&amp; curl http://localhost:11434/api/chat
+
+场景：本地快速体验、个人开发、团队内共享、原型验证</code></pre>
+</section>
+<section id="lmdeploy" class="level4" data-number="17.3.9.7">
+<h4 data-number="17.3.9.7" class="anchored" data-anchor-id="lmdeploy"><span class="header-section-number">17.3.9.7</span> LMDeploy</h4>
+<pre class="text"><code>定位：生产级 GPU 推理引擎，侧重量化模型和推理效率
+核心贡献：TurboMind 推理引擎、4-bit KV Cache
+形态：Python 库 + HTTP 服务
+
+优势：
+  - TurboMind：高性能推理后端，Continuous Batching + Paged KV Cache
+  - 4-bit KV Cache：量化 KV Cache 到 INT4，减少 75% 显存占用
+  - AWQ 量化原生支持
+  - 模型串行（Model Serialization）：把多轮对话的 KV Cache 持久化到磁盘
+  - 和 Hugging Face 生态兼容性好
+
+劣势：
+  - 社区和生态不如 vLLM
+  - 文档以中文为主（国际社区受限）
+  - 主要面向 GPU 推理，CPU 支持弱
+
+典型使用方式：
+  lmdeploy serve api_server meta-llama/Llama-3.1-8B-Instruct
+
+场景：需要 KV Cache 极致压缩、量化模型部署、中文社区用户</code></pre>
+</section>
+<section id="引擎选型速查表" class="level4" data-number="17.3.9.8">
+<h4 data-number="17.3.9.8" class="anchored" data-anchor-id="引擎选型速查表"><span class="header-section-number">17.3.9.8</span> 引擎选型速查表</h4>
+<pre class="text"><code>选型维度             推荐
+─────────────────────────────────────────────────────
+GPU 生产级推理       vLLM（主流） 或 SGLang（结构化生成）
+NVIDIA 全栈          TensorRT-LLM（极致性能）
+本地 CPU 推理        llama.cpp（GGUF）
+本地快速体验         Ollama
+量化模型部署         LMDeploy（4-bit KV Cache）
+Apple Silicon        llama.cpp 或 Ollama
+结构化生成           SGLang
+Tool Calling 密集    SGLang 或 vLLM
+多模态               SGLang 或 vLLM（近期加入支持）
+Streaming API        vLLM 或 SGLang（原生 SSE 支持）
+最小部署成本         Ollama 或 llama.cpp（不需要 GPU）</code></pre>
+</section>
+</section>
+</section>
+<section id="例子为-ai-代码审查选择推理引擎" class="level2" data-number="17.4">
+<h2 data-number="17.4" class="anchored" data-anchor-id="例子为-ai-代码审查选择推理引擎"><span class="header-section-number">17.4</span> 例子：为 AI 代码审查选择推理引擎</h2>
+<p>回到贯穿全书的 AI 代码审查助手。在 Part IV 中，我们已经：</p>
+<ul>
+<li>第 13 章：理解了推理过程</li>
+<li>第 14 章：理解了 Prefill/Decode 的性能瓶颈</li>
+<li>第 15 章：理解了 Batching 和吞吐</li>
+</ul>
+<p>现在我们要选择推理引擎。</p>
+<section id="场景回顾" class="level3" data-number="17.4.1">
+<h3 data-number="17.4.1" class="anchored" data-anchor-id="场景回顾"><span class="header-section-number">17.4.1</span> 场景回顾</h3>
+<pre class="text"><code>50 人 SaaS 创业公司，CI/CD Pipeline 中的代码审查系统。
+当前使用 GPT-4 API，每月 $3,000，开源代码有隐私顾虑。
+目标：自部署推理引擎，降低成本和隐私风险。</code></pre>
+</section>
+<section id="step-1确定推理硬件" class="level3" data-number="17.4.2">
+<h3 data-number="17.4.2" class="anchored" data-anchor-id="step-1确定推理硬件"><span class="header-section-number">17.4.2</span> Step 1：确定推理硬件</h3>
+<pre class="text"><code>代码审查任务的模型需求：
+  - 模型大小：7-13B（第 17 章的分析结论：70% 的审查任务只需 7-13B）
+  - 量化方案：INT4 AWQ（质量损失可以接受）
+  
+硬件选择：
+  - 一台 RTX 4090（24GB 显存，~$1,600）
+  - 模型：Llama 3.1 8B INT4 AWQ（~4.5GB）
+  - 剩余显存可用于 KV Cache 和 Continuous Batching</code></pre>
+</section>
+<section id="step-2引擎选型" class="level3" data-number="17.4.3">
+<h3 data-number="17.4.3" class="anchored" data-anchor-id="step-2引擎选型"><span class="header-section-number">17.4.3</span> Step 2：引擎选型</h3>
+<pre class="text"><code>候选方案分析：
+
+方案 A：vLLM（推荐）
+  适合：
+    - GPU 推理（RTX 4090）
+    - Continuous Batching（CI/CD pipeline 可能有并发 PR 审查）
+    - OpenAI-compatible API（现有 GPT-4 API 调用代码可以直接复用）
+    - 社区生态好（文档、工具链、问题排查都方便）
+  
+  配置示例：
+    vllm serve /models/llama-3.1-8b-awq \
+      --dtype half \
+      --max-model-len 16384 \
+      --gpu-memory-utilization 0.9 \
+      --max-num-seqs 8 \
+      --enable-prefix-caching
+  
+  优势：Continuous Batching 可以在多个 PR 同时提交时保持高吞吐
+
+方案 B：SGLang
+  适合：
+    - 如果代码审查输出需要严格 JSON 格式（结构化生成）
+    - 如果 System Prompt 模板化（所有审查请求共享大量系统 Prompt）
+  
+  配置示例：
+    python -m sglang.launch_server \
+      --model /models/llama-3.1-8b-awq \
+      --host 0.0.0.0 \
+      --port 8000
+  
+  RadixAttention 收益：代码审查的 System Prompt 通常是固定的，
+  前缀缓存可以节省 20-30% 的 KV Cache 计算
+
+方案 C：Ollama
+  适合：
+    - 快速原型验证
+    - 不需要 Continuous Batching 的高并发
+  
+  配置示例：
+    ollama run llama3.1:8b
+  
+  适用性评估：如果 PR 审查频率不高（每天 10-50 次），Ollama 足够。
+  如果 CI/CD Pipeline 在高峰期同时提交 10+ 个 PR，Ollama 的吞吐可能不足。
+
+方案 D：llama.cpp
+  适合：
+    - 不需要 GPU（如果团队买不到 RTX 4090）
+    - 用 Mac Studio 或 CPU 推理
+  
+  配置示例：
+    llama-server -m llama-3.1-8b-instruct.Q4_K_M.gguf -ngl 99
+  
+  适用性评估：CPU 推理延迟较高（~20 Token/s），但如果有足够的硬件，
+  可以满足非实时审查需求。</code></pre>
+</section>
+<section id="step-3最终选择" class="level3" data-number="17.4.4">
+<h3 data-number="17.4.4" class="anchored" data-anchor-id="step-3最终选择"><span class="header-section-number">17.4.4</span> Step 3：最终选择</h3>
+<pre class="text"><code>推荐方案：vLLM（GPU 生产级推理）+ Llama 3.1 8B AWQ
+
+理由：
+  1. 与现有代码兼容：换了基地址一行代码，GPT-4 的调用代码无需改动
+  2. Continuous Batching：CI/CD 高峰期的并发 PR 审查无障碍
+  3. Prefix Caching：System Prompt 模板的 KV Cache 复用（节省 20-30% 计算）
+  4. 社区成熟：遇到问题容易找到方案
+  5. 未来扩展：如果后续需要升级到 70B 模型，vLLM 的多卡支持完善
+
+部署架构：
+  CI/CD Trigger (GitHub Webhook)
+         ↓
+  Code Review Service (Python, FastAPI)
+         ↓  HTTP (OpenAI-compatible API)
+  vLLM Server (RTX 4090, Llama 3.1 8B AWQ)
+         ↓
+  GPU (CUDA, INT4 AWQ Kernel)
+
+Fallback：
+  - vLLM 服务不可用 → 回退到 GPT-4 API
+  - 复杂审查（架构分析）→ 仍然走 GPT-4（模型路由，第 18 章展开）</code></pre>
+</section>
+</section>
+<section id="小结" class="level2" data-number="17.5">
+<h2 data-number="17.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">17.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>推理引擎不是”模型的包装”——它是推理由原理变成系统的关键层。</strong> 裸模型只能做一件事：输入 Token → 输出 Token。推理引擎把这件事变成完整的服务系统，不需要每个产品团队重新实现一遍。</p></li>
+<li><p><strong>Model Loading 解决了”模型怎么跑起来”的问题。</strong> 从权重发现、精度转换、设备映射到 Warmup，不同引擎有不同的冷启动时间——这对弹性部署至关重要。</p></li>
+<li><p><strong>Request Scheduling 让多用户并发成为可能。</strong> 优先级、公平性、Preemption 策略直接决定了用户体验（TTFT）和系统效率。交互式请求和批处理请求需要不同的调度策略。</p></li>
+<li><p><strong>Memory Management 是推理引擎最隐蔽但最重要的工程贡献。</strong> Paged Memory（vLLM 的 PagedAttention）把 KV Cache 的显存利用率从 ~60% 提升到 95%+，这是推理引擎能支持长上下文和高并发的根本原因。</p></li>
+<li><p><strong>KV Cache Management 不只是一个”缓存问题”</strong>。它涉及分配策略（一次性预分配 vs 分页分配）、前缀共享（多个请求共享相同的 Prompt 前缀）、精度取舍（INT8/INT4 KV Cache 的质量 vs 显存）。Prefix Caching 在模板化 Prompt 场景中可节省 20-30% 的计算。</p></li>
+<li><p><strong>Continuous Batching 是推理吞吐提升的最大单一技术贡献。</strong> 它把 Batch 从”静态集合”变成”动态流水线”——请求完成就退出，新请求随时加入。在请求长度差异大的场景中，吞吐提升 1.5-2x。</p></li>
+<li><p><strong>Token Streaming 改变了推理的用户体验范式。</strong> 从”等完整响应”到”逐 Token 显示”，TTFT 从秒级降到百毫秒级。但 Streaming 也带来了新问题：Detokenization 频率、输出验证时机、下游系统的高频事件处理。</p></li>
+<li><p><strong>OpenAI-compatible API 是 LLM 行业的”接口标准化”成果。</strong> 你的产品可以在 OpenAI API 和自部署引擎之间无缝切换，改一行基地址即可。这不是技术壁垒——这是生态红利。选择引擎时，OpenAI API 兼容性是一个”必须具备”的默认条件。</p></li>
+<li><p><strong>6 个引擎服务于不同的场景。</strong> vLLM（GPU 生产级通用）、SGLang（结构化生成和前缀复用）、TensorRT-LLM（NVIDIA 极致优化）、llama.cpp（CPU/本地推理）、Ollama（易用封装）、LMDeploy（量化推理）。选引擎不选”最好的”，选”最适合你场景的”。</p></li>
+</ol>
+<section id="连接-part-v生产工程" class="level3" data-number="17.5.1">
+<h3 data-number="17.5.1" class="anchored" data-anchor-id="连接-part-v生产工程"><span class="header-section-number">17.5.1</span> 连接 Part V：生产工程</h3>
+<p>Part IV 至此完成了四个层次的知识构建：</p>
+<pre class="text"><code>第 13 章：推理内部原理（Token → Transformer → Sampling）
+第 14 章：推理性能约束（Prefill / Decode / KV Cache）
+第 15 章：系统级取舍（Latency / Throughput / Cost）
+第 16 章（本章）：推理引擎能力（Scheduling / Memory / Batching / Streaming）
+
+你现在应该能回答：
+  - 推理引擎解决了裸模型不能服务的哪些问题？
+  - 什么场景用 vLLM、什么场景用 llama.cpp？
+  - Continuous Batching 为什么是吞吐的关键？
+  - KV Cache 管理怎么做才能支持长上下文？</code></pre>
+<p>Part V 将在此基础上，把推理服务放入生产环境中：</p>
+<pre class="text"><code>第 18 章：Model Routing——把多个推理引擎和云端 API 组合使用
+第 19 章：Evaluation——衡量推理服务的质量
+第 20 章：Observability——监控推理引擎的运行状态
+第 21 章：Reliability——确保推理服务在生产中不出问题</code></pre>
+<p>整个 Part IV 的最终产出是：<strong>你能为一个 LLM 系统选择、部署、调优推理引擎。</strong> 不是教你怎么用某个框架，而是让你理解推理引擎的 8 个核心能力，在任何框架下都能做出正确的系统工程决策。</p>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="17.6">
+<h2 data-number="17.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">17.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 为你的场景画推理引擎选择决策树</strong></p>
+<pre class="text"><code>输入条件：
+  - 推理硬件：GPU / CPU / Apple Silicon / 混合
+  - 并发要求：单用户 / 小规模 / 高并发
+  - 延迟要求：交互式（&lt;500ms）/ 批处理（可接受数秒）
+  - 模型大小：7B / 13B / 70B
+  - 量化需求：需要量化 / 不需要量化
+
+输出：一个引擎选择（vLLM / SGLang / TensorRT-LLM / llama.cpp / Ollama）</code></pre>
+<p><strong>2. 比较裸模型和推理引擎的调用代码</strong></p>
+<pre class="text"><code>裸模型（Hugging Face transformers）：
+  model = AutoModelForCausalLM.from_pretrained("llama-8b")
+  tokenizer = AutoTokenizer.from_pretrained("llama-8b")
+  inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
+  outputs = model.generate(**inputs, max_new_tokens=512)
+  text = tokenizer.decode(outputs[0])
+
+推理引擎（vLLM OpenAI API）：
+  client = OpenAI(base_url="http://localhost:8000/v1")
+  response = client.chat.completions.create(
+      model="llama-8b",
+      messages=[{"role": "user", "content": prompt}],
+      stream=True
+  )
+  for chunk in response:
+      print(chunk.choices[0].delta.content, end="")
+
+关键差异：
+  - 裸模型需要自己管理 GPU、精度、批处理、Streaming
+  - 推理引擎一行代码实现 Streaming 和 API 暴露</code></pre>
+<p><strong>3. 估算推理引擎的显存分配</strong></p>
+<pre class="text"><code>以 RTX 4090（24GB）运行 Llama 3.1 8B INT4 为例：
+
+模型权重：
+  8B × 0.5 bytes (INT4) = 4GB
+  需要额外 ~10% 的 Dequantization 中间缓存 = ~0.4GB
+  小计：~4.4GB
+
+KV Cache：
+  每 Token（8B, 32 layers, 32 heads, head_dim=128, 2 bytes per value）：
+    ≈ 2 × 32 × 32 × 128 × 2 = 0.5 MB
+  最大序列长度 8192 Token：
+    ≈ 0.5 MB × 8192 = ~4GB
+  并发 4 请求：~16GB
+
+剩余显存：24 - 4.4 - 16 = ~3.6GB（激活值、CUDA kernel 临时空间）
+
+结论：RTX 4090 可以支持 4 个并发请求的 8K 上下文。
+如果上下文更长或并发更高，需要启用 swap 或降低 max_num_seqs。</code></pre>
+<p><strong>4. 测试不同引擎的 Streaming 行为</strong></p>
+<pre class="text"><code>用同一个模型（如 Llama 3.1 8B）部署到 vLLM、Ollama、llama.cpp，
+用同一个 Prompt 测试：
+
+curl http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llama-8b",
+    "messages": [{"role": "user", "content": "写一段 200 字的自我介绍"}],
+    "stream": true,
+    "max_tokens": 200
+  }'
+
+观察：
+  - Time to First Token（TTFT）：哪个引擎最快？
+  - Tokens per Second（TPS）：哪个引擎吞吐最高？
+  - 输出的流畅性：是否有"卡顿"（长时间没有 Token 推送）？
+  - 结果是否一致：不同引擎的采样策略是否导致输出差异？</code></pre>
+<p><strong>5. 检查你的推理服务是否可以用推理引擎替换</strong></p>
+<pre class="text"><code>如果你的产品当前直接调用 OpenAI API：
+
+检查清单：
+  □ 当前调用的是 POST /v1/chat/completions？
+  □ 参数是否都是 OpenAI API 标准参数（temperature, top_p, max_tokens, stream）？
+  □ 是否使用了 OpenAI 特有的功能（如 response_format: json_object）？
+  □ 是否使用了 OpenAI 的 function calling / tool calling（部分引擎支持）？
+  □ 是否依赖了 OpenAI 自己的模型（如 gpt-4o 对特定任务的独特优势）？
+
+如果前三条都是 Yes，你可以在 10 分钟内切换到自部署推理引擎。
+如果第四条也是 Yes，需要确认引擎是否支持 tool calling。
+如果第五条是 Yes，切换后可能需要评估自部署模型的质量退化。</code></pre>
+<p><strong>6. 设计你的引擎监控面板</strong></p>
+<pre class="text"><code>关键监控指标：
+
+引擎级别：
+  - 请求队列深度（waiting_queue_size）
+  - 活跃请求数（num_requests_running）
+  - KV Cache 使用率（gpu_cache_usage）
+  - GPU 显存使用率（gpu_memory_usage）
+  - GPU 利用率（gpu_compute_util）
+
+请求级别：
+  - P50 / P95 / P99 Time to First Token
+  - P50 / P95 / P99 Tokens per Second
+  - 请求成功率（非 200 响应 / 异常中断）
+  - 平均输入 Token 数、平均输出 Token 数
+
+业务级别：
+  - 每小时请求量
+  - 每请求平均成本（Token 数 × 成本/Token）
+  - Fallback 频率（本地引擎失败后切换到云端 API 的次数）
+
+这些指标在第 20 章（Observability）会详细展开。</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-15-batching-latency-throughput-cost.html" class="pagination-link" aria-label="Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-17-quantization-local-deployment.html" class="pagination-link" aria-label="Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）">
+        <span class="nav-page-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

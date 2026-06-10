@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>8&nbsp; Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-08-tool-calling.html" rel="next">
+<link href="./chapter-06-agent-basics.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-07-agent-runtime.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">8.1</span> 本章问题</a></li>
+  <li><a href="#背景agent-不是结构是运行过程" id="toc-背景agent-不是结构是运行过程" class="nav-link" data-scroll-target="#背景agent-不是结构是运行过程"><span class="header-section-number">8.2</span> 背景：Agent 不是结构，是运行过程</a></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">8.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#运行时循环引擎the-run-loop" id="toc-运行时循环引擎the-run-loop" class="nav-link" data-scroll-target="#运行时循环引擎the-run-loop"><span class="header-section-number">8.3.1</span> 运行时循环引擎（The Run Loop）</a></li>
+  <li><a href="#状态初始化与恢复" id="toc-状态初始化与恢复" class="nav-link" data-scroll-target="#状态初始化与恢复"><span class="header-section-number">8.3.2</span> 状态初始化与恢复</a></li>
+  <li><a href="#action-selection选择策略" id="toc-action-selection选择策略" class="nav-link" data-scroll-target="#action-selection选择策略"><span class="header-section-number">8.3.3</span> Action Selection：选择策略</a></li>
+  <li><a href="#tool-call-的执行与结果回传" id="toc-tool-call-的执行与结果回传" class="nav-link" data-scroll-target="#tool-call-的执行与结果回传"><span class="header-section-number">8.3.4</span> Tool Call 的执行与结果回传</a></li>
+  <li><a href="#observation-state-update" id="toc-observation-state-update" class="nav-link" data-scroll-target="#observation-state-update"><span class="header-section-number">8.3.5</span> Observation → State Update</a></li>
+  <li><a href="#reflection-replan" id="toc-reflection-replan" class="nav-link" data-scroll-target="#reflection-replan"><span class="header-section-number">8.3.6</span> Reflection / Replan</a></li>
+  <li><a href="#termination-条件" id="toc-termination-条件" class="nav-link" data-scroll-target="#termination-条件"><span class="header-section-number">8.3.7</span> Termination 条件</a></li>
+  <li><a href="#错误处理与恢复" id="toc-错误处理与恢复" class="nav-link" data-scroll-target="#错误处理与恢复"><span class="header-section-number">8.3.8</span> 错误处理与恢复</a></li>
+  <li><a href="#循环控制步数token预算" id="toc-循环控制步数token预算" class="nav-link" data-scroll-target="#循环控制步数token预算"><span class="header-section-number">8.3.9</span> 循环控制（步数、Token、预算）</a></li>
+  </ul></li>
+  <li><a href="#例子与实践ai-代码审查-agent-的-runtime-实现" id="toc-例子与实践ai-代码审查-agent-的-runtime-实现" class="nav-link" data-scroll-target="#例子与实践ai-代码审查-agent-的-runtime-实现"><span class="header-section-number">8.4</span> 例子与实践：AI 代码审查 Agent 的 Runtime 实现</a>
+  <ul class="collapse">
+  <li><a href="#runtime-的完整执行过程" id="toc-runtime-的完整执行过程" class="nav-link" data-scroll-target="#runtime-的完整执行过程"><span class="header-section-number">8.4.1</span> Runtime 的完整执行过程</a></li>
+  <li><a href="#这个执行过程的关键启示" id="toc-这个执行过程的关键启示" class="nav-link" data-scroll-target="#这个执行过程的关键启示"><span class="header-section-number">8.4.2</span> 这个执行过程的关键启示</a></li>
+  <li><a href="#最小-runtime-实现" id="toc-最小-runtime-实现" class="nav-link" data-scroll-target="#最小-runtime-实现"><span class="header-section-number">8.4.3</span> 最小 Runtime 实现</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">8.5</span> 小结</a></li>
+  <li><a href="#连接下一章" id="toc-连接下一章" class="nav-link" data-scroll-target="#连接下一章"><span class="header-section-number">8.6</span> 连接下一章</a></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">8.7</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-04-task-modeling.html">Part II：Task, Workflow and Agent Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-07-agent-runtime.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">8.1</span> 本章问题</h2>
+<p>第 6 章拆解了 Agent 的八个组件——Goal、State、Context、Memory、Tools、Policy、LLM、Runtime。那一章的结尾说：“没有 Runtime，Agent 只是一个永远不会被执行的架构蓝图。”</p>
+<p>这一章就来执行它。</p>
+<p>本章回答一个核心问题：<strong>Agent 不是”会思考”，而是如何通过运行时系统执行任务？</strong></p>
+<p>八个组件中，Runtime 是最容易被低估的一个。很多人把 Agent Runtime 理解成”一个 while 循环里调模型”——技术上说没错，但这就好比把操作系统理解成”一个 while 循环里执行指令”。Runtime 的核心挑战不在于”循环”，而在于循环里的每一步都有几十种出错的方式：</p>
+<ul>
+<li>模型返回了格式不正确的工具调用</li>
+<li>工具超时了</li>
+<li>工具返回了 10 万 Token 的数据，Context 装不下</li>
+<li>Agent 陷入了死循环，同一个步骤重复了 10 次</li>
+<li>Token 预算用完了，但任务只完成了一半</li>
+<li>Agent 崩溃了，State 全部丢失，无法恢复</li>
+</ul>
+<p>Runtime 就是处理所有这些”真实世界的问题”的执行引擎。</p>
+</section>
+<section id="背景agent-不是结构是运行过程" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="背景agent-不是结构是运行过程"><span class="header-section-number">8.2</span> 背景：Agent 不是结构，是运行过程</h2>
+<p>第 6 章把 Agent 定义为一个<strong>静态结构</strong>——八个组件的集合。但那只是一个架构图。真正的 Agent 是一个<strong>动态过程</strong>：</p>
+<pre class="text"><code>架构图（第 6 章）：
+  Agent = Goal + State + Context + Memory + Tools + Policy + LLM + Runtime
+
+运行过程（本章）：
+  Agent = 输入 →
+          初始化 →
+          循环 {
+            规划 → 选动作 → 调工具 → 观察 → 更新状态 → 反思
+          } →
+          终止 →
+          输出</code></pre>
+<p><strong>架构图告诉你 Agent 有什么。运行过程告诉你 Agent 做什么。</strong></p>
+<p>八个组件在运行中是<strong>按时间线组织的</strong>。Runtime 的角色就是把这些组件串联成一个可执行的循环，并在这个过程中处理所有”非理想情况”：</p>
+<ul>
+<li>工具失败了怎么办？</li>
+<li>模型输出的格式不对怎么办？</li>
+<li>Agent 陷入死循环怎么办？</li>
+<li>Token 花完了怎么办？</li>
+</ul>
+<p>这些问题在架构图上不存在——所有组件都干干净净地排列在那里。但在运行过程中，这些问题每分每秒都可能出现。</p>
+<p>这就是 Runtime 存在的意义。</p>
+</section>
+<section id="核心内容" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">8.3</span> 核心内容</h2>
+<section id="运行时循环引擎the-run-loop" class="level3" data-number="8.3.1">
+<h3 data-number="8.3.1" class="anchored" data-anchor-id="运行时循环引擎the-run-loop"><span class="header-section-number">8.3.1</span> 运行时循环引擎（The Run Loop）</h3>
+<p>Agent Runtime 的核心是一个循环。这个循环在不同的框架中有不同的名字——LangChain 叫它”AgentExecutor”，OpenAI 叫它”Run Loop”，Anthropic 叫它”Tool Use Loop”。但本质都一样：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> AgentRuntime:</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Agent 运行时：核心循环引擎"""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, components: AgentComponents):</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.state <span class="op">=</span> components.state</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.context <span class="op">=</span> components.context_builder</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.policy <span class="op">=</span> components.policy</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.tools <span class="op">=</span> components.tools</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.llm <span class="op">=</span> components.llm</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.memory <span class="op">=</span> components.memory</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.goal <span class="op">=</span> components.goal</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.constraints <span class="op">=</span> components.constraints</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> run(<span class="va">self</span>, task_input: <span class="bu">dict</span>) <span class="op">-&gt;</span> AgentOutput:</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Phase 1: 初始化 State</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.state.initialize(task_input)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Phase 2-9: 主循环</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="kw">not</span> <span class="va">self</span>._should_terminate():</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Phase 2: 构造 Context</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>            ctx <span class="op">=</span> <span class="va">self</span>.context.assemble(</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>                state<span class="op">=</span><span class="va">self</span>.state,</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>                memory<span class="op">=</span><span class="va">self</span>.memory,</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>                goal<span class="op">=</span><span class="va">self</span>.goal</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Phase 3: 调用 LLM（包含 Action Selection）</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>.llm.generate(ctx)</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Phase 4: 解析响应</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>            action <span class="op">=</span> <span class="va">self</span>._parse_action(response)</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> action.<span class="bu">type</span> <span class="op">==</span> <span class="st">"tool_call"</span>:</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Phase 5: 执行工具调用</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>                result <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>._execute_tool(action)</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Phase 6: 处理 Observation</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>                observation <span class="op">=</span> <span class="va">self</span>._process_observation(result)</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Phase 7: 更新 State</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.state.update(</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                    step<span class="op">=</span>action,</span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>                    observation<span class="op">=</span>observation,</span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>                    resource_usage<span class="op">=</span><span class="va">self</span>._current_usage()</span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>                )</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Phase 8: Reflection / Replan</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="va">self</span>.policy.needs_reflection(<span class="va">self</span>.state):</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>                    <span class="va">self</span>.state <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>._reflect(<span class="va">self</span>.state)</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>            <span class="cf">elif</span> action.<span class="bu">type</span> <span class="op">==</span> <span class="st">"final_answer"</span>:</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Phase 9: 生成最终输出</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="va">self</span>._assemble_output(response)</span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>            <span class="cf">elif</span> action.<span class="bu">type</span> <span class="op">==</span> <span class="st">"error"</span>:</span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>                <span class="co"># 错误处理</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.state.errors.append(action.error)</span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> <span class="kw">not</span> <span class="va">self</span>._can_recover(action.error):</span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">return</span> <span class="va">self</span>._graceful_degradation()</span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 循环结束但还没返回 → 资源耗尽</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>._assemble_partial_output(</span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a>            reason<span class="op">=</span><span class="va">self</span>.state.termination_reason</span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>核心洞察</strong>：这个循环看起来简单——就是”调模型 → 解析结果 → 执行动作 → 更新状态 → 继续”。但 Runtime 的质量差异全在边界情况里。85% 的 Runtime 代码处理的是异常情况，只有 15% 处理的是”理想路径”。</p>
+</section>
+<section id="状态初始化与恢复" class="level3" data-number="8.3.2">
+<h3 data-number="8.3.2" class="anchored" data-anchor-id="状态初始化与恢复"><span class="header-section-number">8.3.2</span> 状态初始化与恢复</h3>
+<p><strong>初始化</strong></p>
+<p>Agent 启动时，Runtime 需要把 Task Schema 中描述的任务转化为一个可运行的 State。这个初始化过程不是简单的”把 JSON 赋值给 State 对象”——它涉及任务解析、依赖检查和资源分配：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StateInitializer:</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""状态初始化器"""</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> initialize(<span class="va">self</span>, task: TaskSchema) <span class="op">-&gt;</span> AgentState:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 1: 解析 Goal 生成待办列表</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        pending <span class="op">=</span> <span class="va">self</span>._parse_goal_into_items(task.goal)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 2: 校验任务输入</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        validated_input <span class="op">=</span> <span class="va">self</span>._validate_input(</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            task.input_spec, </span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>            task.provided_input</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 3: 检查可用工具是否满足任务需求</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        tool_check <span class="op">=</span> <span class="va">self</span>._verify_tool_coverage(</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>            task.required_capabilities,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>            available_tools</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> tool_check.covered:</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> MissingCapabilityError(tool_check.missing)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 4: 初始化资源计数器</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>        budget <span class="op">=</span> ResourceBudget(</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>            max_steps<span class="op">=</span>task.constraints.max_steps,</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>            max_tokens<span class="op">=</span>task.constraints.max_tokens_input,</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>            max_cost<span class="op">=</span>task.constraints.cost_budget_usd,</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>            timeout<span class="op">=</span>task.constraints.timeout_seconds</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 5: 创建 State 对象</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> AgentState(</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>            task_id<span class="op">=</span>task.task_id,</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>            goal<span class="op">=</span>task.goal,</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>            pending_items<span class="op">=</span>pending,</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>            completed_items<span class="op">=</span>[],</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>            accumulated_findings<span class="op">=</span>[],</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>            current_observation<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>            errors<span class="op">=</span>[],</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>            step_count<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>            resource_usage<span class="op">=</span>ResourceUsage(</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>                tokens_input<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>                tokens_output<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>                cost<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>                elapsed_seconds<span class="op">=</span><span class="fl">0.0</span>,</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>                tool_calls<span class="op">=</span><span class="dv">0</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>            ),</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>            budget<span class="op">=</span>budget,</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>            metadata<span class="op">=</span>{</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>                <span class="st">"started_at"</span>: datetime.now(),</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>                <span class="st">"model"</span>: task.model_preference,</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>                <span class="st">"tools_registered"</span>: [t.name <span class="cf">for</span> t <span class="kw">in</span> <span class="va">self</span>.tools]</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>初始化的关键决策</strong>：</p>
+<p><strong>Goal 如何转化为待办列表？</strong> 一个模糊的 Goal——“分析安全风险”——需要被解析为可执行的步骤。这个解析可以由模型完成（Plan-and-Execute 的 Phase 1），也可以由确定性逻辑完成（如果任务模式已知）。安全审计 Agent 中，初始待办列表通常由确定性逻辑生成——因为安全审计的步骤模式是固定的：发现 → 分析代码 → 验证 → 记录。</p>
+<p><strong>输入校验到什么程度？</strong> 输入校验不是简单的”字段存在性检查”。Runtime 需要检查：输入路径是否存在？文件是否可读？Token 预算和任务复杂度是否匹配？一个给 10 万行代码项目分配 0.10 美元预算的任务，应该在初始化阶段就被标记为”预算不足”而不是等到执行到一半才报错。</p>
+<p><strong>恢复（State Recovery）</strong></p>
+<p>长时间运行的 Agent（特别是异步或后台执行的 Agent）需要支持中断恢复。Runtime 在每一步之后都会持久化 State：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StateManager:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""状态管理器：支持持久化和恢复"""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> persist(<span class="va">self</span>, state: AgentState):</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""每一步之后保存 State"""</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        snapshot <span class="op">=</span> {</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"task_id"</span>: state.task_id,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"step_count"</span>: state.step_count,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"completed_items"</span>: state.completed_items,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">"pending_items"</span>: state.pending_items,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>            <span class="st">"accumulated_findings"</span>: state.accumulated_findings,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">"resource_usage"</span>: state.resource_usage,</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"timestamp"</span>: datetime.now().isoformat()</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> <span class="va">self</span>.storage.save(state.task_id, snapshot)</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> recover(<span class="va">self</span>, task_id: <span class="bu">str</span>) <span class="op">-&gt;</span> AgentState:</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""从持久化存储恢复 State"""</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>        snapshot <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>.storage.load(task_id)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> snapshot:</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">None</span>  <span class="co"># 没有可恢复的状态</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>        state <span class="op">=</span> AgentState(</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>            task_id<span class="op">=</span>snapshot[<span class="st">"task_id"</span>],</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>            step_count<span class="op">=</span>snapshot[<span class="st">"step_count"</span>],</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>            completed_items<span class="op">=</span>snapshot[<span class="st">"completed_items"</span>],</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>            pending_items<span class="op">=</span>snapshot[<span class="st">"pending_items"</span>],</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>            accumulated_findings<span class="op">=</span>snapshot[<span class="st">"accumulated_findings"</span>],</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>            resource_usage<span class="op">=</span>snapshot[<span class="st">"resource_usage"</span>]</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> state</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>恢复不仅仅是”把 State 读回来”——Runtime 还需要恢复工具连接、重新建立 LLM 会话、验证持久化的 State 在当前环境中仍然有效（工具没变？文件没变？）。一个恢复的 Agent 可能在第一步就遇到”之前分析的文件已经被删除了”——这是恢复过程中需要处理的”环境漂移”问题。</p>
+</section>
+<section id="action-selection选择策略" class="level3" data-number="8.3.3">
+<h3 data-number="8.3.3" class="anchored" data-anchor-id="action-selection选择策略"><span class="header-section-number">8.3.3</span> Action Selection：选择策略</h3>
+<p>Action Selection 是 Runtime 的”决策时刻”——在每一轮循环中，Runtime 需要确定 Agent 下一步做什么。这个决策通常由 LLM 完成（通过 Context + Policy 引导），但 Runtime 层仍然有很多工作要做。</p>
+<p><strong>决策的输入</strong></p>
+<p>Agent 的”决策”不是凭空产生的——它是 Policy + Context + LLM 三者协作的结果：</p>
+<pre class="text"><code>决策过程：
+  Policy 定义决策框架（"每一步先思考，再行动"）
+       ↓
+  Context 提供决策信息（当前状态、历史、工具列表）
+       ↓
+  LLM 执行实际决策（基于思考生成具体行动）
+       ↓
+  Runtime 解析决策结果（提取 action 类型和参数）</code></pre>
+<p><strong>行动空间</strong></p>
+<p>Agent 在任何一步中可以选择的行动类型是<strong>有限的</strong>。Runtime 定义了 Agent 的行动空间（Action Space）：</p>
+<pre class="text"><code>Agent 的行动空间：
+
+1. 工具调用（Tool Call）
+   调用一个注册工具，传递参数，获取结果
+   最常见、最重要的行动类型
+
+2. 最终回答（Final Answer）
+   Agent 决定已经收集到足够信息，输出最终结果
+   正常终止时的行动
+
+3. 请求澄清（Request Clarification）
+   Agent 需要更多信息才能继续
+   用于 Agent 遇到模糊不清的情况时
+
+4. 等待（Wait）
+   Agent 决定等待外部事件（如人工审批、异步任务完成）
+   用于异步操作场景
+
+5. 反思（Reflect）
+   Agent 暂时停止执行，回顾已有发现，调整策略
+   在 Reflexion Policy 中明确作为一步出现</code></pre>
+<p><strong>决策的解析</strong></p>
+<p>LLM 返回的响应中如何提取行动？这是 Runtime 的核心能力之一。有两种主流方式：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ActionParser:</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""动作解析器：从 LLM 输出中提取行动指令"""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> parse_via_tool_calling(<span class="va">self</span>, response: ModelResponse) <span class="op">-&gt;</span> Action:</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co">        方式 1：通过模型的 Tool Calling API 解析</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co">        LLM 原生返回 structured tool call</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> response.tool_calls:</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>            tc <span class="op">=</span> response.tool_calls[<span class="dv">0</span>]  <span class="co"># 一次只执行一个工具</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> Action(</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>                <span class="bu">type</span><span class="op">=</span><span class="st">"tool_call"</span>,</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>                tool_name<span class="op">=</span>tc.function.name,</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>                params<span class="op">=</span>json.loads(tc.function.arguments)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 没有工具调用 → Agent 决定输出最终答案</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Action(</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>            <span class="bu">type</span><span class="op">=</span><span class="st">"final_answer"</span>,</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>            content<span class="op">=</span>response.content</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> parse_via_structured_output(<span class="va">self</span>, response: ModelResponse) <span class="op">-&gt;</span> Action:</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="co">        方式 2：从模型的文本输出中结构化解析</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="co">        适用于不支持 Tool Calling 的模型</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> response.content.contains_tool_call_marker():</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 解析 JSON 格式的工具调用</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>            action_json <span class="op">=</span> <span class="va">self</span>._extract_json_block(response.content)</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> Action(</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>                <span class="bu">type</span><span class="op">=</span><span class="st">"tool_call"</span>,</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>                tool_name<span class="op">=</span>action_json[<span class="st">"tool"</span>],</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>                params<span class="op">=</span>action_json[<span class="st">"params"</span>]</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> response.content.contains_final_marker():</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> Action(</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>                <span class="bu">type</span><span class="op">=</span><span class="st">"final_answer"</span>,</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>                content<span class="op">=</span>response.content.strip_final_marker()</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 兜底：无法解析 → 错误类型</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> Action(</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>            <span class="bu">type</span><span class="op">=</span><span class="st">"error"</span>,</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>            error<span class="op">=</span>ParseError(<span class="st">"Cannot determine action from model output"</span>)</span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>解析失败是 Runtime 中最常见的错误之一。</strong> 当模型返回的格式不确定时——比如 Tool Calling API 返回了错误的参数格式，或者文本中嵌入了多个 JSON 块——Runtime 需要能优雅地处理。最常见的做法是：<strong>重试一次，如果还是失败，换一种解析方式</strong>。</p>
+<p><strong>一次一步 vs 多步执行</strong></p>
+<p>决定”一次执行几个工具”是一个重要的 Runtime 设计决策：</p>
+<pre class="text"><code>一次一步（Sequential）：
+  模型选择工具 A → 执行 → 观察 → 模型选择工具 B → 执行 → 观察
+  优势：每步都基于上一步的结果做决策，决策更准确
+  劣势：LLM 调用次数 = 工具调用次数，延迟高
+
+一次多步（Parallel）：
+  模型同时选择工具 A 和工具 B → 并行执行 → 合并观察 → 决策
+  优势：减少 LLM 调用次数，降低延迟
+  劣势：工具 B 可能依赖工具 A 的结果，无法利用新信息</code></pre>
+<p>大多数生产系统中的 Runtime 选择<strong>一次一步</strong>。并行执行虽然快，但 Agent 的决策质量会下降——因为第二步的决策无法利用第一步的结果。只有在工具调用确实独立不相关时（如同时分析两个不关联的模块），并行才有意义。</p>
+</section>
+<section id="tool-call-的执行与结果回传" class="level3" data-number="8.3.4">
+<h3 data-number="8.3.4" class="anchored" data-anchor-id="tool-call-的执行与结果回传"><span class="header-section-number">8.3.4</span> Tool Call 的执行与结果回传</h3>
+<p>Action Selection 决定了要调用哪个工具后，Runtime 进入工具执行阶段。这是 Runtime 中最容易出问题的环节。</p>
+<blockquote class="blockquote">
+<p><strong>边界说明</strong>：本节聚焦 Runtime 对工具调用的<strong>调度与控制</strong>——包括权限检查、超时控制、重试策略和结果注入。工具本身的 Schema 定义、协议标准化和权限模型将在第 8 章详述。</p>
+</blockquote>
+<p><strong>工具调用的生命周期</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ToolExecutor:</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""工具执行引擎"""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> execute(<span class="va">self</span>, action: Action) <span class="op">-&gt;</span> ToolResult:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        tool <span class="op">=</span> <span class="va">self</span>.tools.get(action.tool_name)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 1: 权限检查</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> <span class="va">self</span>._check_permission(tool, action.params):</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>                success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>                error<span class="op">=</span><span class="ss">f"Permission denied: </span><span class="sc">{</span>action<span class="sc">.</span>tool_name<span class="sc">}</span><span class="ss">"</span>,</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>                error_type<span class="op">=</span><span class="st">"permission"</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 2: 参数校验</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>            validated_params <span class="op">=</span> tool.schema.validate(action.params)</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> SchemaValidationError <span class="im">as</span> e:</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>                success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>                error<span class="op">=</span><span class="ss">f"Invalid parameters: </span><span class="sc">{</span>e<span class="sc">}</span><span class="ss">"</span>,</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>                error_type<span class="op">=</span><span class="st">"validation"</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 3: 执行（带超时）</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>            result <span class="op">=</span> <span class="cf">await</span> asyncio.wait_for(</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>                tool.execute(<span class="op">**</span>validated_params),</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>                timeout<span class="op">=</span>tool.timeout</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> asyncio.<span class="pp">TimeoutError</span>:</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>                success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>                error<span class="op">=</span><span class="ss">f"Tool </span><span class="sc">{</span>action<span class="sc">.</span>tool_name<span class="sc">}</span><span class="ss"> timed out after </span><span class="sc">{</span>tool<span class="sc">.</span>timeout<span class="sc">}</span><span class="ss">s"</span>,</span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>                error_type<span class="op">=</span><span class="st">"timeout"</span></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>                success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>                error<span class="op">=</span><span class="ss">f"Tool execution failed: </span><span class="sc">{</span><span class="bu">str</span>(e)<span class="sc">}</span><span class="ss">"</span>,</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>                error_type<span class="op">=</span><span class="st">"execution"</span></span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 4: 结果校验</span></span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> tool.output_schema.validate(result):</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>                success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>                error<span class="op">=</span><span class="st">"Tool returned invalid output format"</span>,</span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>                error_type<span class="op">=</span><span class="st">"output_validation"</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Step 5: 成本审计</span></span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>._audit_cost(tool, result)</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> ToolResult(</span>
+<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>            success<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>            data<span class="op">=</span>result,</span>
+<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>            metadata<span class="op">=</span>{</span>
+<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a>                <span class="st">"tool_name"</span>: tool.name,</span>
+<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>                <span class="st">"execution_time"</span>: result.execution_time,</span>
+<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>                <span class="st">"tokens_consumed"</span>: <span class="bu">getattr</span>(result, <span class="st">'tokens'</span>, <span class="dv">0</span>)</span>
+<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>结果回传（Result Injection）</strong></p>
+<p>工具执行完成后，Runtime 需要把结果放回 Context 中，让 Agent 能在下一轮循环中”看到”它：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ResultInjector:</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""工具结果注入器：把工具结果放入 Context"""</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> inject(<span class="va">self</span>, context: Context, result: ToolResult) <span class="op">-&gt;</span> Context:</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> result.success:</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 成功结果 → 格式化为 structured observation</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>            observation <span class="op">=</span> {</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>                <span class="st">"tool"</span>: result.metadata[<span class="st">"tool_name"</span>],</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>                <span class="st">"status"</span>: <span class="st">"success"</span>,</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>                <span class="st">"data"</span>: result.data,</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>                <span class="st">"execution_time"</span>: result.metadata[<span class="st">"execution_time"</span>]</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 失败结果 → 格式化为 error observation</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>            observation <span class="op">=</span> {</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>                <span class="st">"tool"</span>: result.metadata[<span class="st">"tool_name"</span>],</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>                <span class="st">"status"</span>: <span class="st">"error"</span>,</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>                <span class="st">"error"</span>: result.error,</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>                <span class="st">"error_type"</span>: result.error_type</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 注入到 Context 的 "Latest Observation" 位置</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>        context.add_observation(observation)</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 如果结果太大，压缩或截断</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> result.too_large():</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>            observation[<span class="st">"data"</span>] <span class="op">=</span> <span class="va">self</span>._truncate(</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>                result.data, </span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>                max_size<span class="op">=</span><span class="va">self</span>.max_observation_size</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>            observation[<span class="st">"truncated"</span>] <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> context</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>结果回传的三个关键问题</strong>：</p>
+<p><strong>问题 1：结果太大怎么办？</strong> 一个 read_file 工具可能返回几万行代码，直接注入 Context 会撑爆 Token 预算。Runtime 需要做结果压缩：截断（只保留前 N 行）、摘要（让模型总结）、或者结构化提取（只保留关键部分如函数定义列表而不是完整内容）。</p>
+<p><strong>问题 2：结果中含有敏感信息怎么办？</strong> 工具返回的结果可能包含密钥、密码、个人数据。Runtime 需要在注入 Context 之前做敏感信息过滤。</p>
+<p><strong>问题 3：连续多步的工具结果累积怎么办？</strong> 随着步骤增加，Context 中的历史工具结果越来越多。Runtime 需要决定哪些结果值得保留、哪些可以被压缩、哪些可以丢弃。这是第 12 章 Context Compression 的核心内容。</p>
+</section>
+<section id="observation-state-update" class="level3" data-number="8.3.5">
+<h3 data-number="8.3.5" class="anchored" data-anchor-id="observation-state-update"><span class="header-section-number">8.3.5</span> Observation → State Update</h3>
+<p>工具执行完成、结果注入 Context 后，Runtime 需要更新 State。State 更新不仅仅是”增加步数”——它涉及对执行结果的语义理解。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StateUpdater:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""状态更新器"""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> update(</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>,</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>        state: AgentState,</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        action: Action,</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        observation: Observation,</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        resource_delta: ResourceUsage</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    ) <span class="op">-&gt;</span> AgentState:</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 1. 增加步数</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        state.step_count <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 2. 更新资源使用</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        state.resource_usage.tokens_input <span class="op">+=</span> resource_delta.tokens_input</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>        state.resource_usage.tokens_output <span class="op">+=</span> resource_delta.tokens_output</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        state.resource_usage.cost <span class="op">+=</span> resource_delta.cost</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>        state.resource_usage.elapsed_seconds <span class="op">+=</span> resource_delta.elapsed_seconds</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>        state.resource_usage.tool_calls <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. 根据工具类型更新任务进度</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> action.tool_name <span class="op">==</span> <span class="st">"save_finding"</span>:</span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>            state.accumulated_findings.append(observation.data)</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> action.tool_name <span class="kw">in</span> <span class="va">self</span>.analysis_tools:</span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 分析了一个模块 → 标记为完成</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>            module <span class="op">=</span> <span class="va">self</span>._detect_module(action.params)</span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> module <span class="kw">and</span> module <span class="kw">in</span> state.pending_items:</span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a>                state.pending_items.remove(module)</span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>                state.completed_items.append(module)</span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 4. 记录当前观察（供下一轮 Context 使用）</span></span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a>        state.current_observation <span class="op">=</span> observation</span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 5. 检查资源边界</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.resource_usage.cost <span class="op">&gt;=</span> state.budget.max_cost:</span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a>            state.termination_reason <span class="op">=</span> <span class="st">"cost_budget_exceeded"</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.resource_usage.elapsed_seconds <span class="op">&gt;=</span> state.budget.timeout:</span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a>            state.termination_reason <span class="op">=</span> <span class="st">"timeout"</span></span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.step_count <span class="op">&gt;=</span> state.budget.max_steps:</span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>            state.termination_reason <span class="op">=</span> <span class="st">"max_steps_reached"</span></span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> state</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>State 更新的核心原则</strong>：<strong>只记录对后续决策有影响的信息。</strong></p>
+<p>一个常见的错误是在 State 中记录太多细节——每一步的完整日志、每一个工具返回的全部数据、每一次 Token 消耗的精确统计。这些信息大部分不会被用于决策，它们只是在浪费 Token（因为 State 会进入下一轮的 Context）。</p>
+<p>State 中应该记录的信息： - 完成了什么（影响下一步该做什么） - 发现了什么（影响下一步的分析方向） - 还剩什么（影响任务能否按时完成） - 资源使用情况（决定是否该终止了）</p>
+<p>State 中不应该记录的信息： - 工具返回的完整数据（已经在 Context 的历史里） - 每一步的思考过程（已经在 Context 的历史里） - 系统级别的日志信息（不在 Runtime 的职责范围）</p>
+</section>
+<section id="reflection-replan" class="level3" data-number="8.3.6">
+<h3 data-number="8.3.6" class="anchored" data-anchor-id="reflection-replan"><span class="header-section-number">8.3.6</span> Reflection / Replan</h3>
+<p>不是每一步都需要反思。反思的触发应该是<strong>策略性的</strong>，而不是机械的。Runtime 负责在合适的时机触发反思。</p>
+<p><strong>反思的触发条件</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ReflectionTrigger:</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""反思触发器：判断是否应该触发反思"""</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> should_reflect(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> <span class="bu">bool</span>:</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 条件 1：工具调用失败 → 需要思考为什么失败</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._recent_tool_failures(state) <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 条件 2：连续多步没有进展</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._stuck_detection(state):</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 连续 3 步没有新的 finding 或 completed item</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 条件 3：阶段性完成（完成一个主要模块后）</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._milestone_reached(state):</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 如 "auth" 模块分析完成 → 反思并调整后续计划</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 条件 4：达到预设的反思间隔</span></span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.step_count <span class="op">&gt;</span> <span class="dv">0</span> <span class="kw">and</span> state.step_count <span class="op">%</span> REFLECTION_INTERVAL <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">False</span></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> _stuck_detection(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> <span class="bu">bool</span>:</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""检测 Agent 是否陷入死循环"""</span></span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>        recent <span class="op">=</span> state.recent_actions[<span class="op">-</span><span class="dv">5</span>:]</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 连续 3 步调用同一个工具，获取相同结果</span></span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">len</span>(recent) <span class="op">&gt;=</span> <span class="dv">3</span>:</span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>            unique_actions <span class="op">=</span> <span class="bu">set</span>(</span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>                (a.tool_name, <span class="bu">str</span>(a.params)) <span class="cf">for</span> a <span class="kw">in</span> recent[<span class="op">-</span><span class="dv">3</span>:]</span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="bu">len</span>(unique_actions) <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">False</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>反思的执行</strong></p>
+<p>反思本身是一次特殊的 LLM 调用——它不走常规的”Action Selection → Tool Call → Observation”路径。反思的目标不是”下一步做什么”，而是”我们当前的策略正确吗”。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Reflector:</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""反思执行器"""</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> reflect(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> ReflectionResult:</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 构造反思专用的 Context</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        reflect_context <span class="op">=</span> Context(</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>            system_prompt<span class="op">=</span><span class="st">"你是一个正在反思执行策略的分析师"</span>,</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>            current_state<span class="op">=</span>state.summarize(),</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>            recent_history<span class="op">=</span>state.recent_actions[<span class="op">-</span><span class="dv">5</span>:],</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>            accumulated_findings<span class="op">=</span>state.accumulated_findings,</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>            reflection_prompt<span class="op">=</span>(</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>                <span class="st">"评估当前的执行策略，回答以下问题：</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>                <span class="st">"1. 当前的进度是否符合预期？</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>                <span class="st">"2. 是否有更好的分析路径？</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                <span class="st">"3. 是否有被忽略的重要区域？</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>                <span class="st">"4. 是否需要调整后续计划？</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>                <span class="st">"输出一个调整后的待办列表（如果需要）或确认当前策略继续。"</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 调用 LLM 进行反思</span></span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>        reflection <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>.llm.generate(reflect_context)</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 解析反思结果</span></span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> ReflectionResult(</span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>            strategy_adjustment<span class="op">=</span>reflection.get(<span class="st">"adjusted_strategy"</span>),</span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>            new_priority<span class="op">=</span>reflection.get(<span class="st">"new_priority_items"</span>, []),</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>            insight<span class="op">=</span>reflection.get(<span class="st">"key_insight"</span>, <span class="st">""</span>),</span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>            should_replan<span class="op">=</span>reflection.get(<span class="st">"needs_replan"</span>, <span class="va">False</span>)</span>
+<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 如果需要重新规划，更新 state.pending_items</span></span>
+<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> result.should_replan:</span>
+<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a>            state.pending_items <span class="op">=</span> result.new_priority</span>
+<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 把反思结果存入 Memory（供后续步骤参考）</span></span>
+<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.memory.add_reflection(state.step_count, result)</span>
+<span id="cb13-38"><a href="#cb13-38" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>反思的核心矛盾</strong>：反思是有价值的——它帮助 Agent 避免陷入死胡同。但反思也是有成本的——每一次反思都是一次 LLM 调用。一个反思周期可能消耗 2000-5000 Token。对于长时间运行的 Agent，反思可以提升最终质量；对于短任务，反思的收益通常小于成本。</p>
+<p><strong>经验法则</strong>：步骤少于 10 步 → 不需要反思；步骤在 10-20 步 → 在关键里程碑后反思；步骤超过 20 步 → 每 5-8 步反思一次。</p>
+</section>
+<section id="termination-条件" class="level3" data-number="8.3.7">
+<h3 data-number="8.3.7" class="anchored" data-anchor-id="termination-条件"><span class="header-section-number">8.3.7</span> Termination 条件</h3>
+<p>Agent 什么时候停止？这不是一个简单的问题。一个设计不良的 Termination 条件会导致 Agent 永远停不下来（花光你的预算）或过早停止（输出不完整的分析）。</p>
+<p><strong>Termination 的分类</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TerminationChecker:</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""终止条件检查器"""</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> check(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> TerminationStatus:</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 正常终止</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._goal_completed(state):</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"goal_completed"</span>,</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">False</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Agent 主动决定终止（模型输出 final_answer）</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.agent_decided_to_stop:</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"agent_decision"</span>,</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">False</span></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 资源耗尽</span></span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.resource_usage.cost <span class="op">&gt;=</span> state.budget.max_cost:</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"cost_budget_exceeded"</span>,</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">True</span></span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.step_count <span class="op">&gt;=</span> state.budget.max_steps:</span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"max_steps_reached"</span>,</span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">True</span></span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._timeout_exceeded(state):</span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"timeout"</span>,</span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">True</span></span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> state.resource_usage.tokens_input <span class="op">&gt;=</span> state.budget.max_tokens:</span>
+<span id="cb14-49"><a href="#cb14-49" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-50"><a href="#cb14-50" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-51"><a href="#cb14-51" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"token_budget_exceeded"</span>,</span>
+<span id="cb14-52"><a href="#cb14-52" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb14-53"><a href="#cb14-53" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">True</span></span>
+<span id="cb14-54"><a href="#cb14-54" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-55"><a href="#cb14-55" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-56"><a href="#cb14-56" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 不可恢复错误</span></span>
+<span id="cb14-57"><a href="#cb14-57" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._unrecoverable_error(state):</span>
+<span id="cb14-58"><a href="#cb14-58" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> TerminationStatus(</span>
+<span id="cb14-59"><a href="#cb14-59" aria-hidden="true" tabindex="-1"></a>                should_terminate<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb14-60"><a href="#cb14-60" aria-hidden="true" tabindex="-1"></a>                reason<span class="op">=</span><span class="st">"unrecoverable_error"</span>,</span>
+<span id="cb14-61"><a href="#cb14-61" aria-hidden="true" tabindex="-1"></a>                is_graceful<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb14-62"><a href="#cb14-62" aria-hidden="true" tabindex="-1"></a>                partial_output<span class="op">=</span><span class="va">True</span></span>
+<span id="cb14-63"><a href="#cb14-63" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb14-64"><a href="#cb14-64" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb14-65"><a href="#cb14-65" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 继续执行</span></span>
+<span id="cb14-66"><a href="#cb14-66" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> TerminationStatus(should_terminate<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb14-67"><a href="#cb14-67" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-68"><a href="#cb14-68" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> _goal_completed(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> <span class="bu">bool</span>:</span>
+<span id="cb14-69"><a href="#cb14-69" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""检查 Goal 是否完成"""</span></span>
+<span id="cb14-70"><a href="#cb14-70" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 所有待办项都完成了</span></span>
+<span id="cb14-71"><a href="#cb14-71" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">len</span>(state.pending_items) <span class="op">==</span> <span class="dv">0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>正常终止 vs 非正常终止</strong></p>
+<p>Agent 的终止分为两大类：</p>
+<p><strong>正常终止（Graceful Termination）</strong>：Agent 完成了任务或主动决定停止。此时 Runtime 输出完整的最终结果。Agent 的 Final Answer 应该包含对已完成工作的总结和结论。</p>
+<p><strong>非正常终止（Ungraceful Termination）</strong>：Agent 因为资源耗尽或错误被强制停止。此时 Runtime 输出”部分结果”——Agent 在停止前已经完成的工作。关键要求是：<strong>即使是被终止的 Agent，也应该输出有用的中间结果</strong>，而不是一个空白页面。</p>
+<pre class="text"><code>正常终止输出：
+  {
+    "findings": [...],         # 完整的分析结果
+    "summary": "已完成所有模块的安全审计",
+    "risk_score": 8.5,
+    "status": "completed",
+    "coverage": "100%"
+  }
+
+非正常终止输出（Token 预算耗尽）：
+  {
+    "findings": [...],         # 已完成的模块的分析结果
+    "summary": "分析在 Token 预算耗尽时中断",
+    "risk_score": 7.2,
+    "status": "partial",
+    "coverage": "60% (auth + api 模块已完成，db 和 config 未分析)",
+    "incomplete_modules": ["db", "config"]
+  }</code></pre>
+<p><strong>“Agent 空转”检测</strong></p>
+<p>Agent Runtime 中最危险的场景不是 Agent 失败——而是 Agent 看似在”工作”但实际上在空转：每一步都在调用工具，但没有任何有效输出。这种”空转”比直接失败更糟糕，因为它消耗了 Token 却没有产生价值。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> IdleDetector:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""空转检测器：检测 Agent 是否在做无用功"""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> detect_idle(<span class="va">self</span>, state: AgentState) <span class="op">-&gt;</span> <span class="bu">bool</span>:</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 连续 3 步没有新的 finding</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._no_new_findings(state, threshold<span class="op">=</span><span class="dv">3</span>):</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 连续 3 步访问同一个文件</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._repeated_file_access(state, threshold<span class="op">=</span><span class="dv">3</span>):</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Token 消耗速率远高于进度推进速率</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>._progress_per_token(state) <span class="op">&lt;</span> <span class="va">self</span>.MINIMUM_EFFICIENCY:</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">False</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="错误处理与恢复" class="level3" data-number="8.3.8">
+<h3 data-number="8.3.8" class="anchored" data-anchor-id="错误处理与恢复"><span class="header-section-number">8.3.8</span> 错误处理与恢复</h3>
+<p>Runtime 中的错误不是”会不会发生”的问题——而是”什么时候发生、发生多少次”的问题。Runtime 的核心能力之一就是优雅地处理这些错误。</p>
+<p><strong>错误分类</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ErrorClassifier:</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""错误分类器：确定错误的类型和可恢复性"""</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> classify(<span class="va">self</span>, error: AgentError) <span class="op">-&gt;</span> ErrorCategory:</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 可重试错误</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> error.<span class="bu">type</span> <span class="kw">in</span> [</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tool_timeout"</span>,</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"network_error"</span>, </span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"rate_limit"</span>,</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">"transient_api_error"</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        ]:</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ErrorCategory(</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>                recoverable<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"retry"</span>,</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>                max_retries<span class="op">=</span><span class="dv">3</span>,</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>                backoff<span class="op">=</span><span class="st">"exponential"</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 可降级错误</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> error.<span class="bu">type</span> <span class="kw">in</span> [</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tool_not_found"</span>,</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>            <span class="st">"file_not_found"</span>,</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>            <span class="st">"permission_denied"</span></span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>        ]:</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ErrorCategory(</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>                recoverable<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"degrade"</span>,</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>                message<span class="op">=</span><span class="st">"尝试替代方案或跳过此步骤"</span></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 不可恢复错误</span></span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> error.<span class="bu">type</span> <span class="kw">in</span> [</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>            <span class="st">"model_context_overflow"</span>,</span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>            <span class="st">"invalid_schema"</span>,</span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>            <span class="st">"security_violation"</span></span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a>        ]:</span>
+<span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ErrorCategory(</span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>                recoverable<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"terminate"</span>,</span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>                message<span class="op">=</span><span class="st">"无法恢复，终止执行"</span></span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb17-42"><a href="#cb17-42" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb17-43"><a href="#cb17-43" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 需要人工介入</span></span>
+<span id="cb17-44"><a href="#cb17-44" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> error.<span class="bu">type</span> <span class="kw">in</span> [</span>
+<span id="cb17-45"><a href="#cb17-45" aria-hidden="true" tabindex="-1"></a>            <span class="st">"ambiguous_situation"</span>,</span>
+<span id="cb17-46"><a href="#cb17-46" aria-hidden="true" tabindex="-1"></a>            <span class="st">"requires_human_judgment"</span></span>
+<span id="cb17-47"><a href="#cb17-47" aria-hidden="true" tabindex="-1"></a>        ]:</span>
+<span id="cb17-48"><a href="#cb17-48" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> ErrorCategory(</span>
+<span id="cb17-49"><a href="#cb17-49" aria-hidden="true" tabindex="-1"></a>                recoverable<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb17-50"><a href="#cb17-50" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"human_intervention"</span>,</span>
+<span id="cb17-51"><a href="#cb17-51" aria-hidden="true" tabindex="-1"></a>                message<span class="op">=</span><span class="st">"需要人工判断后继续"</span></span>
+<span id="cb17-52"><a href="#cb17-52" aria-hidden="true" tabindex="-1"></a>            )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>重试策略</strong></p>
+<p>对于可重试的错误，Runtime 使用指数退避（Exponential Backoff）：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RetryHandler:</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""重试处理器"""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> execute_with_retry(</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>, </span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>        action: Action, </span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>        max_retries: <span class="bu">int</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    ) <span class="op">-&gt;</span> ToolResult:</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        last_error <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> attempt <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, max_retries <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>            result <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>.tool_executor.execute(action)</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> result.success:</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> result</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>            last_error <span class="op">=</span> result</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 判断是否值得重试</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> result.error_type <span class="kw">in</span> <span class="va">self</span>.NON_RETRYABLE_ERRORS:</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 指数退避等待</span></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>            wait_time <span class="op">=</span> <span class="va">self</span>.BASE_DELAY <span class="op">*</span> (<span class="dv">2</span> <span class="op">**</span> (attempt <span class="op">-</span> <span class="dv">1</span>))</span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> asyncio.sleep(wait_time)</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 通知 Context 正在重试（让 Agent 知道发生了什么）</span></span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>._notify_retry(action, attempt, wait_time)</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> ToolResult(</span>
+<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>            success<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>            error<span class="op">=</span><span class="ss">f"All </span><span class="sc">{</span>max_retries<span class="sc">}</span><span class="ss"> retry attempts failed"</span>,</span>
+<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>            error_type<span class="op">=</span><span class="st">"retry_exhausted"</span>,</span>
+<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>            underlying_errors<span class="op">=</span>[last_error]</span>
+<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>降级策略</strong></p>
+<p>当工具不可用时，Runtime 需要决定”是否还有替代方案”：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DegradationHandler:</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""降级处理器"""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> degrade(<span class="va">self</span>, action: Action, error: AgentError) <span class="op">-&gt;</span> DegradationResult:</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 策略 1：尝试等效工具</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>        equivalent <span class="op">=</span> <span class="va">self</span>._find_equivalent_tool(action.tool_name)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> equivalent:</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> DegradationResult(</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"equivalent_tool"</span>,</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>                replacement_action<span class="op">=</span>Action(</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>                    <span class="bu">type</span><span class="op">=</span><span class="st">"tool_call"</span>,</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>                    tool_name<span class="op">=</span>equivalent.name,</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>                    params<span class="op">=</span><span class="va">self</span>._map_params(action.params, equivalent.schema)</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>                )</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 策略 2：跳过此步骤</span></span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> error.severity <span class="op">==</span> <span class="st">"low"</span>:</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> DegradationResult(</span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>                strategy<span class="op">=</span><span class="st">"skip"</span>,</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>                message<span class="op">=</span><span class="ss">f"由于 </span><span class="sc">{</span>action<span class="sc">.</span>tool_name<span class="sc">}</span><span class="ss"> 不可用，跳过此分析步骤"</span></span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 策略 3：通知 Agent 调整计划</span></span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> DegradationResult(</span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>            strategy<span class="op">=</span><span class="st">"notify_agent"</span>,</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>            message<span class="op">=</span><span class="ss">f"工具 </span><span class="sc">{</span>action<span class="sc">.</span>tool_name<span class="sc">}</span><span class="ss"> 不可用，Agent 需要调整策略"</span>,</span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>            context_update<span class="op">=</span>{</span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>                <span class="st">"unavailable_tools"</span>: [action.tool_name],</span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>                <span class="st">"suggested_alternatives"</span>: <span class="va">self</span>._suggest_alternatives(action.goal)</span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>        )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>让 Agent 自己处理错误 vs Runtime 自动处理</strong></p>
+<p>这是一个重要的设计决策。Runtime 应该在多大程度上”替 Agent 做决定”？</p>
+<pre class="text"><code>Runtime 自动处理（推荐）：
+  工具 timeout → Runtime 自动重试 3 次
+  工具返回空结果 → Runtime 压缩后注入
+  文件不存在 → Runtime 尝试搜索同名文件
+
+通知 Agent 处理：
+  所有等效工具都不可用 → 通知 Agent 调整计划
+  工具返回的数据与预期不符 → 让 Agent 判断如何处理
+  上下文即将超限 → 让 Agent 决定哪些历史可以压缩
+
+终止执行：
+  安全违规 → 立即终止，不通知 Agent
+  模型上下文完全溢出 → 无法继续，终止
+  不可恢复错误 → 终止，输出已有结果</code></pre>
+<p><strong>经验法则</strong>：<strong>低成本的确定性操作由 Runtime 自动处理；需要判断和权衡的操作交给 Agent。</strong> 重试是确定性的——Runtime 不需要 Agent 的同意。但决定”是否跳过分析数据库模块”——这是 Agent 的职责。</p>
+</section>
+<section id="循环控制步数token预算" class="level3" data-number="8.3.9">
+<h3 data-number="8.3.9" class="anchored" data-anchor-id="循环控制步数token预算"><span class="header-section-number">8.3.9</span> 循环控制（步数、Token、预算）</h3>
+<p>Runtime 的最后一个核心职责是”刹车”——确保 Agent 不会无限运行、不会超支、不会超时。</p>
+<p><strong>控制维度</strong></p>
+<pre class="text"><code>Agent 运行的控制维度：
+
+1. 最大步数（Max Steps）
+    Agent 最多可以执行多少步
+    安全审计 Agent 通常限制在 15-30 步
+    超过最大步数 → 终止，输出已有结果
+
+2. Token 预算（Token Budget）
+    输入 Token 上限（Input Token Cap）
+      每一步的 Context 消耗的输入 Token
+    输出 Token 上限（Output Token Cap）
+      模型每一步生成的 Token
+    总 Token 上限
+      输入 + 输出的总和
+
+3. 成本预算（Cost Budget）
+    单次 Agent 运行的成本上限
+    通常以美元计
+    超过预算 → 立即终止
+
+4. 时间预算（Timeout）
+    Agent 从启动到终止的最大时长
+    同步任务：通常 30-300 秒
+    异步任务：通常 5-30 分钟</code></pre>
+<p><strong>预算的动态调整</strong></p>
+<p>静态的预算设置通常不够用——因为 Runtime 在执行过程中可以更准确地估计剩余工作量：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> BudgetController:</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""预算控制器：动态调整资源分配"""</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> check_and_adjust(<span class="va">self</span>, state: AgentState):</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 预测剩余工作量</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        remaining <span class="op">=</span> <span class="bu">len</span>(state.pending_items)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        completed <span class="op">=</span> <span class="bu">len</span>(state.completed_items)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        total <span class="op">=</span> remaining <span class="op">+</span> completed</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 如果完成比例远低于步数比例，说明每步效率低</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        completion_rate <span class="op">=</span> completed <span class="op">/</span> total <span class="cf">if</span> total <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="dv">0</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        step_progress <span class="op">=</span> state.step_count <span class="op">/</span> state.budget.max_steps</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> completion_rate <span class="op">&lt;</span> step_progress <span class="op">*</span> <span class="fl">0.5</span>:</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 效率太低 - 触发反思或提前终止</span></span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>._flag_low_efficiency(state)</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> state.step_count <span class="op">&gt;</span> state.budget.max_steps <span class="op">*</span> <span class="fl">0.8</span>:</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>                <span class="co"># 已经用了 80% 的步数但只完成了不到 40%</span></span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>                <span class="co"># → 建议终止，输出已有结果</span></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>                state.termination_reason <span class="op">=</span> <span class="st">"low_efficiency"</span></span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 预测剩余成本</span></span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>        cost_per_step <span class="op">=</span> state.resource_usage.cost <span class="op">/</span> <span class="bu">max</span>(state.step_count, <span class="dv">1</span>)</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>        estimated_remaining_cost <span class="op">=</span> cost_per_step <span class="op">*</span> remaining</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> estimated_remaining_cost <span class="op">&gt;</span> state.budget.max_cost <span class="op">*</span> <span class="fl">0.5</span>:</span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 剩余工作量可能超预算</span></span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>            <span class="co"># → 降低模型质量、减少反思次数</span></span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>            <span class="va">self</span>._tighten_budget(state, <span class="st">"cost"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>硬限制 vs 软限制</strong></p>
+<p>预算限制分为两种：</p>
+<p><strong>硬限制（Hard Limit）</strong>：超过后立即终止，没有商量余地。如：Time out（超时 300 秒后必须停止）、Cost budget（花了 $0.50 后必须停止）。</p>
+<p><strong>软限制（Soft Limit）</strong>：超过后触发特殊行为，但不一定立即终止。如：接近 Token 上限时，Runtime 可以触发 Context 压缩（第 12 章）来继续执行；接近步数上限时，Agent 可以调整为更高效率的策略。</p>
+<p><strong>设计经验</strong>：永远设置硬限制。没有硬限制的 Agent 系统是一个”无限信用卡”——迟早会产出你不想看到的账单。</p>
+</section>
+</section>
+<section id="例子与实践ai-代码审查-agent-的-runtime-实现" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="例子与实践ai-代码审查-agent-的-runtime-实现"><span class="header-section-number">8.4</span> 例子与实践：AI 代码审查 Agent 的 Runtime 实现</h2>
+<p>现在用第 6 章的安全审计 Agent 案例，展示 Runtime 如何实际控制执行循环。</p>
+<p><strong>场景回顾</strong>：Task Layer 派发了一个 <code>complex</code> 任务——全面分析一个 Python 项目的安全风险（max_steps=30, max_cost=$0.50, timeout=300s）。</p>
+<section id="runtime-的完整执行过程" class="level3" data-number="8.4.1">
+<h3 data-number="8.4.1" class="anchored" data-anchor-id="runtime-的完整执行过程"><span class="header-section-number">8.4.1</span> Runtime 的完整执行过程</h3>
+<p>以下是 Agent 从启动到终止的完整 Runtime 执行记录。重点看 Runtime 在每一步做了什么——而不是 Agent 在”思考”什么。</p>
+<pre class="text"><code>=== Agent Runtime 启动 ===
+[初始化]
+
+  1. Runtime 收到 Task Schema
+     task_id: "security-audit-full-project-20260610"
+     goal: "全面分析项目安全风险"
+     constraints: max_steps=30, max_tokens_input=64000, timeout=300s
+
+  2. StateInitializer 运行
+     - 解析 Goal → pending_items: ["project_discovery", "auth_analysis", 
+       "api_analysis", "db_analysis", "config_analysis"]
+     - 校验输入路径存在 → ✓
+     - 检查工具覆盖 → read_file, grep, static_analysis 都可用 → ✓
+     - 初始化资源计数器 → budget: {steps: 30, tokens: 64000, cost: $0.50, timeout: 300s}
+     - State 初始化完成
+
+  3. Runtime 启动主循环
+     step_count: 0, elapsed: 0.0s, cost: $0.000
+
+=== Step 1 ===
+  Context Assembly:
+    - System Instruction: 安全分析 Agent
+    - Goal: 全面分析项目安全风险
+    - State: pending=[project_discovery, auth_analysis, ...]
+    - Memory: (空)
+    - Tools: [read_file, grep_code, static_analysis, ...]
+    - Latest Observation: (无)
+  
+  LLM Call:
+    - model: claude-sonnet-4-20250514
+    - input_tokens: 2,450
+    - output_tokens: 120
+  
+  Action Parsing:
+    - type: tool_call
+    - tool_name: "read_file"
+    - params: {"path": "src/main.py"}
+  
+  Tool Execution:
+    - tool: read_file("src/main.py")
+    - timeout: 30s
+    - result: 成功, 返回文件内容 (3,200 tokens)
+    - executor_time: 0.3s
+  
+  Result Injection:
+    - 原始结果: 3,200 tokens
+    - 压缩后: 2,800 tokens (提取了函数定义和路由列表)
+    - 注入 Context 的 "Latest Observation" 位置
+  
+  State Update:
+    - step_count: 0 → 1
+    - tokens_input: 2,450
+    - tokens_output: 120
+    - cost: $0.006
+    - elapsed: 1.1s
+    - completed_items: [] (还在分析阶段)
+    - current_observation: "Flask app with routes: /login, /user, /search..."
+  
+  Reflection Check:
+    - 条件 1 (工具失败): 无 → 不触发
+    - 条件 2 (死循环检测): 只有 1 步 → 不触发
+    - 条件 3 (里程碑): 刚启动 → 不触发
+    - 条件 4 (反思间隔): step 1, 不是 5 的倍数 → 不触发
+  
+  Termination Check:
+    - goal_completed: pending 有 5 项 → 否
+    - max_steps: 1 &lt; 30 → 否
+    - cost budget: $0.006 &lt; $0.50 → 否
+    - timeout: 1.1s &lt; 300s → 否
+    - 继续执行 ←
+
+=== Step 2 ===
+  Context Assembly:
+    - 新增: Latest Observation = "Flask app with routes..."
+    - State 变更为: step=1, cost=$0.006
+    - Memory 保持不变
+  
+  LLM Call:
+    - input_tokens: 5,700 (Context 增长了 ~3,200 tokens)
+    - output_tokens: 85
+  
+  Action Parsing:
+    - type: tool_call
+    - tool_name: "read_file"
+    - params: {"path": "src/auth/login.py"}
+  
+  Tool Execution:
+    - 成功, 返回 login.py 内容
+    - executor_time: 0.2s
+  
+  Result Injection:
+    - 发现 SQL 注入 (字符串拼接查询)
+  
+  State Update:
+    - step_count: 1 → 2
+    - accumulated_findings: ["auth/login.py:3 - SQL injection"]
+    - cost: $0.013
+    - elapsed: 2.0s
+  
+  ... (继续执行)
+
+=== Step 7 ===
+  Context Assembly:
+    - accumulated_findings: 4 个 (SQL 注入, 硬编码密钥, 权限缺失)
+    - completed_items: ["auth_analysis"]
+    - pending_items: ["api_analysis", "db_analysis", "config_analysis"]
+    - Context 总大小: ~8,500 tokens
+  
+  LLM Call:
+    - input_tokens: 8,500
+    - output_tokens: 95
+  
+  Action: grep_code({"pattern": "SELECT", "path": "src/db/"})
+  
+  Tool Error:
+    - error_type: "timeout"
+    - 重试 1: 等待 1s → 再次 timeout
+    - 重试 2: 等待 2s → 再次 timeout
+    - 重试 3: 等待 4s → 成功返回
+  
+  State Update:
+    - 记录错误: "grep_code timeout, retried 3 times, eventually succeeded"
+    - cost: $0.034
+    - elapsed: 18.2s (重试增加了 7s 延迟)
+  
+  Reflection Check:
+    - 条件 1 (工具失败): 有 → 触发 Level 1 反思
+    - 反思结果: "grep 对大目录可能超时，缩小搜索范围"
+    - Memory 更新: "使用 grep 时限定子目录范围"
+  
+  ... (继续执行)
+
+=== Step 15 ===
+  阶段性里程碑: auth + api 模块分析完成
+  pending_items: ["db_analysis", "config_analysis"]
+  completed_items: ["project_discovery", "auth_analysis", "api_analysis"]
+  accumulated_findings: 7 个 (3 critical, 2 high, 2 medium)
+  
+  Reflection Check:
+    - 条件 3 (里程碑): 完成 60% → 触发 Level 2 反思
+    - 反思结果: "剩余模块 (db, config) 风险较低，当前策略继续"
+    - 无计划调整
+  
+  Budget Check:
+    - cost: $0.12 (已用 24% 预算)
+    - steps: 15/30 (50% 步数)
+    - tokens_input: 28,000/64,000 (44%)
+    - elapsed: 45.2s/300s (15%)
+    → 预算充足，继续
+
+=== Step 22 ===
+  接近步数上限: 22/30
+  
+  Budget Check:
+    - cost: $0.21
+    - steps: 22/30 (73%)
+    - remaining: 8 步, pending: ["report_generation"]
+    
+  Efficiency Check:
+    - 最近 5 步有效率: 每步 ~1 个发现
+    - 预测剩余工作量: 1 步生成报告 + 可能遗漏的发现
+    → 预算可能充足，继续
+
+=== Step 24 ===
+  Action Parsing:
+    - type: "final_answer"
+    - content: 包含完整的安全审计报告
+  
+  Termination Check:
+    - agent_decided_to_stop: 是 → 正常终止
+  
+  Output Assembly:
+    - 组装所有 accumulated_findings → 结构化输出
+    - 校验 Output Schema → ✓
+    - 生成 summary 和 risk_score
+  
+  最终输出:
+    {
+      "findings": [7 个安全漏洞, 按严重程度排序],
+      "summary": "完成 auth, api, db, config 四个模块的安全审计",
+      "risk_score": 7.8,
+      "status": "completed",
+      "coverage": "100%",
+      "stats": {
+        "total_steps": 24,
+        "total_cost": "$0.23",
+        "total_elapsed": "78.3s",
+        "tokens_used": {"input": 42,300, "output": 3,800}
+      }
+    }
+
+=== Agent Runtime 终止 ===
+  终止原因: goal_completed
+  清理:
+    - 释放工具连接
+    - 记录执行日志到 Trace Store
+    - 触发后续流程（通知用户/存入数据库）</code></pre>
+</section>
+<section id="这个执行过程的关键启示" class="level3" data-number="8.4.2">
+<h3 data-number="8.4.2" class="anchored" data-anchor-id="这个执行过程的关键启示"><span class="header-section-number">8.4.2</span> 这个执行过程的关键启示</h3>
+<ol type="1">
+<li><p><strong>Runtime 的工作量远大于 Agent 的”思考”</strong>。在上述 24 步中，Agent 只做了 24 次推理。Runtime 做了：24 次 Context 组装、24 次 Action 解析、24+ 次工具执行、24 次 State 更新、4+ 次错误重试、2 次反思触发、24 次 Termination 检查、24 次 Budget 检查、1 次输出组装。</p></li>
+<li><p><strong>错误处理占了相当比例的执行时间</strong>。Step 7 中一次工具 timeout + 3 次重试增加了 7 秒延迟——占整个执行时间的 9%。如果没有 Runtime 的错误处理，这个任务可能在 Step 7 就直接失败了。</p></li>
+<li><p><strong>预算是”动态感知”的，不是静态的</strong>。Runtime 在每一步都检查预算状态，并在接近限制时做出决策（Step 15 和 Step 22 的预算检查）。这让 Agent 能在”还有余力”时高效执行，在”快到了”时提前准备收尾。</p></li>
+<li><p><strong>反思是有选择的</strong>。24 步中 Runtime 只触发了 2 次反思（Step 7 的工具失败反思和 Step 15 的里程碑反思）。没有在每一步都反思——那样会把成本增加 30-50%。</p></li>
+</ol>
+</section>
+<section id="最小-runtime-实现" class="level3" data-number="8.4.3">
+<h3 data-number="8.4.3" class="anchored" data-anchor-id="最小-runtime-实现"><span class="header-section-number">8.4.3</span> 最小 Runtime 实现</h3>
+<p>对于想自己实现 Agent Runtime 的开发者，这是一个最小可用的版本：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> MinimalRuntime:</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""最小可用的 Agent Runtime 实现"""</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    system_prompt: <span class="bu">str</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    tools: <span class="bu">list</span>[Tool]</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    model: <span class="bu">str</span> <span class="op">=</span> <span class="st">"claude-sonnet-4-20250514"</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    max_steps: <span class="bu">int</span> <span class="op">=</span> <span class="dv">20</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">32000</span></span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    timeout: <span class="bu">int</span> <span class="op">=</span> <span class="dv">120</span></span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> run(<span class="va">self</span>, task_input: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        state <span class="op">=</span> {</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"messages"</span>: [</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>                {<span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: <span class="va">self</span>.system_prompt},</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>                {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: task_input}</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>            ],</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a>            <span class="st">"step"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>            <span class="st">"findings"</span>: [],</span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>            <span class="st">"started_at"</span>: time.time()</span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> state[<span class="st">"step"</span>] <span class="op">&lt;</span> <span class="va">self</span>.max_steps:</span>
+<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 检查超时</span></span>
+<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> time.time() <span class="op">-</span> state[<span class="st">"started_at"</span>] <span class="op">&gt;</span> <span class="va">self</span>.timeout:</span>
+<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="va">self</span>._partial_output(state, <span class="st">"timeout"</span>)</span>
+<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb24-28"><a href="#cb24-28" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 检查 Token 预算</span></span>
+<span id="cb24-29"><a href="#cb24-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> state[<span class="st">"tokens"</span>] <span class="op">&gt;</span> <span class="va">self</span>.max_tokens:</span>
+<span id="cb24-30"><a href="#cb24-30" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="va">self</span>._partial_output(state, <span class="st">"token_budget"</span>)</span>
+<span id="cb24-31"><a href="#cb24-31" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb24-32"><a href="#cb24-32" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 调用 LLM</span></span>
+<span id="cb24-33"><a href="#cb24-33" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> <span class="cf">await</span> <span class="va">self</span>._call_llm(state[<span class="st">"messages"</span>])</span>
+<span id="cb24-34"><a href="#cb24-34" aria-hidden="true" tabindex="-1"></a>            state[<span class="st">"tokens"</span>] <span class="op">+=</span> response.usage.total_tokens</span>
+<span id="cb24-35"><a href="#cb24-35" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb24-36"><a href="#cb24-36" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 解析动作</span></span>
+<span id="cb24-37"><a href="#cb24-37" aria-hidden="true" tabindex="-1"></a>            action <span class="op">=</span> <span class="va">self</span>._parse_action(response)</span>
+<span id="cb24-38"><a href="#cb24-38" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb24-39"><a href="#cb24-39" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> action[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"final_answer"</span>:</span>
+<span id="cb24-40"><a href="#cb24-40" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> action[<span class="st">"content"</span>]</span>
+<span id="cb24-41"><a href="#cb24-41" aria-hidden="true" tabindex="-1"></a>            </span>
+<span id="cb24-42"><a href="#cb24-42" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> action[<span class="st">"type"</span>] <span class="op">==</span> <span class="st">"tool_call"</span>:</span>
+<span id="cb24-43"><a href="#cb24-43" aria-hidden="true" tabindex="-1"></a>                <span class="co"># 执行工具（带重试）</span></span>
+<span id="cb24-44"><a href="#cb24-44" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> attempt <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb24-45"><a href="#cb24-45" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">try</span>:</span>
+<span id="cb24-46"><a href="#cb24-46" aria-hidden="true" tabindex="-1"></a>                        result <span class="op">=</span> <span class="cf">await</span> asyncio.wait_for(</span>
+<span id="cb24-47"><a href="#cb24-47" aria-hidden="true" tabindex="-1"></a>                            <span class="va">self</span>._call_tool(action[<span class="st">"name"</span>], action[<span class="st">"params"</span>]),</span>
+<span id="cb24-48"><a href="#cb24-48" aria-hidden="true" tabindex="-1"></a>                            timeout<span class="op">=</span><span class="dv">15</span></span>
+<span id="cb24-49"><a href="#cb24-49" aria-hidden="true" tabindex="-1"></a>                        )</span>
+<span id="cb24-50"><a href="#cb24-50" aria-hidden="true" tabindex="-1"></a>                        <span class="cf">break</span></span>
+<span id="cb24-51"><a href="#cb24-51" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb24-52"><a href="#cb24-52" aria-hidden="true" tabindex="-1"></a>                        <span class="cf">if</span> attempt <span class="op">==</span> <span class="dv">2</span>:</span>
+<span id="cb24-53"><a href="#cb24-53" aria-hidden="true" tabindex="-1"></a>                            <span class="cf">return</span> <span class="va">self</span>._partial_output(</span>
+<span id="cb24-54"><a href="#cb24-54" aria-hidden="true" tabindex="-1"></a>                                state, <span class="ss">f"tool_error: </span><span class="sc">{</span>e<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb24-55"><a href="#cb24-55" aria-hidden="true" tabindex="-1"></a>                            )</span>
+<span id="cb24-56"><a href="#cb24-56" aria-hidden="true" tabindex="-1"></a>                        <span class="cf">await</span> asyncio.sleep(<span class="dv">2</span> <span class="op">**</span> attempt)</span>
+<span id="cb24-57"><a href="#cb24-57" aria-hidden="true" tabindex="-1"></a>                </span>
+<span id="cb24-58"><a href="#cb24-58" aria-hidden="true" tabindex="-1"></a>                <span class="co"># 注入结果</span></span>
+<span id="cb24-59"><a href="#cb24-59" aria-hidden="true" tabindex="-1"></a>                state[<span class="st">"messages"</span>].append({</span>
+<span id="cb24-60"><a href="#cb24-60" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"role"</span>: <span class="st">"user"</span>,</span>
+<span id="cb24-61"><a href="#cb24-61" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"content"</span>: <span class="ss">f"[</span><span class="sc">{</span>action[<span class="st">'name'</span>]<span class="sc">}</span><span class="ss"> 返回]: </span><span class="sc">{</span>result[:<span class="dv">2000</span>]<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb24-62"><a href="#cb24-62" aria-hidden="true" tabindex="-1"></a>                })</span>
+<span id="cb24-63"><a href="#cb24-63" aria-hidden="true" tabindex="-1"></a>                state[<span class="st">"step"</span>] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb24-64"><a href="#cb24-64" aria-hidden="true" tabindex="-1"></a>        </span>
+<span id="cb24-65"><a href="#cb24-65" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>._partial_output(state, <span class="st">"max_steps"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>这个最小实现不到 50 行代码，适用于简单任务的原型验证。但正如我们在这整章中所看到的——真正的生产级 Runtime 需要处理的问题远超这个范围。<strong>从最小实现开始，然后逐个补充：错误处理、预算控制、状态持久化、Context 管理、反思机制。</strong></p>
+</section>
+</section>
+<section id="小结" class="level2" data-number="8.5">
+<h2 data-number="8.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">8.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>Agent Runtime 不是”一个 while 循环”——它是 Agent 的执行引擎。</strong> Runtime 负责状态初始化、循环管理、工具调度、结果回传、错误恢复、预算控制。85% 的 Runtime 代码处理的是异常情况，只有 15% 处理的是理想路径。</p></li>
+<li><p><strong>状态初始化是 Agent 执行的第一道关卡。</strong> 错误的初始化（目标模糊、工具缺失、预算不足）会导致整个执行过程从第一步就偏离轨道。输入校验和预检是 Runtime 最有价值的防御。</p></li>
+<li><p><strong>Action Selection 的核心是”解析模型输出为可执行指令”。</strong> 无论走 Tool Calling API 还是文本解析路径，Runtime 都需要处理解析失败——这是最常见的运行时错误之一。</p></li>
+<li><p><strong>工具调用的生命周期包括：权限检查 → 参数校验 → 执行 → 结果校验 → 成本审计。</strong> 每个环节都可能失败，Runtime 需要在每个环节做好防御。</p></li>
+<li><p><strong>Observation → State Update 的核心原则是”只记录对后续决策有影响的信息”。</strong> State 不是日志——它应该是 Agent 决策所需的最精炼的信息集。</p></li>
+<li><p><strong>Reflection 是有选择的，不是每步都做。</strong> 反思的触发时机要策略性地选择：工具失败后、陷入死循环时、完成里程碑时、达到预设间隔时。</p></li>
+<li><p><strong>Termination 有两个维度：正常终止（Agent 自主决定）和非正常终止（资源耗尽/错误）。</strong> 即使是非正常终止，Agent 也应该输出”部分结果”——已完成的工作不应该浪费。</p></li>
+<li><p><strong>错误处理的核心：Runtime 自动处理确定性操作（重试、降级），Agent 处理需要判断的操作（策略调整、计划变更）。</strong> 两者之间有明确的边界。</p></li>
+<li><p><strong>永远设置硬限制。</strong> 没有最大步数、Token 预算和超时的 Agent 系统是一个”无限信用卡”——你迟早会收到意外账单。</p></li>
+</ol>
+</section>
+<section id="连接下一章" class="level2" data-number="8.6">
+<h2 data-number="8.6" class="anchored" data-anchor-id="连接下一章"><span class="header-section-number">8.6</span> 连接下一章</h2>
+<p>本章讨论了 Runtime 层面的工具调用——调度、结果回传、错误处理。这些都是<strong>Runtime 如何与工具交互</strong>的层面。</p>
+<p>但还有一个更深层次的问题：<strong>Runtime 如何知道工具能做什么、怎么调用、返回什么？</strong> 这涉及工具的 Schema 定义、参数校验、返回值解析——以及在不同框架之间标准化的工具协议。</p>
+<p>第 8 章将深入这个层面：<strong>工具调用与工具协议（Tool Calling &amp; Tool Protocols）</strong>。</p>
+<p>具体来说：</p>
+<ul>
+<li>Function Calling 的底层机制——模型如何从”生成文本”变成”生成结构化的工具调用”？</li>
+<li>Tool Schema——如何描述一个工具让模型能正确使用？</li>
+<li>Tool Router——当 Agent 有几十个工具时，如何高效地选择和路由？</li>
+<li>MCP（Model Context Protocol）——当工具跨越系统边界时，如何标准化通信？</li>
+</ul>
+<p>如果说第 7 章是 Agent 的”执行引擎”，第 8 章就是 Agent 的”四肢”如何与外部世界交互的协议。</p>
+</section>
+<section id="从业者输出" class="level2" data-number="8.7">
+<h2 data-number="8.7" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">8.7</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 实现一个最小 Agent Runtime</strong></p>
+<p>从本章的 <code>MinimalRuntime</code> 代码出发，实现一个能运行简单 Agent 任务的最小 Runtime（&lt; 50 行代码，支持工具调用、循环控制、基本错误处理）。</p>
+<p><strong>2. 为你的 Agent System 设计 Termination 策略</strong></p>
+<p>列出你的 Agent 系统中所有可能的终止条件。对每个条件标注： - 正常终止还是非正常终止？ - 终止后输出什么？（完整结果、部分结果、还是错误信息？） - 触发条件是什么？（模型决定、步数上限、Token 预算、超时？）</p>
+<p><strong>3. 实现错误分类</strong></p>
+<p>为你的 Agent 系统定义一个错误分类体系。按”可重试”“可降级”“不可恢复”“需要人工介入”分类。对每类错误制定处理策略。</p>
+<p><strong>4. 配置循环控制参数</strong></p>
+<p>根据你的任务特性，设置合理的循环控制参数： - 最大步数：基于任务的平均执行步数 × 1.5（留有余量） - Token 预算：基于平均每步 Token 消耗 × 最大步数 - 超时：基于最坏情况的步骤 × 每步最坏延迟 - 成本预算：基于预期执行成本 × 2（安全边界）</p>
+<p><strong>5. 检测你的 Agent 是否在”空转”</strong></p>
+<p>实现空转检测逻辑。关键指标：连续 N 步没有新的有效输出。N 的值取决于你的任务粒度——对于安全审计 Agent，N=3（3 步没有新的发现说明效率极低）；对于代码生成 Agent，N=5（每 5 步应该至少生成一个函数）。</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-06-agent-basics.html" class="pagination-link" aria-label="Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-08-tool-calling.html" class="pagination-link" aria-label="Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）">
+        <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

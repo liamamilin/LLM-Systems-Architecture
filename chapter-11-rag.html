@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>12&nbsp; Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-12-context-compression.html" rel="next">
+<link href="./chapter-10-context-architecture.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-11-rag.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">12.1</span> 本章问题</a></li>
+  <li><a href="#背景rag-在上下文工程中的位置" id="toc-背景rag-在上下文工程中的位置" class="nav-link" data-scroll-target="#背景rag-在上下文工程中的位置"><span class="header-section-number">12.2</span> 背景：RAG 在上下文工程中的位置</a>
+  <ul class="collapse">
+  <li><a href="#从上下文工程到-rag" id="toc-从上下文工程到-rag" class="nav-link" data-scroll-target="#从上下文工程到-rag"><span class="header-section-number">12.2.1</span> 从上下文工程到 RAG</a></li>
+  <li><a href="#rag-在分层架构中的位置" id="toc-rag-在分层架构中的位置" class="nav-link" data-scroll-target="#rag-在分层架构中的位置"><span class="header-section-number">12.2.2</span> RAG 在分层架构中的位置</a></li>
+  <li><a href="#核心视角转换" id="toc-核心视角转换" class="nav-link" data-scroll-target="#核心视角转换"><span class="header-section-number">12.2.3</span> 核心视角转换</a></li>
+  <li><a href="#边界声明" id="toc-边界声明" class="nav-link" data-scroll-target="#边界声明"><span class="header-section-number">12.2.4</span> 边界声明</a></li>
+  </ul></li>
+  <li><a href="#核心流程" id="toc-核心流程" class="nav-link" data-scroll-target="#核心流程"><span class="header-section-number">12.3</span> 核心流程</a>
+  <ul class="collapse">
+  <li><a href="#文档加载document-loading" id="toc-文档加载document-loading" class="nav-link" data-scroll-target="#文档加载document-loading"><span class="header-section-number">12.3.1</span> 文档加载（Document Loading）</a></li>
+  <li><a href="#分块chunking" id="toc-分块chunking" class="nav-link" data-scroll-target="#分块chunking"><span class="header-section-number">12.3.2</span> 分块（Chunking）</a></li>
+  <li><a href="#嵌入embedding" id="toc-嵌入embedding" class="nav-link" data-scroll-target="#嵌入embedding"><span class="header-section-number">12.3.3</span> 嵌入（Embedding）</a></li>
+  <li><a href="#向量检索vector-search" id="toc-向量检索vector-search" class="nav-link" data-scroll-target="#向量检索vector-search"><span class="header-section-number">12.3.4</span> 向量检索（Vector Search）</a></li>
+  <li><a href="#混合检索hybrid-search" id="toc-混合检索hybrid-search" class="nav-link" data-scroll-target="#混合检索hybrid-search"><span class="header-section-number">12.3.5</span> 混合检索（Hybrid Search）</a></li>
+  <li><a href="#重排序reranking" id="toc-重排序reranking" class="nav-link" data-scroll-target="#重排序reranking"><span class="header-section-number">12.3.6</span> 重排序（Reranking）</a></li>
+  <li><a href="#上下文组装context-assembly" id="toc-上下文组装context-assembly" class="nav-link" data-scroll-target="#上下文组装context-assembly"><span class="header-section-number">12.3.7</span> 上下文组装（Context Assembly）</a></li>
+  <li><a href="#引用citation" id="toc-引用citation" class="nav-link" data-scroll-target="#引用citation"><span class="header-section-number">12.3.8</span> 引用（Citation）</a></li>
+  <li><a href="#接地性groundedness" id="toc-接地性groundedness" class="nav-link" data-scroll-target="#接地性groundedness"><span class="header-section-number">12.3.9</span> 接地性（Groundedness）</a></li>
+  </ul></li>
+  <li><a href="#案例ai-代码审查助手的-rag-系统" id="toc-案例ai-代码审查助手的-rag-系统" class="nav-link" data-scroll-target="#案例ai-代码审查助手的-rag-系统"><span class="header-section-number">12.4</span> 案例：AI 代码审查助手的 RAG 系统</a>
+  <ul class="collapse">
+  <li><a href="#场景设定" id="toc-场景设定" class="nav-link" data-scroll-target="#场景设定"><span class="header-section-number">12.4.1</span> 场景设定</a></li>
+  <li><a href="#离线阶段历史-review-入库" id="toc-离线阶段历史-review-入库" class="nav-link" data-scroll-target="#离线阶段历史-review-入库"><span class="header-section-number">12.4.2</span> 离线阶段：历史 Review 入库</a></li>
+  <li><a href="#在线阶段审查时的-rag-流程" id="toc-在线阶段审查时的-rag-流程" class="nav-link" data-scroll-target="#在线阶段审查时的-rag-流程"><span class="header-section-number">12.4.3</span> 在线阶段：审查时的 RAG 流程</a></li>
+  <li><a href="#这个例子的关键启示" id="toc-这个例子的关键启示" class="nav-link" data-scroll-target="#这个例子的关键启示"><span class="header-section-number">12.4.4</span> 这个例子的关键启示</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">12.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接第-12-章" id="toc-连接第-12-章" class="nav-link" data-scroll-target="#连接第-12-章"><span class="header-section-number">12.5.1</span> 连接第 12 章</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">12.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-09-prompt-vs-context.html">Part III：Context Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-11-rag.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="12.1">
+<h2 data-number="12.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">12.1</span> 本章问题</h2>
+<p>提到 RAG，大多数人的第一反应是”向量数据库”——把文档切碎、塞进向量库、查相似度。这种理解没有错，但它让你误以为 RAG 的核心是一个基础设施问题（选哪个向量数据库、用什么 embedding 模型）。</p>
+<p>本章要论述的是：<strong>RAG 的本质不是向量数据库，而是动态上下文构造。</strong></p>
+<p>向量数据库只是存储容器。Embedding 模型只是编码器。分块策略只是预处理。<strong>真正决定 RAG 系统质量的，是你如何把一个原始问题（User Query）转化为一组精准、有序、可验证的上下文信息</strong>，让 LLM 基于这个上下文生成回答。</p>
+<p>从系统视角来看，RAG 是 Context Engineering（第 9-10 章）的一个子系统：</p>
+<pre class="text"><code>Context Engineering 的职责：构造模型输入
+  ├─ Instruction Context（来自系统设计）
+  ├─ Task Context（来自任务建模）
+  ├─ User Context（来自用户信息）
+  ├─ Document Context（来自 RAG 子系统）★ 本章
+  └─ Memory Context（来自历史会话）</code></pre>
+<p>RAG 子系统负责回答一个具体问题：<strong>当模型需要外部知识才能回答用户问题时，如何从文档库中找到最相关的信息，并组织成模型能高效利用的上下文？</strong></p>
+<p>本章回答三个递进的问题：</p>
+<ol type="1">
+<li><strong>RAG 的完整流程是什么？</strong>——从用户 Query 到带引用的回答，中间经过哪些步骤，每一步解决什么问题。</li>
+<li><strong>RAG 为什么不只是”向量相似度搜索”？</strong>——Query 重写、混合检索、重排序、上下文组装、引用、接地性检测——这些步骤的共同目标是把”检索到的文档片段”变成”模型能直接使用的精确上下文”。</li>
+<li><strong>RAG 的输入输出和性能质量如何度量？</strong>——RAG 不是一个黑盒，而是一个可设计、可优化、可评估的子系统。</li>
+</ol>
+</section>
+<section id="背景rag-在上下文工程中的位置" class="level2" data-number="12.2">
+<h2 data-number="12.2" class="anchored" data-anchor-id="背景rag-在上下文工程中的位置"><span class="header-section-number">12.2</span> 背景：RAG 在上下文工程中的位置</h2>
+<section id="从上下文工程到-rag" class="level3" data-number="12.2.1">
+<h3 data-number="12.2.1" class="anchored" data-anchor-id="从上下文工程到-rag"><span class="header-section-number">12.2.1</span> 从上下文工程到 RAG</h3>
+<p>第 9 章建立了一个关键区分：<strong>写 Prompt 不是上下文工程</strong>。真正的上下文工程是系统性地决定”哪些信息进入模型输入”、“这些信息如何组织”、“如何让模型高效利用这些信息”。</p>
+<p>第 10 章讨论了上下文的结构：Instruction、Task、User、Domain、Document、Tool、Memory——每个上下文区块有明确的职责。其中 <strong>Document Context</strong> 是最动态、最不可预测的一块。它不是在系统设计时写死的，而是在每次请求时根据用户问题动态构造的。</p>
+<p>RAG 就是负责构造 Document Context 的子系统：</p>
+<pre class="text"><code>用户问题
+    ↓
+RAG 子系统（本章）
+    ↓
+构造好的 Document Context
+    ↓
+进入 Context Template（第 10 章）
+    ↓
+完整上下文 → LLM</code></pre>
+</section>
+<section id="rag-在分层架构中的位置" class="level3" data-number="12.2.2">
+<h3 data-number="12.2.2" class="anchored" data-anchor-id="rag-在分层架构中的位置"><span class="header-section-number">12.2.2</span> RAG 在分层架构中的位置</h3>
+<p>从第 2 章的 8 层架构来看：</p>
+<pre class="text"><code>Product Layer
+    ↓
+Task Layer              → 理解用户要什么
+    ↓
+Workflow/Agent Layer    → RAG 通常作为一个 Workflow 步骤或 Agent 子流程执行
+    ↓
+Context Layer           → ★ RAG 发生在这里
+  ├─ Context Engineering（第 9 章）：为什么需要
+  ├─ Context Architecture（第 10 章）：结构设计
+  ├─ RAG（本章）：动态上下文构造
+  └─ Context Compression（第 12 章）：上下文管理
+    ↓
+Model Service Layer</code></pre>
+<p>RAG 的输出——构造好的 Document Context——是 Context Layer 中”文档上下文”区块的填充物。它和其他区块（指令、任务、用户）共同组成一次模型调用的完整输入。</p>
+</section>
+<section id="核心视角转换" class="level3" data-number="12.2.3">
+<h3 data-number="12.2.3" class="anchored" data-anchor-id="核心视角转换"><span class="header-section-number">12.2.3</span> 核心视角转换</h3>
+<p>理解 RAG 的关键是完成一次视角转换：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>常见视角</th>
+<th>系统视角</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RAG = 向量数据库</td>
+<td>RAG = 动态上下文构造子系统</td>
+</tr>
+<tr class="even">
+<td>重点选哪个向量 DB</td>
+<td>重点设计管道中的每一步</td>
+</tr>
+<tr class="odd">
+<td>成功 = 查到了相似文档</td>
+<td>成功 = LLM 基于上下文生成了正确的回答</td>
+</tr>
+<tr class="even">
+<td>核心指标 = Top-K 召回率</td>
+<td>核心指标 = 回答接地性 + 引用准确率 + 任务成功率</td>
+</tr>
+<tr class="odd">
+<td>离线索引一次就行</td>
+<td>在线检索的每一步都需要监控和优化</td>
+</tr>
+</tbody>
+</table>
+<p><strong>向量数据库是 RAG 的”硬盘”，不是 RAG 的”大脑”。</strong> 真正的智能来自 Query 改写策略、检索策略、上下文组装策略——这些才是决定”模型能否基于检索到的信息做出正确回答”的关键。</p>
+</section>
+<section id="边界声明" class="level3" data-number="12.2.4">
+<h3 data-number="12.2.4" class="anchored" data-anchor-id="边界声明"><span class="header-section-number">12.2.4</span> 边界声明</h3>
+<p>本章不讨论： - 向量数据库的选型对比和部署（Pinecone vs Weaviate vs Milvus vs pgvector——这些是基础设施选择，不是系统设计选择） - 模型微调后的 RAG 效果变化（那是模型训练的事） - 具体向量数据库的索引算法对比（HNSW vs IVF——需要时查文档就好）</p>
+<p>本章聚焦的：<strong>RAG 作为 Context Engineering 子系统的系统设计。</strong> 每一步的输入输出、设计决策、取舍、质量度量。</p>
+</section>
+</section>
+<section id="核心流程" class="level2" data-number="12.3">
+<h2 data-number="12.3" class="anchored" data-anchor-id="核心流程"><span class="header-section-number">12.3</span> 核心流程</h2>
+<p>一个完整的 RAG 系统包含以下步骤：</p>
+<pre class="text"><code>[离线]                    [在线]
+                          User Query
+Document Loading             ↓
+    ↓                    Query Rewrite / Expansion
+  Chunking                   ↓
+    ↓                      Retrieve
+  Embedding                  ↓
+    ↓                     (Hybrid Search)
+Vector DB                    ↓
+(Index)                   Rerank / Filter
+                            ↓
+                        Context Assembly
+                            ↓
+                        Generate Answer
+                            ↓
+                        Citation / Verification</code></pre>
+<p>整个过程分为<strong>离线阶段</strong>（文档入库）和<strong>在线阶段</strong>（查询时构造上下文）。离线阶段是一次性的准备工作，在线阶段是每次请求的实时流程。</p>
+<p>本章按在线流程的每一步展开，但也把离线阶段的关键决策（分块、嵌入）包含进来——因为离线阶段的决策直接决定了在线阶段的质量上限。</p>
+<section id="文档加载document-loading" class="level3" data-number="12.3.1">
+<h3 data-number="12.3.1" class="anchored" data-anchor-id="文档加载document-loading"><span class="header-section-number">12.3.1</span> 文档加载（Document Loading）</h3>
+<p><strong>输入</strong>：原始文档（PDF、Markdown、代码文件、数据库记录、HTML 页面等）。 <strong>输出</strong>：加载后的原始文本（保留元数据）。 <strong>目标</strong>：把外部存储中的文档读入系统，标准化为统一的文本格式。</p>
+<p>文档加载是 RAG 管道的起点，也是最容易被忽视的一步。生产系统中，文档很少是干净的 Markdown 文件：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>文档类型</th>
+<th>加载方式</th>
+<th>特殊处理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Markdown / 文本</td>
+<td>直接读取</td>
+<td>保留标题层级（Chunking 时会用到）</td>
+</tr>
+<tr class="even">
+<td>PDF</td>
+<td>PDF 解析器</td>
+<td>处理表格、多栏布局、图片中的文字</td>
+</tr>
+<tr class="odd">
+<td>代码文件</td>
+<td>按文件读取</td>
+<td>保留代码结构和注释</td>
+</tr>
+<tr class="even">
+<td>HTML 页面</td>
+<td>HTML 解析器</td>
+<td>去除广告、导航、页脚——只保留正文</td>
+</tr>
+<tr class="odd">
+<td>数据库记录</td>
+<td>SQL 查询</td>
+<td>把结构化数据转为自然语言描述</td>
+</tr>
+<tr class="even">
+<td>Confluence / Wiki</td>
+<td>API 拉取</td>
+<td>保留页面层级和标签</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键设计决策</strong>：</p>
+<p><strong>元数据保留</strong>：在加载阶段保留文档的来源信息——文件名、URL、章节号、作者、时间戳、标签。这些元数据在后面三个地方会用到：</p>
+<ol type="1">
+<li><strong>Chunking 时</strong>：决定分割点（按章节边界切）。</li>
+<li><strong>重排序时</strong>：按文档新鲜度、权威性排序。</li>
+<li><strong>引用生成时</strong>：告诉用户”这个信息来自哪里”。</li>
+</ol>
+<p><strong>文档去重</strong>：同一份文档可能以不同形式存在（PDF 版本、Wiki 页面、邮件附件）。如果不去重，检索结果会包含大量重复信息，浪费上下文窗口和模型注意力。</p>
+<p><strong>加载链路监控</strong>：文档加载不是”一次运行就完事”。生产系统中，文档源会持续更新。你需要监控： - 最后同步时间 - 成功/失败的文件数 - 加载用时</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 文档加载的抽象接口</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DocumentLoader:</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> load(<span class="va">self</span>, source: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[Document]:</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">        Args:</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">            source: 文档来源标识（文件路径、URL、API endpoint）</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">        Returns:</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">            加载后的 Document 列表（含元数据）</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Document:</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span>: <span class="bu">str</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    text: <span class="bu">str</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    metadata: <span class="bu">dict</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># metadata 通常包含：</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">#   source: 来源标识</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="co">#   title: 文档标题</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="co">#   section: 章节路径</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="co">#   last_modified: 最后修改时间</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    <span class="co">#   doc_type: 文档类型</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="分块chunking" class="level3" data-number="12.3.2">
+<h3 data-number="12.3.2" class="anchored" data-anchor-id="分块chunking"><span class="header-section-number">12.3.2</span> 分块（Chunking）</h3>
+<p><strong>输入</strong>：加载后的原始文档（可能很长，如一本书、一篇论文、一个完整的代码库）。 <strong>输出</strong>：一组长度适中的文本块（Chunks），每个 Chunk 附带原始文档的元数据。 <strong>目标</strong>：把长文档切分为模型检索和推理时能高效处理的单元。</p>
+<p>分块是 RAG 系统中”看起来简单、实际上最影响检索质量”的步骤。切得太粗，一个 Chunk 包含多种信息，检索不精确；切得太细，一个 Chunk 信息不完整，模型无法理解上下文。<strong>没有完美的分块策略——只有适合你任务的分块策略。</strong></p>
+<section id="分块粒度" class="level4" data-number="12.3.2.1">
+<h4 data-number="12.3.2.1" class="anchored" data-anchor-id="分块粒度"><span class="header-section-number">12.3.2.1</span> 分块粒度</h4>
+<pre class="text"><code>Token 级别（~50 tokens）    → 极高精度，但上下文割裂
+句子级别（~2-5 句子）        → 适合事实性问答
+段落级别（~1-2 段落）        → 适合信息查找
+章节级别（~500-2000 tokens） → 适合总结和分析
+文档级别（完整文档）          → 适合整体理解</code></pre>
+<p>选择分块粒度的核心权衡：</p>
+<pre class="text"><code>粗粒度（大 Chunk）
+  ├─ 更完整的上下文信息
+  ├─ 更高的召回可能性（信息只要在文档中，总有一个 Chunk 包含它）
+  └─ 更低的信息密度（大量无关内容稀释了相关性）
+
+细粒度（小 Chunk）
+  ├─ 更高的信息密度
+  ├─ 更精准的检索（只返回真正相关的部分）
+  └─ 更割裂的上下文（模型看不到完整的前后文）</code></pre>
+</section>
+<section id="分块策略" class="level4" data-number="12.3.2.2">
+<h4 data-number="12.3.2.2" class="anchored" data-anchor-id="分块策略"><span class="header-section-number">12.3.2.2</span> 分块策略</h4>
+<p><strong>固定长度分块</strong>：按固定的 Token 数或字符数切分。最简单，但会破坏语义边界（一个段落被切到两个 Chunk 中）。</p>
+<p><strong>语义分块</strong>：按文档结构（段落、章节、标题）自然切分。保留语义完整性，但 Chunk 长度不统一。</p>
+<p><strong>递归分块</strong>：先按最大粒度（如章节）切，如果一个 Chunk 仍然过长，再按下一级粒度（段落）递归切分。这是一种实用的折中方案。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> recursive_chunk(text: <span class="bu">str</span>, max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">512</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[Chunk]:</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">    递归分块：优先按文档结构切分，只有当 Chunk 过长时才强制切分。</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 先按段落切分</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    paragraphs <span class="op">=</span> split_by_paragraphs(text)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    chunks <span class="op">=</span> []</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    current <span class="op">=</span> []</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    current_len <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> para <span class="kw">in</span> paragraphs:</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>        para_len <span class="op">=</span> count_tokens(para)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> current_len <span class="op">+</span> para_len <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 保存当前 Chunk</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>            chunks.append(Chunk(text<span class="op">=</span><span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(current)))</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>            current <span class="op">=</span> []</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>            current_len <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>            <span class="co"># 如果单个段落就超长，按句子递归切分</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> para_len <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> sentence <span class="kw">in</span> split_by_sentences(para):</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">if</span> count_tokens(sentence) <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>                        <span class="co"># 极端情况：句子也超长，按 Token 数强制切分</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>                        chunks.extend(force_split(sentence, max_tokens))</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">else</span>:</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>                        current.append(sentence)</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>                        current_len <span class="op">+=</span> count_tokens(sentence)</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>                <span class="cf">continue</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>        current.append(para)</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>        current_len <span class="op">+=</span> para_len</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> current:</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>        chunks.append(Chunk(text<span class="op">=</span><span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(current)))</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> chunks</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>重叠分块（Chunk Overlap）</strong>：相邻 Chunk 之间保留一部分重叠文本（通常是句子或段落边界）。这解决了”跨越 Chunk 边界的信息”问题——如果一个关键信息刚好被切分到两个 Chunk 中，任何一个 Chunk 都无法独立提供完整的上下文。重叠保证了边界处的信息在至少两个 Chunk 中都是完整的。</p>
+</section>
+<section id="分块在-rag-管道中的影响" class="level4" data-number="12.3.2.3">
+<h4 data-number="12.3.2.3" class="anchored" data-anchor-id="分块在-rag-管道中的影响"><span class="header-section-number">12.3.2.3</span> 分块在 RAG 管道中的影响</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>分块决策</th>
+<th>影响检索</th>
+<th>影响生成</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Chunk 大小</td>
+<td>大 Chunk 容易相关但噪声多，小 Chunk 精确但可能遗漏</td>
+<td>大 Chunk 给模型更多上下文，小 Chunk 聚焦</td>
+</tr>
+<tr class="even">
+<td>切分策略</td>
+<td>语义边界保留影响检索命中质量</td>
+<td>语义完整的 Chunk 让模型更容易理解</td>
+</tr>
+<tr class="odd">
+<td>重叠大小</td>
+<td>重叠过少会丢失边界信息</td>
+<td>重叠保证了边界处信息的完整性</td>
+</tr>
+<tr class="even">
+<td>元数据保留</td>
+<td>元数据可以作为过滤器</td>
+<td>元数据可以用于引用生成</td>
+</tr>
+</tbody>
+</table>
+<p><strong>推荐的起点</strong>：对于大多数文档问答场景，从 256-512 Token 的语义分块（按段落）开始，Chunk 之间重叠 1-2 个句子。运行后检查：模型是否经常引用跨越 Chunk 的信息？如果是，增加 Chunk 大小或重叠度。</p>
+</section>
+</section>
+<section id="嵌入embedding" class="level3" data-number="12.3.3">
+<h3 data-number="12.3.3" class="anchored" data-anchor-id="嵌入embedding"><span class="header-section-number">12.3.3</span> 嵌入（Embedding）</h3>
+<p><strong>输入</strong>：文本块（Chunks）。 <strong>输出</strong>：向量（通常是 768-1536 维的浮点数数组）。 <strong>目标</strong>：把文本映射到语义向量空间，使语义相似的文本在向量空间中距离更近。</p>
+<p>Embedding 模型的工作方式（不深入模型结构）：</p>
+<pre class="text"><code>"代码审查应该关注安全问题" → 编码器 → [0.231, -0.452, 0.781, ...]
+"今天的天气很好"         → 编码器 → [-0.123, 0.891, -0.234, ...]</code></pre>
+<p>语义相似的文本 → 向量之间的距离更小。语义不相关的文本 → 向量之间的距离更大。</p>
+<section id="embedding-模型的选择" class="level4" data-number="12.3.3.1">
+<h4 data-number="12.3.3.1" class="anchored" data-anchor-id="embedding-模型的选择"><span class="header-section-number">12.3.3.1</span> Embedding 模型的选择</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 29%">
+<col style="width: 35%">
+<col style="width: 35%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>选项</th>
+<th>考虑</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>模型规模</td>
+<td>小（300M 参数）vs 大（7B 参数）</td>
+<td>小模型快、便宜但质量略低；大模型慢、贵但更准</td>
+</tr>
+<tr class="even">
+<td>向量维度</td>
+<td>384 / 768 / 1024 / 1536</td>
+<td>维度越高通常越”精确”，但存储和检索成本更高</td>
+</tr>
+<tr class="odd">
+<td>语言支持</td>
+<td>中文专用 vs 多语言</td>
+<td>中文场景优先选多语言模型（如 multilingual-e5、bge-m3）</td>
+</tr>
+<tr class="even">
+<td>输入长度</td>
+<td>512 Token vs 8192 Token</td>
+<td>如果你的 Chunk 较大，需要支持长输入的 Embedding 模型</td>
+</tr>
+</tbody>
+</table>
+<p><strong>常见 Embedding 模型（2025 年参考）</strong>：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>模型</th>
+<th>维度</th>
+<th>最大 Token</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>text-embedding-3-small</td>
+<td>1536</td>
+<td>8191</td>
+<td>OpenAI，通用，性价比高</td>
+</tr>
+<tr class="even">
+<td>text-embedding-3-large</td>
+<td>3072</td>
+<td>8191</td>
+<td>OpenAI，高质量但贵</td>
+</tr>
+<tr class="odd">
+<td>bge-m3</td>
+<td>1024</td>
+<td>8192</td>
+<td>多语言，中文好，开源</td>
+</tr>
+<tr class="even">
+<td>multilingual-e5-large</td>
+<td>1024</td>
+<td>512</td>
+<td>多语言，维度低检索快</td>
+</tr>
+<tr class="odd">
+<td>gte-Qwen2</td>
+<td>2048</td>
+<td>8192</td>
+<td>基于 Qwen2，中文强</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="离线索引流程" class="level4" data-number="12.3.3.2">
+<h4 data-number="12.3.3.2" class="anchored" data-anchor-id="离线索引流程"><span class="header-section-number">12.3.3.2</span> 离线索引流程</h4>
+<pre class="text"><code>文档 Chunks
+    ↓
+每个 Chunk → Embedding 模型 → 向量
+    ↓
+向量 + Chunk 文本 + 元数据 → 写入向量数据库</code></pre>
+<p>每个 Chunk 有三件事物存入向量数据库：</p>
+<ol type="1">
+<li><strong>向量</strong>（用于相似度搜索）</li>
+<li><strong>文本</strong>（用于生成上下文——LLM 看到的是文本，不是向量）</li>
+<li><strong>元数据</strong>（用于过滤、排序、引用）</li>
+</ol>
+</section>
+<section id="embedding-质量检测" class="level4" data-number="12.3.3.3">
+<h4 data-number="12.3.3.3" class="anchored" data-anchor-id="embedding-质量检测"><span class="header-section-number">12.3.3.3</span> Embedding 质量检测</h4>
+<p>Embedding 质量直接影响检索质量。上线前应该做简单的质量验证：</p>
+<p><strong>测试 1：语义近邻测试。</strong> 选一组有明确相似关系的文本对（同义改写、同一主题的不同文章），检查它们的向量余弦相似度是否高于”随机对”。</p>
+<p><strong>测试 2：检索相关性测试。</strong> 构造一组 Query-相关 Chunk 对，运行检索，检查 Top-K 中是否包含已知的相关 Chunk。</p>
+<p><strong>测试 3：跨语言一致性（如适用）。</strong> 中文 Query 是否匹配到中文文档？“深度学习”和”deep learning”的向量是否接近？</p>
+</section>
+</section>
+<section id="向量检索vector-search" class="level3" data-number="12.3.4">
+<h3 data-number="12.3.4" class="anchored" data-anchor-id="向量检索vector-search"><span class="header-section-number">12.3.4</span> 向量检索（Vector Search）</h3>
+<p><strong>输入</strong>：用户 Query 的向量表示。 <strong>输出</strong>：按向量相似度排序的 Top-K 个 Chunk（含文本和元数据）。 <strong>目标</strong>：在向量空间中找到与 Query 语义最接近的 K 个 Chunk。</p>
+<p>这是大多数人对 RAG 的理解终点——“检索 = 向量相似度搜索”。实际上，这只是整个 RAG 流程的一个中间环节。</p>
+<section id="检索过程忽略向量数据库内部实现" class="level4" data-number="12.3.4.1">
+<h4 data-number="12.3.4.1" class="anchored" data-anchor-id="检索过程忽略向量数据库内部实现"><span class="header-section-number">12.3.4.1</span> 检索过程（忽略向量数据库内部实现）</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vector_search(query: <span class="bu">str</span>, k: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[Result]:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 把 Query 编码为向量</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    query_vector <span class="op">=</span> embedding_model.encode(query)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 在向量索引中搜索最近邻</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">#    （具体的搜索算法由向量数据库实现——HNSW、IVF、DiskANN 等）</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    candidates <span class="op">=</span> vector_db.search(</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        vector<span class="op">=</span>query_vector,</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        top_k<span class="op">=</span>k <span class="op">*</span> <span class="dv">2</span>,  <span class="co"># 检索更多候选，留给重排序做精细筛选</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 3. 返回结果（含文本、元数据、相似度分数）</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> candidates</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="关键参数" class="level4" data-number="12.3.4.2">
+<h4 data-number="12.3.4.2" class="anchored" data-anchor-id="关键参数"><span class="header-section-number">12.3.4.2</span> 关键参数</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 25%">
+<col style="width: 29%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>参数</th>
+<th>作用</th>
+<th>典型值</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Top-K</td>
+<td>返回多少个 Chunk</td>
+<td>5-20</td>
+<td>越多越可能覆盖相关信息，但上下文会膨胀</td>
+</tr>
+<tr class="even">
+<td>相似度阈值</td>
+<td>低于此阈值的 Chunk 不返回</td>
+<td>0.7-0.8（余弦相似度）</td>
+<td>过滤噪声，但可能漏掉相关结果</td>
+</tr>
+<tr class="odd">
+<td>搜索范围</td>
+<td>在所有文档中搜 vs 按元数据过滤</td>
+<td>按用户/团队/文档类型</td>
+<td>缩小搜索范围提高精度</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="向量检索的局限" class="level4" data-number="12.3.4.3">
+<h4 data-number="12.3.4.3" class="anchored" data-anchor-id="向量检索的局限"><span class="header-section-number">12.3.4.3</span> 向量检索的局限</h4>
+<p><strong>向量检索擅长找”语义相似的”，但不擅长找”精确匹配的”。</strong> 这是它的设计目标——语义泛化——但也是它的固有局限：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 36%">
+<col style="width: 44%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>场景</th>
+<th>向量检索</th>
+<th>关键词检索</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>“怎么安装 Python” → 匹配”Python 安装教程”</td>
+<td>✅ 语义匹配</td>
+<td>❌ 可能不匹配（“安装” vs “安装教程”）</td>
+</tr>
+<tr class="even">
+<td>“错误码 E-1001” → 匹配文档中的 E-1001</td>
+<td>❌ 语义泛化后可能找不到</td>
+<td>✅ 精确匹配</td>
+</tr>
+<tr class="odd">
+<td>“代码规范第 5 条” → 匹配”5. Code Style”</td>
+<td>❌ 数字不敏感</td>
+<td>✅ 字符串匹配</td>
+</tr>
+<tr class="even">
+<td>“去年安全事件” → 匹配 2025 年安全报告</td>
+<td>✅ 语义理解</td>
+<td>❌ 需要精确写”2025”</td>
+</tr>
+</tbody>
+</table>
+<p>这就是为什么生产级 RAG 系统通常使用<strong>混合检索（Hybrid Search）</strong>——同时用向量检索和关键词检索，然后把结果合并。</p>
+</section>
+</section>
+<section id="混合检索hybrid-search" class="level3" data-number="12.3.5">
+<h3 data-number="12.3.5" class="anchored" data-anchor-id="混合检索hybrid-search"><span class="header-section-number">12.3.5</span> 混合检索（Hybrid Search）</h3>
+<p><strong>输入</strong>：用户 Query（原始文本形式）。 <strong>输出</strong>：结合向量相似度和关键词匹配的综合排序结果。 <strong>目标</strong>：兼顾语义理解（向量）和精确匹配（关键词），最大程度覆盖所有可能相关的文档。</p>
+<section id="混合检索的组成" class="level4" data-number="12.3.5.1">
+<h4 data-number="12.3.5.1" class="anchored" data-anchor-id="混合检索的组成"><span class="header-section-number">12.3.5.1</span> 混合检索的组成</h4>
+<p>典型的混合检索方案结合两种搜索方式：</p>
+<pre class="text"><code>用户 Query
+    ↓
+├─ 向量检索（Embedding → 语义相似度搜索）
+│   └─ 输出：按语义相关性排序的结果
+│
+├─ 关键词检索（传统全文搜索——TF-IDF、BM25）
+│   └─ 输出：按关键词匹配度排序的结果
+│
+↓
+结果融合（Reciprocal Rank Fusion 或加权合并）
+    ↓
+最终排序结果</code></pre>
+<p><strong>BM25 是关键词检索的事实标准</strong>。它基于 TF-IDF 改进，考虑了文档长度归一化和词频饱和——也就是一个词在文档中出现很多次时，相关度增加但逐渐饱和。</p>
+<pre class="text"><code>BM25 的核心直觉：
+一个词在文档中出现越多次 → 越相关（但出现 10 次 vs 100 次差异不大）
+一个词在越少文档中出现 → 越重要（如果只有一篇文档包含"E-1001"，这篇一定最相关）
+文档越短 → 匹配的价值越高（在长文档中出现一次不如在短文档中出现一次）</code></pre>
+</section>
+<section id="结果融合方法" class="level4" data-number="12.3.5.2">
+<h4 data-number="12.3.5.2" class="anchored" data-anchor-id="结果融合方法"><span class="header-section-number">12.3.5.2</span> 结果融合方法</h4>
+<p><strong>Reciprocal Rank Fusion (RRF)</strong>：简单且有效的融合方法。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rrf_fusion(</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    vector_results: <span class="bu">list</span>[Result],</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    keyword_results: <span class="bu">list</span>[Result],</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    k: <span class="bu">int</span> <span class="op">=</span> <span class="dv">60</span>,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">list</span>[Result]:</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co">    Reciprocal Rank Fusion：将两个排序结果合并为一个。</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="co">    k 是一个平滑常数（通常 k=60），防止排名靠后的结果分数过低。</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    scores <span class="op">=</span> {}</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 向量检索结果</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> rank, result <span class="kw">in</span> <span class="bu">enumerate</span>(vector_results):</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        result_id <span class="op">=</span> result.<span class="bu">id</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>        scores[result_id] <span class="op">=</span> scores.get(result_id, <span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span> <span class="op">/</span> (k <span class="op">+</span> rank)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 关键词检索结果</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> rank, result <span class="kw">in</span> <span class="bu">enumerate</span>(keyword_results):</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>        result_id <span class="op">=</span> result.<span class="bu">id</span></span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>        scores[result_id] <span class="op">=</span> scores.get(result_id, <span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span> <span class="op">/</span> (k <span class="op">+</span> rank)</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按融合后的分数排序</span></span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    sorted_ids <span class="op">=</span> <span class="bu">sorted</span>(scores.keys(), key<span class="op">=</span><span class="kw">lambda</span> <span class="bu">id</span>: scores[<span class="bu">id</span>], reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [all_results[<span class="bu">id</span>] <span class="cf">for</span> <span class="bu">id</span> <span class="kw">in</span> sorted_ids]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>加权合并</strong>：给向量检索和关键词检索分配权重。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> weighted_fusion(</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    vector_results: <span class="bu">list</span>[Result],</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    keyword_results: <span class="bu">list</span>[Result],</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    vector_weight: <span class="bu">float</span> <span class="op">=</span> <span class="fl">0.7</span>,</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    keyword_weight: <span class="bu">float</span> <span class="op">=</span> <span class="fl">0.3</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">list</span>[Result]:</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="co">    加权合并：向量检索权重 0.7，关键词检索权重 0.3。</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="co">    权重需要根据你的文档类型和数据特点调整。</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    scores <span class="op">=</span> {}</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> rank, result <span class="kw">in</span> <span class="bu">enumerate</span>(vector_results):</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>        scores[result.<span class="bu">id</span>] <span class="op">=</span> scores.get(result.<span class="bu">id</span>, <span class="dv">0</span>) <span class="op">+</span> vector_weight <span class="op">*</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> rank)</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> rank, result <span class="kw">in</span> <span class="bu">enumerate</span>(keyword_results):</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>        scores[result.<span class="bu">id</span>] <span class="op">=</span> scores.get(result.<span class="bu">id</span>, <span class="dv">0</span>) <span class="op">+</span> keyword_weight <span class="op">*</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> rank)</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    sorted_ids <span class="op">=</span> <span class="bu">sorted</span>(scores.keys(), key<span class="op">=</span><span class="kw">lambda</span> <span class="bu">id</span>: scores[<span class="bu">id</span>], reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [all_results[<span class="bu">id</span>] <span class="cf">for</span> <span class="bu">id</span> <span class="kw">in</span> sorted_ids]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="什么时候需要混合检索" class="level4" data-number="12.3.5.3">
+<h4 data-number="12.3.5.3" class="anchored" data-anchor-id="什么时候需要混合检索"><span class="header-section-number">12.3.5.3</span> 什么时候需要混合检索？</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 34%">
+<col style="width: 42%">
+<col style="width: 23%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>文档类型</th>
+<th>推荐检索方式</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>自然语言文档（博客/手册/报告）</td>
+<td>向量检索优先</td>
+<td>用户通常用自然语言提问，语义匹配是关键</td>
+</tr>
+<tr class="even">
+<td>代码文档（API 文档/函数说明）</td>
+<td>混合检索</td>
+<td>同时需要语义匹配”怎么排序”和精确匹配”sort()”</td>
+</tr>
+<tr class="odd">
+<td>技术规范（含编号、标准）</td>
+<td>关键词优先 + 向量辅助</td>
+<td>精确编号是关键，语义匹配兜底</td>
+</tr>
+<tr class="even">
+<td>内部知识库（含术语、简称）</td>
+<td>混合检索</td>
+<td>术语既有语义又有精确匹配需求</td>
+</tr>
+</tbody>
+</table>
+<p><strong>推荐实践</strong>：默认使用混合检索（向量 + BM25），通过 RRF 融合。然后根据检索结果分析调整——如果发现”精确匹配不足”，增加 BM25 权重；如果”语义泛化不足”，增加向量检索权重。</p>
+</section>
+</section>
+<section id="重排序reranking" class="level3" data-number="12.3.6">
+<h3 data-number="12.3.6" class="anchored" data-anchor-id="重排序reranking"><span class="header-section-number">12.3.6</span> 重排序（Reranking）</h3>
+<p><strong>输入</strong>：向量检索（或混合检索）返回的 Top-N 个候选 Chunk（通常 N=20-100）。 <strong>输出</strong>：重排序后的 Top-K 个 Chunk（通常 K=3-10）。 <strong>目标</strong>：用更精确的相关性评估模型，对检索结果进行精细筛选。</p>
+<p>向量检索返回的 Top-N 候选中有大量噪声。原因是：<strong>向量相似度不等于 Query-Chunk 的相关性</strong>。</p>
+<pre class="text"><code>向量相似度高但不相关的情况：
+Query: "Python 列表排序"
+Chunk: "排序是计算机科学的基本问题。常见的排序算法有冒泡排序……"
+       ↑ 语义上"排序"和"排序"接近，但文档在讲排序算法，不是 Python 列表排序
+
+向量相似度低但相关的情况：
+Query: "怎么在 Python 中对列表排序？"
+Chunk: "list.sort() 和 sorted() 的区别在于：前者修改原列表，后者返回新列表。"
+       ↑ 语义表达差异大但高度相关</code></pre>
+<p>向量检索的粒度是”语义空间里的距离”，而重排序的粒度是”Query 与 Chunk 的直接相关性”。重排序模型（Cross-Encoder）比 Embedding 模型（Bi-Encoder）更精确，但更慢：</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 3%">
+<col style="width: 47%">
+<col style="width: 49%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Bi-Encoder（Embedding）</th>
+<th>Cross-Encoder（Reranker）</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>工作方式</td>
+<td>把 Query 和 Chunk 分别编码为向量</td>
+<td>把 Query 和 Chunk 拼接后一起编码</td>
+</tr>
+<tr class="even">
+<td>计算量</td>
+<td>O(N) 次编码（只需在线编码 Query）</td>
+<td>O(N) 次编码（每对 Query-Chunk 都需编码）</td>
+</tr>
+<tr class="odd">
+<td>精度</td>
+<td>较低（丢失了 Query-Chunk 交互信息）</td>
+<td>更高（直接计算 Query-Chunk 的匹配度）</td>
+</tr>
+<tr class="even">
+<td>适用阶段</td>
+<td>初筛（从百万级候选缩小到百级）</td>
+<td>精排（从百级候选选到十级）</td>
+</tr>
+</tbody>
+</table>
+<section id="重排序的典型流程" class="level4" data-number="12.3.6.1">
+<h4 data-number="12.3.6.1" class="anchored" data-anchor-id="重排序的典型流程"><span class="header-section-number">12.3.6.1</span> 重排序的典型流程</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rerank(</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    query: <span class="bu">str</span>,</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    candidates: <span class="bu">list</span>[Chunk],</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    top_k: <span class="bu">int</span> <span class="op">=</span> <span class="dv">5</span>,</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">list</span>[ScoredChunk]:</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="co">    使用 Cross-Encoder 对候选 Chunk 重排序。</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 构造 Query-Chunk 对</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    pairs <span class="op">=</span> [(query, chunk.text) <span class="cf">for</span> chunk <span class="kw">in</span> candidates]</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 用 Cross-Encoder 计算每对的相关性分数</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    scores <span class="op">=</span> reranker_model.predict(pairs)  <span class="co"># 返回 [0,1] 之间的分数</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 3. 按分数排序，取 Top-K</span></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    scored <span class="op">=</span> [</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        ScoredChunk(chunk<span class="op">=</span>candidates[i], score<span class="op">=</span>scores[i])</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(candidates))</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    scored.sort(key<span class="op">=</span><span class="kw">lambda</span> x: x.score, reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> scored[:top_k]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="重排序的取舍" class="level4" data-number="12.3.6.2">
+<h4 data-number="12.3.6.2" class="anchored" data-anchor-id="重排序的取舍"><span class="header-section-number">12.3.6.2</span> 重排序的取舍</h4>
+<pre class="text"><code>候选数（N）越大 → 精度越高（不会漏） 但延迟越久（N 次推理）
+候选数（N）越小 → 延迟越低           但精度越低（可能漏掉好结果）
+
+典型配置：
+  向量检索 Top-50 → 重排序 Top-5
+  向量检索 Top-20 → 重排序 Top-3</code></pre>
+<p><strong>重要提醒</strong>：重排序不是必须的。如果你的文档规模不大（&lt; 10k Chunks），或者你的 Embedding 模型已经足够好，跳过重排序可能只损失 1-2% 的精度但节省 50ms 的延迟。<strong>在系统设计中最常见的错误是”过度 RAG”——对于不复杂的任务，简单的向量检索就已经足够。</strong></p>
+</section>
+<section id="重排序策略的进阶" class="level4" data-number="12.3.6.3">
+<h4 data-number="12.3.6.3" class="anchored" data-anchor-id="重排序策略的进阶"><span class="header-section-number">12.3.6.3</span> 重排序策略的进阶</h4>
+<p><strong>基于规则的重排序</strong>：在调用 Cross-Encoder 之前，先用规则做轻量筛选。例如：</p>
+<ul>
+<li><strong>新鲜度加权</strong>：文档更新时间越新，分数越高。</li>
+<li><strong>权威性加权</strong>：来自官方文档的 Chunk 分数高于社区文章。</li>
+<li><strong>文档类型加权</strong>：代码示例的 Chunk 分数高于理论说明。</li>
+</ul>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rule_based_rerank(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    candidates: <span class="bu">list</span>[Chunk],</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    query: <span class="bu">str</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    top_k: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">list</span>[Chunk]:</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    scored <span class="op">=</span> []</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> chunk <span class="kw">in</span> candidates:</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        base_score <span class="op">=</span> <span class="fl">1.0</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 新鲜度加分（假设最新文档分数最高）</span></span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        freshness <span class="op">=</span> get_freshness_score(chunk.metadata[<span class="st">"last_modified"</span>])</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        base_score <span class="op">+=</span> freshness <span class="op">*</span> <span class="fl">0.1</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 权威性加分</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> chunk.metadata.get(<span class="st">"source_type"</span>) <span class="op">==</span> <span class="st">"official_doc"</span>:</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>            base_score <span class="op">+=</span> <span class="fl">0.2</span></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> chunk.metadata.get(<span class="st">"source_type"</span>) <span class="op">==</span> <span class="st">"community"</span>:</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>            base_score <span class="op">-=</span> <span class="fl">0.1</span></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 精确匹配加分</span></span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> query.lower() <span class="kw">in</span> chunk.text.lower():</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>            base_score <span class="op">+=</span> <span class="fl">0.3</span></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>        scored.append(ScoredChunk(chunk<span class="op">=</span>chunk, score<span class="op">=</span>base_score))</span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>    scored.sort(key<span class="op">=</span><span class="kw">lambda</span> x: x.score, reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [s.chunk <span class="cf">for</span> s <span class="kw">in</span> scored[:top_k]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="上下文组装context-assembly" class="level3" data-number="12.3.7">
+<h3 data-number="12.3.7" class="anchored" data-anchor-id="上下文组装context-assembly"><span class="header-section-number">12.3.7</span> 上下文组装（Context Assembly）</h3>
+<p><strong>输入</strong>：经过检索和重排序后的 Top-K 个 Chunk。 <strong>输出</strong>：格式化的”文档上下文”文本块，准备拼入 Context Template。 <strong>目标</strong>：把零散的检索结果组装为 LLM 能高效利用的结构化上下文。</p>
+<p><strong>上下文组装是 RAG 管道中最关键但最不被重视的步骤。</strong> 大多数教程教你在检索后直接把 Chunk 文本拼在一起塞进 Prompt，但这会带来一系列问题：</p>
+<ul>
+<li><strong>信息混乱</strong>：相关 Chunk 和不相关 Chunk 混在一起。</li>
+<li><strong>顺序错误</strong>：最重要的信息放在 Prompt 末尾，模型可能忽略。</li>
+<li><strong>缺乏结构</strong>：模型不知道”哪段文字来自哪个文档”。</li>
+<li><strong>信息冗余</strong>：多个 Chunk 包含相同信息，浪费 Token。</li>
+</ul>
+<p>上下文组装的目标是把”检索到的 Chunk”转化为 LLM 能高效处理的结构化输入。它是一个工程问题——好的组装策略会显著提升输出质量，差的组装策略会让好的检索结果浪费。</p>
+<section id="上下文组装的核心问题" class="level4" data-number="12.3.7.1">
+<h4 data-number="12.3.7.1" class="anchored" data-anchor-id="上下文组装的核心问题"><span class="header-section-number">12.3.7.1</span> 上下文组装的核心问题</h4>
+<p><strong>问题 1：如何排序 Chunk？</strong></p>
+<p>直觉上，最相关的 Chunk 应该放在最前面。但这不一定是最佳策略。研究表明，<strong>LLM 对 Prompt 的开头和结尾注意力更高</strong>（称为”位置偏差”或”Primacy-Recency Effect”）。</p>
+<pre class="text"><code>最佳 Chunk 位置策略：
+  最重要的 Chunk → 开头（Primacy Effect）
+  次重要的 Chunk → 结尾（Recency Effect）
+  最不重要的 Chunk → 中间（容易被遗忘）</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> order_chunks(chunks: <span class="bu">list</span>[ScoredChunk]) <span class="op">-&gt;</span> <span class="bu">list</span>[Chunk]:</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co">    把 Chunk 按"最重要放开头，次重要放结尾"的 Z-pattern 排序。</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按分数排序</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    chunks.sort(key<span class="op">=</span><span class="kw">lambda</span> x: x.score, reverse<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 取最重要的 1/3 放在开头</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    top_third <span class="op">=</span> chunks[:<span class="bu">len</span>(chunks)<span class="op">//</span><span class="dv">3</span>]</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 其余的放在中间和结尾</span></span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>    rest <span class="op">=</span> chunks[<span class="bu">len</span>(chunks)<span class="op">//</span><span class="dv">3</span>:]</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 最终顺序：最重要 → 最不重要（中间部分） → 次重要（结尾部分）</span></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>    middle <span class="op">=</span> rest[:<span class="bu">len</span>(rest)<span class="op">//</span><span class="dv">2</span>]</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    tail   <span class="op">=</span> rest[<span class="bu">len</span>(rest)<span class="op">//</span><span class="dv">2</span>:]</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># tail 中再按分数升序，让分数较高的在结尾</span></span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>    tail.sort(key<span class="op">=</span><span class="kw">lambda</span> x: x.score)</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [c.chunk <span class="cf">for</span> c <span class="kw">in</span> top_third <span class="op">+</span> middle <span class="op">+</span> tail]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>这只是一个辅助策略。如果你的重排序足够好（K 足够小），Chunk 顺序的边际影响会降低。</p>
+<p><strong>问题 2：如何标记 Chunk 来源？</strong></p>
+<p>每个 Chunk 必须附带来源信息。这支持两个目标：</p>
+<ol type="1">
+<li><strong>模型引用</strong>：模型可以在回答中引用”根据 [文档 A] 的第 3 章……“。</li>
+<li><strong>用户验证</strong>：用户可以看到”这个回答的依据是……“，从而判断可信度。</li>
+</ol>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> assemble_context(</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    chunks: <span class="bu">list</span>[ScoredChunk],</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">3000</span>,</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="co">    把搜索到的 Chunk 组装为结构化上下文。</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    sections <span class="op">=</span> []</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    total_tokens <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, scored <span class="kw">in</span> <span class="bu">enumerate</span>(chunks):</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        chunk <span class="op">=</span> scored.chunk</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 标记来源</span></span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        header <span class="op">=</span> <span class="ss">f"[</span><span class="sc">{</span>i<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">] </span><span class="sc">{</span>chunk<span class="sc">.</span>metadata<span class="sc">.</span>get(<span class="st">'title'</span>, <span class="st">'Untitled'</span>)<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="st">"section"</span> <span class="kw">in</span> chunk.metadata:</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>            header <span class="op">+=</span> <span class="ss">f" &gt; </span><span class="sc">{</span>chunk<span class="sc">.</span>metadata[<span class="st">'section'</span>]<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>        section <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>header<span class="sc">}</span><span class="ch">\n</span><span class="sc">{</span><span class="st">'-'</span> <span class="op">*</span> <span class="dv">40</span><span class="sc">}</span><span class="ch">\n</span><span class="sc">{</span>chunk<span class="sc">.</span>text<span class="sc">}</span><span class="ch">\n</span><span class="ss">"</span></span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>        section_tokens <span class="op">=</span> count_tokens(section)</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> total_tokens <span class="op">+</span> section_tokens <span class="op">&gt;</span> max_tokens:</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">break</span></span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>        sections.append(section)</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>        total_tokens <span class="op">+=</span> section_tokens</span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(sections)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>问题 3：多少 Chunk 是太多了？</strong></p>
+<p>这是一个根本的取舍：</p>
+<pre class="text"><code>更多 Chunk → 更多信息 → 更可能覆盖需要的知识
+        但 → 更多噪声 → 更长的上下文 → 更高的成本 → 模型注意力涣散
+
+更少 Chunk → 更聚焦 → 更低的成本 → 模型注意力集中
+        但 → 可能遗漏关键信息 → 回答不完整</code></pre>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Top-K</th>
+<th>使用场景</th>
+<th>上下文 Token 估算</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1-3</td>
+<td>精确事实问答（如”最新的 Python 版本是多少”）</td>
+<td>~1000-3000</td>
+</tr>
+<tr class="even">
+<td>3-5</td>
+<td>普通信息查找（如”如何配置 CI”）</td>
+<td>~3000-5000</td>
+</tr>
+<tr class="odd">
+<td>5-10</td>
+<td>综合分析（如”对比各框架的优缺点”）</td>
+<td>~5000-10000</td>
+</tr>
+<tr class="even">
+<td>10-20</td>
+<td>长文档总结（如”总结这篇论文的核心观点”）</td>
+<td>~10000-20000</td>
+</tr>
+</tbody>
+</table>
+<p><strong>推荐实践</strong>：默认 Top-5 开始。评估后发现”回答遗漏了关键信息”则增加，发现”回答被噪声干扰”则减少。</p>
+<p><strong>问题 4：是否应该压缩 Chunk？</strong></p>
+<p>当文档块很长但只包含少量有用信息时，可以在组装前做摘要压缩（第 12 章会详细讨论）。简单做法：</p>
+<pre class="text"><code>Chunk 中的信息密度 = 与 Query 相关的 Token 数 / Chunk 总 Token 数</code></pre>
+<p>如果信息密度低于阈值（如 &lt; 30%），考虑压缩或丢弃该 Chunk。</p>
+</section>
+<section id="完整的上下文组装接口" class="level4" data-number="12.3.7.2">
+<h4 data-number="12.3.7.2" class="anchored" data-anchor-id="完整的上下文组装接口"><span class="header-section-number">12.3.7.2</span> 完整的上下文组装接口</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RAGContextAssembler:</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>,</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>        max_tokens: <span class="bu">int</span> <span class="op">=</span> <span class="dv">3000</span>,</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>        chunk_order: <span class="bu">str</span> <span class="op">=</span> <span class="st">"relevance"</span>,  <span class="co"># "relevance" | "z_pattern"</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        include_citations: <span class="bu">bool</span> <span class="op">=</span> <span class="va">True</span>,</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>        system_instruction: <span class="bu">str</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>,</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    ):</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>        ...</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> assemble(</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>,</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>        chunks: <span class="bu">list</span>[ScoredChunk],</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>        query: <span class="bu">str</span>,</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    ) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>        <span class="co">"""</span></span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a><span class="co">        把检索结果组装为格式化的文档上下文。</span></span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a><span class="co">        完整的上下文组装结构：</span></span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a><span class="co">        [可选] 系统指示：关于如何阅读和优先使用这些信息</span></span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a><span class="co">        [主要] 文档块列表：每个块标注来源和相关性分数</span></span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a><span class="co">        [可选] 总结性说明：哪些信息可能缺失、需要检索</span></span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a><span class="co">        """</span></span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="va">self</span>.system_instruction:</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>            parts <span class="op">=</span> [<span class="va">self</span>.system_instruction]</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>            parts <span class="op">=</span> []</span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>        ordered <span class="op">=</span> <span class="va">self</span>._order_chunks(chunks)</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>        context <span class="op">=</span> <span class="va">self</span>._format_chunks(ordered, <span class="va">self</span>.max_tokens)</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>        parts.append(context)</span>
+<span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join(parts)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="引用citation" class="level3" data-number="12.3.8">
+<h3 data-number="12.3.8" class="anchored" data-anchor-id="引用citation"><span class="header-section-number">12.3.8</span> 引用（Citation）</h3>
+<p><strong>输入</strong>：LLM 生成的回答 + 检索到的 Chunks（含来源信息）。 <strong>输出</strong>：带引用标记的回答（如 <code>[1]</code>、<code>[2]</code> 或 Markdown 链接）。 <strong>目标</strong>：让回答的每一条信息都可追溯到原始文档。</p>
+<p>没有引用的 RAG 和没有 RAG 的推理在用户体验上的差异：<strong>引用让用户能验证回答的正确性。</strong></p>
+<pre class="text"><code>无引用：
+  "Python 的 sort() 是稳定的排序算法。"
+
+有引用：
+  "Python 的 sort() 是稳定的排序算法。[1]"
+  [1] Python 官方文档 &gt; Sorting HOW TO &gt; Sort Stability</code></pre>
+<section id="引用生成的两种方式" class="level4" data-number="12.3.8.1">
+<h4 data-number="12.3.8.1" class="anchored" data-anchor-id="引用生成的两种方式"><span class="header-section-number">12.3.8.1</span> 引用生成的两种方式</h4>
+<p><strong>方式 1：模型生成引用（In-Context Citation）</strong></p>
+<p>在组装上下文时给每个 Chunk 编号，并要求模型在回答时引用编号：</p>
+<pre class="text"><code>系统 Prompt:
+  以下是参考文档，每个文档对应一个编号。
+  在回答时，请在每条信息后标注 [编号]。
+  只在引用中找到的依据才标注编号，不要编造引用。
+
+文档上下文：
+[1] Python 官方文档 &gt; Sorting HOW TO
+    Python 的 sort() 方法是稳定的……
+[2] PEP 8 &gt; 命名规范
+    类名应该使用驼峰命名法……
+
+用户 Query:
+  Python 的排序是稳定的吗？</code></pre>
+<p>模型生成的回答中包含了引用标记 <code>[1]</code>。这种方式依赖模型的指令遵循能力——如果模型不遵守引用规则，就会编造引用。</p>
+<p><strong>方式 2：后处理引用匹配（Post-hoc Citation）</strong></p>
+<p>先让模型生成回答，然后用检索到的 Chunks 去匹配回答中的句子。找到对应的句子-文本源后，标注引用。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> post_hoc_citation(</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    answer: <span class="bu">str</span>,</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    chunks: <span class="bu">list</span>[Chunk],</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="co">    在生成的回答中标注引用。</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a><span class="co">    做法：对回答中的每个句子，在检索到的 Chunks 中搜索是否包含相同信息。</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    cited_answer <span class="op">=</span> answer</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> sent <span class="kw">in</span> split_sentences(answer):</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i, chunk <span class="kw">in</span> <span class="bu">enumerate</span>(chunks):</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> text_overlap(sent, chunk.text) <span class="op">&gt;</span> <span class="fl">0.7</span>:</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>                <span class="co"># 匹配度 &gt; 70%，认为回答引用了这个 Chunk</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>                cited_answer <span class="op">=</span> cited_answer.replace(</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>                    sent,</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>                    <span class="ss">f"</span><span class="sc">{</span>sent<span class="sc">}</span><span class="ss"> [</span><span class="sc">{</span>i<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">]"</span>,</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>                )</span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> cited_answer</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>这种方式更可靠（不依赖模型遵循引用指令），但更复杂（需要文本匹配和重叠度计算）。生产系统中常用混合方式：模型生成引用 + 后处理验证和补充。</p>
+</section>
+<section id="引用的用户体验设计" class="level4" data-number="12.3.8.2">
+<h4 data-number="12.3.8.2" class="anchored" data-anchor-id="引用的用户体验设计"><span class="header-section-number">12.3.8.2</span> 引用的用户体验设计</h4>
+<pre class="text"><code>好的引用设计：
+  ✅ 引用编号清晰可点击
+  ✅ 引用源显示文档标题和章节
+  ✅ 点击引用可以跳转到原始文档
+  ✅ 鼠标悬停显示引用内容预览
+
+差的引用设计：
+  ❌ 引用编号不可交互
+  ❌ 仅显示 "[1]" 没有任何上下文
+  ❌ 引用源不存在或指向错误文档</code></pre>
+</section>
+<section id="引用质量度量" class="level4" data-number="12.3.8.3">
+<h4 data-number="12.3.8.3" class="anchored" data-anchor-id="引用质量度量"><span class="header-section-number">12.3.8.3</span> 引用质量度量</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>指标</th>
+<th>定义</th>
+<th>理想值</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>引用准确率</td>
+<td>回答中标注引用的信息确实在引用源中存在</td>
+<td>&gt; 95%</td>
+</tr>
+<tr class="even">
+<td>引用覆盖率</td>
+<td>多少条回答了的信息被标注了引用</td>
+<td>&gt; 80%</td>
+</tr>
+<tr class="odd">
+<td>引用幻觉率</td>
+<td>回答中引用了不存在的信息</td>
+<td>&lt; 5%</td>
+</tr>
+<tr class="even">
+<td>引用可追溯率</td>
+<td>用户能否从引用追溯到原始文档</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="接地性groundedness" class="level3" data-number="12.3.9">
+<h3 data-number="12.3.9" class="anchored" data-anchor-id="接地性groundedness"><span class="header-section-number">12.3.9</span> 接地性（Groundedness）</h3>
+<p><strong>输入</strong>：LLM 生成的回答 + 检索到的 Chunks。 <strong>输出</strong>：回答中每条信息的接地性评估（Grounded / Ungrounded / Unverifiable）。 <strong>目标</strong>：验证模型的回答是否基于检索到的文档，而不是模型自己的知识。</p>
+<p>接地性检测是 RAG 管道的最后一道防线。它回答的问题是：<strong>“模型刚说的这句话，是否确实来自我给它提供的文档？”</strong></p>
+<section id="为什么需要接地性检测" class="level4" data-number="12.3.9.1">
+<h4 data-number="12.3.9.1" class="anchored" data-anchor-id="为什么需要接地性检测"><span class="header-section-number">12.3.9.1</span> 为什么需要接地性检测？</h4>
+<p>模型即使有 RAG 提供的上下文，仍然可能： - 基于自己的训练知识回答（虽然上下文里有正确的信息）。 - 编造看起来合理但不在上下文中的细节（幻觉）。 - 曲解上下文中的信息（上下文理解错误）。</p>
+<p>接地性检测不阻止这些行为——它<strong>检测</strong>这些行为，让系统（或用户）知道哪些回答是有据可查的，哪些是模型自己编的。</p>
+</section>
+<section id="接地性检测方法" class="level4" data-number="12.3.9.2">
+<h4 data-number="12.3.9.2" class="anchored" data-anchor-id="接地性检测方法"><span class="header-section-number">12.3.9.2</span> 接地性检测方法</h4>
+<p><strong>方法 1：LLM-as-Judge</strong></p>
+<p>把回答、文档上下文和用户问题给另一个 LLM（或同一个模型），让它判断回答的每句话是否基于文档。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_groundedness(</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    answer: <span class="bu">str</span>,</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>    chunks: <span class="bu">list</span>[ScoredChunk],</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> GroundednessReport:</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="co">    使用 LLM 评估回答的接地性。</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    context <span class="op">=</span> <span class="st">"</span><span class="ch">\n\n</span><span class="st">"</span>.join([c.chunk.text <span class="cf">for</span> c <span class="kw">in</span> chunks])</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    prompt <span class="op">=</span> <span class="ss">f"""</span></span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a><span class="ss">    判断以下回答中的每条信息是否基于提供的文档。</span></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a><span class="ss">    文档：</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a><span class="ss">    </span><span class="sc">{</span>context<span class="sc">}</span></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a><span class="ss">    回答：</span></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a><span class="ss">    </span><span class="sc">{</span>answer<span class="sc">}</span></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a><span class="ss">    对回答中的每条信息，输出：</span></span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a><span class="ss">    - GROUNDED: 信息在文档中明确支持</span></span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a><span class="ss">    - UNGROUNDED: 信息不在文档中</span></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a><span class="ss">    - UNVERIFIABLE: 无法判断</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a><span class="ss">    """</span></span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> llm.generate(prompt)</span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> parse_groundedness_report(result)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>方法 2：NLI（自然语言推断）模型</strong></p>
+<p>使用专门的 NLI 模型判断”文档 → 回答”之间的蕴含关系。NLI 模型输出三类：蕴含、矛盾、中立。</p>
+<pre class="text"><code>文档："Python 3.11 比 Python 3.10 快 10-60%。"
+回答："Python 3.11 性能有大幅提升。"
+  → NLI 结果：蕴含（文档支持回答）
+
+文档："sort() 修改原列表。sorted() 返回新列表。"
+回答："sort() 返回新列表。"
+  → NLI 结果：矛盾（文档说的是 sorted() 返回新列表）</code></pre>
+<p><strong>方法 3：文本匹配（Lexical Matching）</strong></p>
+<p>简单但有效的方式——检查回答中的关键短语是否在文档中出现。适合事实性回答（如版本号、日期、具体的 API 名称）。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lexical_groundedness(</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>    answer: <span class="bu">str</span>,</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>    chunks: <span class="bu">list</span>[ScoredChunk],</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">bool</span>]:</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="co">    文本级别的接地性检查：回答中的关键名词和数字是否在文档中出现。</span></span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    doc_text <span class="op">=</span> <span class="st">" "</span>.join([c.chunk.text <span class="cf">for</span> c <span class="kw">in</span> chunks])</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    entities <span class="op">=</span> extract_key_entities(answer)  <span class="co"># 提取名词、数字</span></span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    grounded <span class="op">=</span> {}</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> entity <span class="kw">in</span> entities:</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>        grounded[entity] <span class="op">=</span> entity.lower() <span class="kw">in</span> doc_text.lower()</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> grounded</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="接地性检测的应对策略" class="level4" data-number="12.3.9.3">
+<h4 data-number="12.3.9.3" class="anchored" data-anchor-id="接地性检测的应对策略"><span class="header-section-number">12.3.9.3</span> 接地性检测的应对策略</h4>
+<p>当检测到未接地（Ungrounded）的信息时，系统可以采取不同的策略：</p>
+<pre class="text"><code>信息未接地 → 策略选择：
+├─ 硬策略：删除未接地信息 → 重新生成（仅保留接地信息）
+├─ 软策略：标记"此信息未在参考文档中找到" → 保留信息但让用户知道来源不明
+├─ 降级策略：告知用户"无法基于现有文档确认"
+└─ 追加策略：用未接地信息作为新 Query 再次检索</code></pre>
+<p>在 AI 代码审查场景中，接地性检测尤为重要——如果模型在代码审查中说”这段代码有安全漏洞”，但引用的文档并不支持这个说法，后果很严重。</p>
+</section>
+<section id="接地性与引用一起构成回环" class="level4" data-number="12.3.9.4">
+<h4 data-number="12.3.9.4" class="anchored" data-anchor-id="接地性与引用一起构成回环"><span class="header-section-number">12.3.9.4</span> 接地性与引用一起构成回环</h4>
+<pre class="text"><code>RAG 管道的回环验证：
+检索到的 Chunks
+    ↓ 上下文中构造
+组装后的上下文
+    ↓ 模型生成
+模型回答 + 引用
+    ↓ 接地性检测
+接地性报告
+    ├─ 全部接地 → 返回回答
+    └─ 发现未接地信息 → 重新检索 / 修改回答 / 标记不确定性</code></pre>
+<p>这个回环让 RAG 从”一次检索 + 生成”变成了一个闭环质量保障系统。</p>
+</section>
+</section>
+</section>
+<section id="案例ai-代码审查助手的-rag-系统" class="level2" data-number="12.4">
+<h2 data-number="12.4" class="anchored" data-anchor-id="案例ai-代码审查助手的-rag-系统"><span class="header-section-number">12.4</span> 案例：AI 代码审查助手的 RAG 系统</h2>
+<p>现在我们把 RAG 的完整流程应用到一个具体场景：<strong>AI 代码审查助手在审查新 PR 时，检索历史 Review 记录以辅助当前审查。</strong></p>
+<section id="场景设定" class="level3" data-number="12.4.1">
+<h3 data-number="12.4.1" class="anchored" data-anchor-id="场景设定"><span class="header-section-number">12.4.1</span> 场景设定</h3>
+<ul>
+<li>一个开发团队已经运行 AI 代码审查数月，积累了 2000+ 条 Review 记录</li>
+<li>每条 Review 记录包含：PR 标题、改动文件、审查意见、最终决策</li>
+<li>现在有一个新 PR：<code>fix: 修复用户登录时的空指针异常</code></li>
+<li>审查助理需要在审查时检索历史中相似的 Review，带上这些信息一起审查</li>
+</ul>
+</section>
+<section id="离线阶段历史-review-入库" class="level3" data-number="12.4.2">
+<h3 data-number="12.4.2" class="anchored" data-anchor-id="离线阶段历史-review-入库"><span class="header-section-number">12.4.2</span> 离线阶段：历史 Review 入库</h3>
+<pre class="text"><code>2000+ 条历史 Review 记录
+    ↓
+文档加载：从数据库中读取每条 Review 记录
+    ↓
+Chunking：每条 Review 记录作为一个 Chunk（保留完整结构）
+    附加字段：
+    - title: PR 标题
+    - files_changed: 改动的文件列表
+    - review_comments: 审查意见
+    - decision: approved / changes_requested
+    - reviewer: 审查者
+    - timestamp: 审查时间
+    ↓
+Embedding：使用 bge-m3 模型编码为 1024 维向量
+    ↓
+向量数据库存储：每个 Chunk 包含 向量 + Review 文本 + 元数据</code></pre>
+</section>
+<section id="在线阶段审查时的-rag-流程" class="level3" data-number="12.4.3">
+<h3 data-number="12.4.3" class="anchored" data-anchor-id="在线阶段审查时的-rag-流程"><span class="header-section-number">12.4.3</span> 在线阶段：审查时的 RAG 流程</h3>
+<section id="step-1query-重写" class="level4" data-number="12.4.3.1">
+<h4 data-number="12.4.3.1" class="anchored" data-anchor-id="step-1query-重写"><span class="header-section-number">12.4.3.1</span> Step 1：Query 重写</h4>
+<p>原始用户问题：“检查这个 PR 中的空指针问题。”</p>
+<pre class="text"><code>原始 Query：🔍 检查这个 PR 中的空指针问题
+    ↓ Query Rewrite（扩大搜索范围，提高召回）
+
+重写后的 Query 1：PR 中涉及空指针异常的代码审查意见（缩小焦点）
+重写后的 Query 2：Java 空指针异常处理模式和常见 Bug（相关领域知识）
+重写后的 Query 3：与此 PR 类似的 Review 记录（历史匹配）
+
+实际使用的 Query：多路检索（Multi-Query），每个 Query 独立检索后合并：
+  [
+    "null pointer exception in login process",
+    "Java Optional null handling best practices",
+    "code review null safety suggestions",
+    "similar PR review: login null pointer fix",
+  ]</code></pre>
+</section>
+<section id="step-2检索" class="level4" data-number="12.4.3.2">
+<h4 data-number="12.4.3.2" class="anchored" data-anchor-id="step-2检索"><span class="header-section-number">12.4.3.2</span> Step 2：检索</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 向量检索</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>vector_results <span class="op">=</span> vector_db.search(</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>    query<span class="op">=</span><span class="st">"null pointer exception login"</span>,</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>    top_k<span class="op">=</span><span class="dv">30</span>,</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>    metadata_filter<span class="op">=</span>{<span class="st">"files_changed"</span>: {<span class="st">"$contains"</span>: <span class="st">"login"</span>}},</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a><span class="co"># 关键词检索（BM25）</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>keyword_results <span class="op">=</span> bm25_search(</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"null pointer OR NPE OR NullPointerException login"</span>,</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>    top_k<span class="op">=</span><span class="dv">20</span>,</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a><span class="co"># RRF 融合</span></span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>fused_results <span class="op">=</span> rrf_fusion(vector_results, keyword_results)</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 返回 Top-50 给重排序</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="step-3重排序" class="level4" data-number="12.4.3.3">
+<h4 data-number="12.4.3.3" class="anchored" data-anchor-id="step-3重排序"><span class="header-section-number">12.4.3.3</span> Step 3：重排序</h4>
+<p>Cross-Encoder 对 Top-50 候选重新评分，选出最相关的 Top-5：</p>
+<pre class="text"><code>重排序后的 Top-5：
+
+[1] Score: 0.92
+    PR: "fix: 修复用户登录空指针（#342）"
+    审查意见：
+    - "login() 方法中 user.getName() 没有判空，建议使用 Optional"
+    - "建议添加 @NonNull 注解和 null check"
+    决策：changes_requested
+
+[2] Score: 0.88
+    PR: "refactor: 用户模块 Optional 重构（#156）"
+    审查意见：
+    - "UserService.findById 返回 Optional 后，调用方必须处理为空的情况"
+    - "不要用 .get() 直接取值，应该用 orElseThrow 或 orElse"
+    决策：approved
+
+[3] Score: 0.76
+    PR: "feat: 添加用户登录日志（#521）"
+    审查意见：
+    - "log.info 中使用 Objects.toString() 避免 NPE"
+    决策：approved
+
+[4] Score: 0.65
+    PR: "fix: 修复仪表盘空指针（#278）"
+    审查意见：
+    - "stream 中的数据可能为 null，使用 filter(Objects::nonNull) 过滤"
+    决策：approved
+
+[5] Score: 0.58
+    PR: "feat: 新增密码重置功能（#445）"
+    审查意见：
+    - "密码重置邮件发送接口需要处理网络异常"
+    决策：approved</code></pre>
+</section>
+<section id="step-4上下文组装" class="level4" data-number="12.4.3.4">
+<h4 data-number="12.4.3.4" class="anchored" data-anchor-id="step-4上下文组装"><span class="header-section-number">12.4.3.4</span> Step 4：上下文组装</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 组装后的上下文结构</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>[</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>  {</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"source"</span>: <span class="st">"PR #342"</span>,</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"title"</span>: <span class="st">"修复用户登录空指针"</span>,</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"content"</span>: <span class="st">"login() 方法中 user.getName() 没有判空，建议使用 Optional。建议添加 @NonNull 注解和 null check。"</span>,</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"decision"</span>: <span class="st">"changes_requested"</span>,</span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"relevance"</span>: <span class="fl">0.92</span></span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>  },</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a>  {</span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"source"</span>: <span class="st">"PR #156"</span>,</span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"title"</span>: <span class="st">"用户模块 Optional 重构"</span>,</span>
+<span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">"content"</span>: <span class="st">"UserService.findById 返回 Optional 后，调用方必须处理为空的情况。不要用 .get() 直接取值，应该用 orElseThrow 或 orElse。"</span>,</span>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"decision"</span>: <span class="st">"approved"</span>,</span>
+<span id="cb39-16"><a href="#cb39-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"relevance"</span>: <span class="fl">0.88</span></span>
+<span id="cb39-17"><a href="#cb39-17" aria-hidden="true" tabindex="-1"></a>  },</span>
+<span id="cb39-18"><a href="#cb39-18" aria-hidden="true" tabindex="-1"></a>  {</span>
+<span id="cb39-19"><a href="#cb39-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"source"</span>: <span class="st">"PR #521"</span>,</span>
+<span id="cb39-20"><a href="#cb39-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"title"</span>: <span class="st">"添加用户登录日志"</span>,</span>
+<span id="cb39-21"><a href="#cb39-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"content"</span>: <span class="st">"log.info 中使用 Objects.toString() 避免 NPE。"</span>,</span>
+<span id="cb39-22"><a href="#cb39-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"decision"</span>: <span class="st">"approved"</span>,</span>
+<span id="cb39-23"><a href="#cb39-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"relevance"</span>: <span class="fl">0.76</span></span>
+<span id="cb39-24"><a href="#cb39-24" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb39-25"><a href="#cb39-25" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="step-5模型生成-引用" class="level4" data-number="12.4.3.5">
+<h4 data-number="12.4.3.5" class="anchored" data-anchor-id="step-5模型生成-引用"><span class="header-section-number">12.4.3.5</span> Step 5：模型生成 + 引用</h4>
+<pre class="text"><code>审查报告中的 RAG 部分示例：
+
+---
+
+## 基于历史 Review 记录的建议
+
+### 1. 空指针处理（参考相似 Review #342 [1]、#156 [2]）
+
+当前 PR 中的 `UserAuthService.login()` 方法接收了 `username` 参数后直接调用 `userRepository.findByUsername(username).get()`。根据历史 Review 记录 [1] 和 [2]：
+
+- **推荐做法**：`findByUsername` 返回 `Optional&lt;User&gt;` 后，使用 `orElseThrow(() -&gt; new UserNotFoundException(...))` 而非直接 `.get()`。
+- **原因**：`.get()` 在 User 不存在时会抛出 `NoSuchElementException`，错误语义不清晰。历史 PR #342 因为同样的模式被要求修改。
+
+### 2. 日志安全（参考 PR #521 [3]）
+
+当前代码使用了 `log.info("User: " + user.toString())`，当 user 为 null 时触发 NPE。建议：
+
+- 使用 `log.info("User: {}", Objects.toString(user, "null"))`。
+- 历史 Review 记录 [3] 中已经记录了这个模式。
+
+---
+
+引用：
+[1] PR #342 "修复用户登录空指针" — review comments
+[2] PR #156 "用户模块 Optional 重构" — review comments
+[3] PR #521 "添加用户登录日志" — review comments</code></pre>
+</section>
+<section id="step-6接地性验证" class="level4" data-number="12.4.3.6">
+<h4 data-number="12.4.3.6" class="anchored" data-anchor-id="step-6接地性验证"><span class="header-section-number">12.4.3.6</span> Step 6：接地性验证</h4>
+<pre class="text"><code>接地性检测结果：
+
+"findByUsername 返回 Optional&lt;User&gt; 后，使用 orElseThrow 替代 .get()"
+  → GROUNDED（来源于 Chunk #2，PR #342 的审查意见）
+
+"历史 PR #342 因为同样的模式被要求修改"
+  → GROUNDED（来源于 Chunk #1，PR #342 的决策是 changes_requested）
+
+"log.info 中使用 Objects.toString 避免 NPE"
+  → GROUNDED（来源于 Chunk #3，PR #521 的审查意见）
+
+--- 未发现无依据信息 ---
+
+接地性评分：100%（3/3 信息接地）</code></pre>
+</section>
+<section id="完整的-rag-管道数据流" class="level4" data-number="12.4.3.7">
+<h4 data-number="12.4.3.7" class="anchored" data-anchor-id="完整的-rag-管道数据流"><span class="header-section-number">12.4.3.7</span> 完整的 RAG 管道数据流</h4>
+<pre class="text"><code>新 PR diff
+    ↓
+核心审查流程（执行代码分析、安全检查等）
+    ↓
+RAG 子系统（并行执行）
+  ├─ Query Rewrite: "null pointer exception in login process"
+  ├─ Vector Search: 30 candidates
+  ├─ BM25 Search: 20 candidates
+  ├─ RRF Fusion → 50 candidates
+  ├─ Cross-Encoder Rerank → Top-5
+  ├─ Context Assembly → 3 most relevant reviews
+  └─ Sent to review generation
+    ↓
+模型生成审查报告
+    ↓
+引用标注
+    ↓
+接地性检测
+    ↓
+最终审查报告（含历史 Review 引用 + 接地性标记）</code></pre>
+</section>
+</section>
+<section id="这个例子的关键启示" class="level3" data-number="12.4.4">
+<h3 data-number="12.4.4" class="anchored" data-anchor-id="这个例子的关键启示"><span class="header-section-number">12.4.4</span> 这个例子的关键启示</h3>
+<ol type="1">
+<li><p><strong>RAG 的价值不在”找到相似结果”，而在”用找到的结果构造更好的上下文”</strong>。找到 PR #342 并不难（向量检索就能搞定），但真正提升审查质量的是：把 PR #342 的审查意见、决策、具体代码模式提取出来，组织成模型能直接使用的”这是历史教训”的结构化上下文。</p></li>
+<li><p><strong>Query 重写在代码审查场景中不可或缺</strong>。用户不会用过时的 PR 编号提问，模型接受的是 diff 和 commit message。Query 重写把”当前 PR 涉及的空指针问题”转化为”历史上类似问题怎么处理的”——这是语义转化，不是简单的关键词扩写。</p></li>
+<li><p><strong>元数据在重排序和引用中起了关键作用</strong>。PR 编号、决策结果（approved / changes_requested）、审查者——这些元数据不是 Chunk 文本本身，但它们是引用生成和上下文结构化的基础。</p></li>
+<li><p><strong>接地性检测在审查场景中是红线要求</strong>。如果模型编造了一个”历史上某次审查告诉我这段代码不安全”，而实际上那条审查记录不存在，后果严重。用历史 Review 做接地性检查，让团队可信赖。</p></li>
+</ol>
+</section>
+</section>
+<section id="小结" class="level2" data-number="12.5">
+<h2 data-number="12.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">12.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>RAG 的本质是动态上下文构造，不是向量数据库。</strong> 向量数据库是工具，不是系统。RAG 的价值来自管道中每一步的设计：Query 怎么写、检索用什么策略、结果怎么重排、上下文怎么组装、引用怎么生成、接地性怎么验证。每一步都直接影响”模型是否能基于检索到的信息做出正确回答”。</p></li>
+<li><p><strong>RAG 管道由 9 个环节组成，每个环节都有明确的设计取舍。</strong> 文档加载保留元数据、Chunking 平衡粒度和完整性、Embedding 选择适合语种的模型、检索结合向量和关键词、重排序弥补初筛精度不足、上下文组装决定模型如何使用信息、引用让回答可追溯、接地性保障回答可信。跳过任何一个环节，系统都会在某个场景出问题。</p></li>
+<li><p><strong>混合检索是生产级 RAG 的标配。</strong> 纯向量检索在精确匹配（编号、版本、错误码）上天然不足。BM25 + 向量检索 + RRF 融合的组合覆盖了语义匹配和精确匹配，几乎不增加系统复杂度。对于大多数企业知识库场景，这是最低推荐的检索配置。</p></li>
+<li><p><strong>重排序是把”语义相似”变成”真正相关”的关键。</strong> 向量检索的目标是”语义空间的邻居”，重排序的目标是”与 Query 真实相关”。Cross-Encoder 把 Query 和 Chunk 放在一起推理，比 Bi-Encoder 的分离编码精确得多。但重排序是 O(N) 的计算成本——需要权衡候选数和延迟。</p></li>
+<li><p><strong>上下文组装是 RAG 工程的核心。</strong> 检索到好结果但组装成糟糕的 Prompt，模型仍然无法给出好回答。Chunk 顺序、来源标记、Token 预算、Chunk 数量——这些工程决策直接决定了模型的利用效率。RAG 管道的最后一公里是在 Context Assembly 完成的。</p></li>
+<li><p><strong>引用和接地性让 RAG “闭环”。</strong> 引用让用户验证回答，接地性让系统验证回答。两者共同解决了 LLM 系统中最大的信任问题：“模型说的东西能信吗？”RAG 的独特优势不只是”检索到相关信息”，更是”每条信息都可以追溯到原始文档”。</p></li>
+<li><p><strong>RAG 不是一次检索，而是一个可迭代的系统。</strong> RAG 管道的每个环节都可以监控、评估、优化。离线索引可以重做，在线检索策略可以调整，Context Assembly 的模板可以改进。把它做成可观测的子系统（日志、指标、Trace），而不是一次性集成。</p></li>
+</ol>
+<section id="连接第-12-章" class="level3" data-number="12.5.1">
+<h3 data-number="12.5.1" class="anchored" data-anchor-id="连接第-12-章"><span class="header-section-number">12.5.1</span> 连接第 12 章</h3>
+<p>RAG 解决了”如何从文档库中动态构造上下文”的问题。但当上下文变得很长时——多轮对话、历史记录积累、Agent 的长时间运行——RAG 面临一个新的挑战：<strong>构造出来的上下文太大，超过了模型的高效处理能力。</strong></p>
+<p>这个问题在 RAG 场景中以两种形式出现：</p>
+<ol type="1">
+<li><strong>检索膨胀</strong>：关联的 Chunk 越来越多，上下文越来越长。一个长文档的 10 个相关 Chunk 加起来可能超过 5000 Token——超过了”注意力窗口”的高效区。</li>
+<li><strong>记忆积累</strong>：Agent 在多轮交互中不断累积历史信息，上下文持续增长。</li>
+</ol>
+<p>第 12 章——<strong>Context Compression：长期任务的上下文管理</strong>——将讨论：当上下文窗口有限时，如何保留真正有用的信息。从摘要压缩到结构化压缩，从短期记忆到长期记忆。RAG 和 Memory Compression 配合，才能构建一个完整的长上下文管理系统。</p>
+<pre class="text"><code>Part III 的完整叙事线：
+
+第 9 章：为什么需要 Context Engineering（动机）
+第 10 章：Context 应该怎么设计结构（结构）
+第 11 章：如何从文档动态构造 Context（来源 → RAG）
+第 12 章：Context 太长时怎么管理（压缩 &amp; 记忆）
+                       ↓
+                完整的 Context Engineering 体系</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="12.6">
+<h2 data-number="12.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">12.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 设计一个最小可用 RAG 系统</strong></p>
+<p>用你熟悉的语言和向量数据库，实现一个覆盖以下 6 个环节的 RAG 系统： - 文档加载和分块（从你的知识库文档开始） - Embedding 编码并存入向量库 - 向量检索（Top-10） - 上下文组装（加来源标注） - 模型生成（使用你选择的 LLM） - 引用生成（让模型标注 [1][2][3]）</p>
+<p>不要追求完美——先跑通全流程，体验每一环节的输入输出。你会在运行后自然发现哪一步需要改进。</p>
+<p><strong>2. 为你的 RAG 系统添加混合检索</strong></p>
+<p>在基础向量检索之上，添加 BM25 关键词检索和 RRF 融合。对比纯向量检索和混合检索在 10 个测试 Query 上的 Top-3 / Top-5 命中率差异。</p>
+<p><strong>3. 尝试不同的分块策略</strong></p>
+<p>把你系统中的一个文档按三种方式分块： - 固定 256 Token（无重叠） - 语义段落（自然段落边界） - 递归分块（先章节再段落）</p>
+<p>对每种分块运行同一组测试 Query，比较检索结果的相关性和完整性。</p>
+<p><strong>4. 设计上下文组装策略</strong></p>
+<p>当前你的 RAG 系统是如何把 Chunk 组装到 Prompt 中的？做三件事： - 记录当前组装后的上下文 Token 数 - 设计一种 Chunk 排序策略（如 Z-pattern） - 为每个 Chunk 添加来源标注（标题、章节号、路径）</p>
+<p>对比两种策略在 10 个 Query 上的输出质量。</p>
+<p><strong>5. 添加接地性检测</strong></p>
+<p>用一个简单的 NLI 模型或 LLM-as-Judge 方式，对 RAG 系统的输出做接地性检测。记录： - 接地率（多少回答的信息在文档中有明确依据） - 未接地信息的类型（幻觉、曲解、无关信息） - 未接地信息的原因（上下文不足、检索遗漏、模型固有知识干扰）</p>
+<p><strong>6. 用这些指标评估你的 RAG 系统</strong></p>
+<p>构建一个评估数据集：20 个 Query + 每个 Query 已知的正确答案和对应文档。运行你的 RAG 系统，计算：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>指标</th>
+<th>计算方式</th>
+<th>目标</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>检索召回率</td>
+<td>正确答案的文档是否在 Top-K 中</td>
+<td>&gt; 80% (K=10)</td>
+</tr>
+<tr class="even">
+<td>回答准确率</td>
+<td>模型回答是否与正确答案一致</td>
+<td>&gt; 70%</td>
+</tr>
+<tr class="odd">
+<td>引用准确率</td>
+<td>引用的来源是否确实支撑了回答</td>
+<td>&gt; 90%</td>
+</tr>
+<tr class="even">
+<td>接地率</td>
+<td>回答中的信息是否有文档依据</td>
+<td>&gt; 85%</td>
+</tr>
+<tr class="odd">
+<td>端到端延迟</td>
+<td>从 Query 到回答的总时间</td>
+<td>&lt; 3s</td>
+</tr>
+</tbody>
+</table>
+<p>先把指标跑出来——你的 RAG 系统在 15 分钟内就能得到基线数据。然后每优化一个环节（换分块策略、加重排序、改组装策略），对比指标变化。<strong>你不需要等到”完美”再上线——RAG 系统从”能用”到”好用”的过程中，指标会帮你找到方向。</strong></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-10-context-architecture.html" class="pagination-link" aria-label="Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-12-context-compression.html" class="pagination-link" aria-label="Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）">
+        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,2300 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>21&nbsp; Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-21-reliability-safety-checklist.html" rel="next">
+<link href="./chapter-19-evaluation.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-18-model-routing.html">Part V：Production LLM System Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-20-observability.html"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">21.1</span> 本章问题</a></li>
+  <li><a href="#背景为什么-llm-系统的排错比传统软件更难" id="toc-背景为什么-llm-系统的排错比传统软件更难" class="nav-link" data-scroll-target="#背景为什么-llm-系统的排错比传统软件更难"><span class="header-section-number">21.2</span> 背景：为什么 LLM 系统的排错比传统软件更难</a>
+  <ul class="collapse">
+  <li><a href="#非确定性输出" id="toc-非确定性输出" class="nav-link" data-scroll-target="#非确定性输出"><span class="header-section-number">21.2.1</span> 非确定性输出</a></li>
+  <li><a href="#多环节级联错误" id="toc-多环节级联错误" class="nav-link" data-scroll-target="#多环节级联错误"><span class="header-section-number">21.2.2</span> 多环节级联错误</a></li>
+  <li><a href="#没有错误堆栈" id="toc-没有错误堆栈" class="nav-link" data-scroll-target="#没有错误堆栈"><span class="header-section-number">21.2.3</span> 没有”错误堆栈”</a></li>
+  <li><a href="#排查需要多维度信息" id="toc-排查需要多维度信息" class="nav-link" data-scroll-target="#排查需要多维度信息"><span class="header-section-number">21.2.4</span> 排查需要多维度信息</a></li>
+  <li><a href="#传统-apm-工具的不足" id="toc-传统-apm-工具的不足" class="nav-link" data-scroll-target="#传统-apm-工具的不足"><span class="header-section-number">21.2.5</span> 传统 APM 工具的不足</a></li>
+  </ul></li>
+  <li><a href="#核心内容llm-observability-的九个关键维度" id="toc-核心内容llm-observability-的九个关键维度" class="nav-link" data-scroll-target="#核心内容llm-observability-的九个关键维度"><span class="header-section-number">21.3</span> 核心内容：LLM Observability 的九个关键维度</a>
+  <ul class="collapse">
+  <li><a href="#logging结构化的系统日志" id="toc-logging结构化的系统日志" class="nav-link" data-scroll-target="#logging结构化的系统日志"><span class="header-section-number">21.3.1</span> Logging：结构化的系统日志</a></li>
+  <li><a href="#tracing全链路追踪" id="toc-tracing全链路追踪" class="nav-link" data-scroll-target="#tracing全链路追踪"><span class="header-section-number">21.3.2</span> Tracing：全链路追踪</a></li>
+  <li><a href="#prompt-versionprompt-版本管理" id="toc-prompt-versionprompt-版本管理" class="nav-link" data-scroll-target="#prompt-versionprompt-版本管理"><span class="header-section-number">21.3.3</span> Prompt Version：Prompt 版本管理</a></li>
+  <li><a href="#model-version模型版本追踪" id="toc-model-version模型版本追踪" class="nav-link" data-scroll-target="#model-version模型版本追踪"><span class="header-section-number">21.3.4</span> Model Version：模型版本追踪</a></li>
+  <li><a href="#tool-call-trace工具调用追踪" id="toc-tool-call-trace工具调用追踪" class="nav-link" data-scroll-target="#tool-call-trace工具调用追踪"><span class="header-section-number">21.3.5</span> Tool Call Trace：工具调用追踪</a></li>
+  <li><a href="#context-snapshot上下文快照" id="toc-context-snapshot上下文快照" class="nav-link" data-scroll-target="#context-snapshot上下文快照"><span class="header-section-number">21.3.6</span> Context Snapshot：上下文快照</a></li>
+  <li><a href="#token-costtoken-消耗与成本追踪" id="toc-token-costtoken-消耗与成本追踪" class="nav-link" data-scroll-target="#token-costtoken-消耗与成本追踪"><span class="header-section-number">21.3.7</span> Token Cost：Token 消耗与成本追踪</a></li>
+  <li><a href="#latency-tracking延迟追踪与分解" id="toc-latency-tracking延迟追踪与分解" class="nav-link" data-scroll-target="#latency-tracking延迟追踪与分解"><span class="header-section-number">21.3.8</span> Latency Tracking：延迟追踪与分解</a></li>
+  <li><a href="#failure-pattern-analysis失败模式分析" id="toc-failure-pattern-analysis失败模式分析" class="nav-link" data-scroll-target="#failure-pattern-analysis失败模式分析"><span class="header-section-number">21.3.9</span> Failure Pattern Analysis：失败模式分析</a></li>
+  </ul></li>
+  <li><a href="#案例当-ai-代码审查助手漏了一个-bug" id="toc-案例当-ai-代码审查助手漏了一个-bug" class="nav-link" data-scroll-target="#案例当-ai-代码审查助手漏了一个-bug"><span class="header-section-number">21.4</span> 案例：当 AI 代码审查助手漏了一个 Bug</a>
+  <ul class="collapse">
+  <li><a href="#事故背景" id="toc-事故背景" class="nav-link" data-scroll-target="#事故背景"><span class="header-section-number">21.4.1</span> 事故背景</a></li>
+  <li><a href="#step-1查看-trace" id="toc-step-1查看-trace" class="nav-link" data-scroll-target="#step-1查看-trace"><span class="header-section-number">21.4.2</span> Step 1：查看 Trace</a></li>
+  <li><a href="#step-2查看-context-snapshot" id="toc-step-2查看-context-snapshot" class="nav-link" data-scroll-target="#step-2查看-context-snapshot"><span class="header-section-number">21.4.3</span> Step 2：查看 Context Snapshot</a></li>
+  <li><a href="#step-3查看-tool-call-trace" id="toc-step-3查看-tool-call-trace" class="nav-link" data-scroll-target="#step-3查看-tool-call-trace"><span class="header-section-number">21.4.4</span> Step 3：查看 Tool Call Trace</a></li>
+  <li><a href="#step-4检查-prompt-version" id="toc-step-4检查-prompt-version" class="nav-link" data-scroll-target="#step-4检查-prompt-version"><span class="header-section-number">21.4.5</span> Step 4：检查 Prompt Version</a></li>
+  <li><a href="#step-5检查-model-version" id="toc-step-5检查-model-version" class="nav-link" data-scroll-target="#step-5检查-model-version"><span class="header-section-number">21.4.6</span> Step 5：检查 Model Version</a></li>
+  <li><a href="#step-6分析-token-和成本" id="toc-step-6分析-token-和成本" class="nav-link" data-scroll-target="#step-6分析-token-和成本"><span class="header-section-number">21.4.7</span> Step 6：分析 Token 和成本</a></li>
+  <li><a href="#step-7检查延迟" id="toc-step-7检查延迟" class="nav-link" data-scroll-target="#step-7检查延迟"><span class="header-section-number">21.4.8</span> Step 7：检查延迟</a></li>
+  <li><a href="#step-8失败模式分析" id="toc-step-8失败模式分析" class="nav-link" data-scroll-target="#step-8失败模式分析"><span class="header-section-number">21.4.9</span> Step 8：失败模式分析</a></li>
+  <li><a href="#事故根源总结" id="toc-事故根源总结" class="nav-link" data-scroll-target="#事故根源总结"><span class="header-section-number">21.4.10</span> 事故根源总结</a></li>
+  <li><a href="#事故后的改进" id="toc-事故后的改进" class="nav-link" data-scroll-target="#事故后的改进"><span class="header-section-number">21.4.11</span> 事故后的改进</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">21.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接第-21-章从观测到可靠性" id="toc-连接第-21-章从观测到可靠性" class="nav-link" data-scroll-target="#连接第-21-章从观测到可靠性"><span class="header-section-number">21.5.1</span> 连接第 21 章：从观测到可靠性</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">21.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-18-model-routing.html">Part V：Production LLM System Engineering</a></li><li class="breadcrumb-item"><a href="./chapter-20-observability.html"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="21.1">
+<h2 data-number="21.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">21.1</span> 本章问题</h2>
+<p>你部署了一个 AI 代码审查助手。它运行了两个月，团队习惯了它每天在 PR 下提交 Review。然后有一天，一个严重的安全漏洞——硬编码的 API 密钥——被合并到了主分支。AI 审查没有发现它。团队开始追责：“模型能力不够？Prompt 写得不对？工具没调用？还是系统根本没跑这个检查？”</p>
+<p>没有人知道答案。因为系统没有留下任何痕迹。</p>
+<p>这是 LLM 系统中最常见的困境之一：<strong>你知道系统出错了，但不知道错在哪里。</strong> 模型不像传统软件——没有明确的堆栈跟踪、没有清晰的错误码、没有确定的执行路径。“模型回答不对”可能由几十个原因导致，从输入质量到上下文构造到工具调用到模型选择，每个环节都可能出问题。</p>
+<p>本章回答一个根本问题：<strong>当 Agent 出错时，如何定位问题？</strong></p>
+<p>核心答案是：<strong>可观测性（Observability）</strong>——在系统设计时就把”留下痕迹”作为基础设施来建设，而不是出事后再去排查。一个具备可观测性的 LLM 系统，应该能回答以下排查路径中的每一个问题：</p>
+<pre class="text"><code>输入是否清楚？
+上下文是否正确？
+检索是否命中？
+工具是否调用成功？
+模型是否选对？
+输出是否符合格式？
+成本和延迟是否异常？</code></pre>
+</section>
+<section id="背景为什么-llm-系统的排错比传统软件更难" class="level2" data-number="21.2">
+<h2 data-number="21.2" class="anchored" data-anchor-id="背景为什么-llm-系统的排错比传统软件更难"><span class="header-section-number">21.2</span> 背景：为什么 LLM 系统的排错比传统软件更难</h2>
+<section id="非确定性输出" class="level3" data-number="21.2.1">
+<h3 data-number="21.2.1" class="anchored" data-anchor-id="非确定性输出"><span class="header-section-number">21.2.1</span> 非确定性输出</h3>
+<p>传统软件的行为是确定的：同样的输入产生同样的输出。如果某个分支出错了，你可以重现它、断点调试它、找到确切的哪一行代码出了问题。</p>
+<p>LLM 系统不具备这个性质。即使输入完全相同，模型也可能每次输出不同的结果（尤其是 temperature &gt; 0 时）。一个错误的输出可能是模型选择问题、Prompt 措辞问题、上下文质量问题、甚至只是采样时的随机性问题。“重现 Bug”本身就是一种挑战。</p>
+</section>
+<section id="多环节级联错误" class="level3" data-number="21.2.2">
+<h3 data-number="21.2.2" class="anchored" data-anchor-id="多环节级联错误"><span class="header-section-number">21.2.2</span> 多环节级联错误</h3>
+<p>一次 LLM 请求流的典型路径：</p>
+<pre class="text"><code>用户输入
+  ↓ 是否清晰？
+Task Modeling / Prompt 构造
+  ↓ 上下文是否正确？
+Context Assembly（可能含 RAG）
+  ↓ 检索是否命中？
+模型调用
+  ↓ 模型是否选对？输出是否符合格式？
+工具调用（可能多轮）
+  ↓ 工具是否调用成功？
+结果校验
+  ↓ 校验逻辑是否正确？
+最终输出</code></pre>
+<p>任何一个环节的问题都会被下游放大。上下文里的一个小错误，可能在模型输出中引发严重的逻辑错误。但当你看到最终输出时，你无法直接判断问题出在哪个环节——你只看到”结果不对”。</p>
+</section>
+<section id="没有错误堆栈" class="level3" data-number="21.2.3">
+<h3 data-number="21.2.3" class="anchored" data-anchor-id="没有错误堆栈"><span class="header-section-number">21.2.3</span> 没有”错误堆栈”</h3>
+<p>传统软件出问题时会抛出异常、打印堆栈、记录错误日志。LLM 系统通常不会”崩溃”——模型会继续生成文本，只不过生成的内容是错误的。这种”安静的失败”（Silent Failure）是最难排查的：系统看起来正常运行了，只是输出质量不达标。</p>
+<p>这种不达标的边界是什么？如果模型回答错了 10% 的内容，系统是否算”出错”？如果模型在代码审查中漏了一个安全问题，但没有产生明确的错误信号，谁来发现？</p>
+</section>
+<section id="排查需要多维度信息" class="level3" data-number="21.2.4">
+<h3 data-number="21.2.4" class="anchored" data-anchor-id="排查需要多维度信息"><span class="header-section-number">21.2.4</span> 排查需要多维度信息</h3>
+<p>定位一个 LLM 系统的问题，通常需要同时查看：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>你需要的信息</th>
+<th>对应的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>完整的用户输入</td>
+<td>输入是否含糊、有歧义？</td>
+</tr>
+<tr class="even">
+<td>构造后的 Prompt</td>
+<td>Prompt Template 是否正确？变量是否替换成功？</td>
+</tr>
+<tr class="odd">
+<td>检索到的上下文</td>
+<td>RAG 是否检索到了正确文档？</td>
+</tr>
+<tr class="even">
+<td>工具调用记录</td>
+<td>Tool 是否被正确调用？结果是否正确注入？</td>
+</tr>
+<tr class="odd">
+<td>模型元信息</td>
+<td>用了什么模型？什么版本？什么参数？</td>
+</tr>
+<tr class="even">
+<td>Token 消耗</td>
+<td>是否上下文太长 / 太短？成本是否异常？</td>
+</tr>
+<tr class="odd">
+<td>延迟分解</td>
+<td>瓶颈在哪个环节？</td>
+</tr>
+<tr class="even">
+<td>输出比对</td>
+<td>输出是否符合预期 Schema？</td>
+</tr>
+</tbody>
+</table>
+<p>单一维度的信息（只看了模型输出、或者只看了日志）几乎不可能完成定位。</p>
+</section>
+<section id="传统-apm-工具的不足" class="level3" data-number="21.2.5">
+<h3 data-number="21.2.5" class="anchored" data-anchor-id="传统-apm-工具的不足"><span class="header-section-number">21.2.5</span> 传统 APM 工具的不足</h3>
+<p>传统应用性能监控（APM）工具擅长跟踪 HTTP 请求、数据库查询、错误率、延迟分布。但 LLM 系统的可观测性需求超出了这些范围：</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>传统 APM 关注</th>
+<th>LLM 系统额外需要</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>请求/响应状态码</td>
+<td>输出内容质量评估</td>
+</tr>
+<tr class="even">
+<td>错误率和堆栈</td>
+<td>Silent Failure 检测</td>
+</tr>
+<tr class="odd">
+<td>数据库查询时间</td>
+<td>Token 消耗和成本</td>
+</tr>
+<tr class="even">
+<td>CPU/内存使用率</td>
+<td>上下文窗口利用</td>
+</tr>
+<tr class="odd">
+<td>响应时间分布</td>
+<td>Prefill/Decode 延迟分解</td>
+</tr>
+</tbody>
+</table>
+<p>LLM 系统的可观测性不是一个”加一个监控工具”的问题，而是<strong>在系统每一层都设计观测点</strong>的问题。</p>
+</section>
+</section>
+<section id="核心内容llm-observability-的九个关键维度" class="level2" data-number="21.3">
+<h2 data-number="21.3" class="anchored" data-anchor-id="核心内容llm-observability-的九个关键维度"><span class="header-section-number">21.3</span> 核心内容：LLM Observability 的九个关键维度</h2>
+<p>一个完整的 LLM 观测系统应该覆盖以下九个维度。它们不是可选的——生产级系统至少需要其中的七项以上。</p>
+<section id="logging结构化的系统日志" class="level3" data-number="21.3.1">
+<h3 data-number="21.3.1" class="anchored" data-anchor-id="logging结构化的系统日志"><span class="header-section-number">21.3.1</span> Logging：结构化的系统日志</h3>
+<section id="日志是什么" class="level4" data-number="21.3.1.1">
+<h4 data-number="21.3.1.1" class="anchored" data-anchor-id="日志是什么"><span class="header-section-number">21.3.1.1</span> 日志是什么</h4>
+<p>Logging 是观测系统的基础。没有日志，后面所有维度都不存在。但”有日志”和”日志可用”是两回事——一个 LLM 系统应该在每一个关键决策点输出结构化日志。</p>
+</section>
+<section id="为什么-logging-是基础" class="level4" data-number="21.3.1.2">
+<h4 data-number="21.3.1.2" class="anchored" data-anchor-id="为什么-logging-是基础"><span class="header-section-number">21.3.1.2</span> 为什么 logging 是基础</h4>
+<p>当排查问题时，第一件事总是翻日志。日志回答的基础问题包括：</p>
+<ul>
+<li>“用户到底输入了什么？”（不是”大概是什么”，而是精确的原文）</li>
+<li>“系统当时做了哪个决策？”（选择了这个模型而不是那个模型）</li>
+<li>“哪个步骤失败了？”（超时、工具异常、格式校验不通过）</li>
+<li>“系统的完整输入输出是什么？”（不截断、不省略）</li>
+</ul>
+</section>
+<section id="日志的结构化设计" class="level4" data-number="21.3.1.3">
+<h4 data-number="21.3.1.3" class="anchored" data-anchor-id="日志的结构化设计"><span class="header-section-number">21.3.1.3</span> 日志的结构化设计</h4>
+<p>非结构化日志（<code>print("start processing")</code> 级别）在排查时几乎不可用。LLM 系统的每条日志应该包含：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 结构化日志示例</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"timestamp"</span>: <span class="st">"2026-06-10T14:23:11.234Z"</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"level"</span>: <span class="st">"INFO"</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"request_id"</span>: <span class="st">"req_a1b2c3d4"</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"trace_id"</span>: <span class="st">"trace_e5f6g7h8"</span>,</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"span_id"</span>: <span class="st">"span_i9j0k1l2"</span>,</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"service"</span>: <span class="st">"context_assembly"</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"event"</span>: <span class="st">"rag_retrieval_completed"</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"data"</span>: {</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"query"</span>: <span class="st">"检查这个 PR 中的空指针问题"</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"retrieved_chunks"</span>: <span class="dv">5</span>,</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"top_score"</span>: <span class="fl">0.92</span>,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"total_candidates"</span>: <span class="dv">50</span>,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"latency_ms"</span>: <span class="dv">234</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tags"</span>: {</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"env"</span>: <span class="st">"production"</span>,</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"model"</span>: <span class="st">"gpt-4o"</span>,</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"feature"</span>: <span class="st">"code_review"</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>关键设计原则：</p>
+<p><strong>每条日志必须有 request_id。</strong> 没有 request_id 的日志在排查时基本没用——你不知道这条日志属于哪一次请求。</p>
+<p><strong>日志必须包含上下文信息。</strong> 模型输出、构造后的 Prompt、工具返回结果——这些是排查时的核心信息。但因为它们可能很大（尤其是 Prompt 和模型输出），很多系统选择不记录它们，或者只记录摘要。“日志太大了”是一个工程问题（压缩、采样、存储策略），不是一个跳过记录的理由。</p>
+<p><strong>敏感信息必须过滤。</strong> API Key、用户密码、个人身份信息不应该出现在日志中。在记录前做 PII 脱敏（Personally Identifiable Information masking）。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sanitize_log(data: <span class="bu">dict</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""在记录日志前，过滤敏感字段。"""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    sensitive_keys <span class="op">=</span> {<span class="st">"api_key"</span>, <span class="st">"password"</span>, <span class="st">"token"</span>, <span class="st">"secret"</span>, <span class="st">"authorization"</span>}</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        k: (<span class="st">"[REDACTED]"</span> <span class="cf">if</span> k.lower() <span class="kw">in</span> sensitive_keys <span class="cf">else</span> v)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> k, v <span class="kw">in</span> data.items()</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="生产中的日志策略" class="level4" data-number="21.3.1.4">
+<h4 data-number="21.3.1.4" class="anchored" data-anchor-id="生产中的日志策略"><span class="header-section-number">21.3.1.4</span> 生产中的日志策略</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>日志类型</th>
+<th>记录级别</th>
+<th>存储周期</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>请求生命周期</td>
+<td>INFO</td>
+<td>30 天</td>
+<td>请求开始、完成、失败</td>
+</tr>
+<tr class="even">
+<td>Prompt/输出</td>
+<td>DEBUG（有条件记录）</td>
+<td>7 天</td>
+<td>需要采样或按需开启</td>
+</tr>
+<tr class="odd">
+<td>工具调用</td>
+<td>INFO</td>
+<td>30 天</td>
+<td>工具名、参数、结果状态</td>
+</tr>
+<tr class="even">
+<td>系统健康</td>
+<td>WARN / ERROR</td>
+<td>90 天</td>
+<td>错误率上升、延迟异常</td>
+</tr>
+<tr class="odd">
+<td>Token 消耗</td>
+<td>INFO</td>
+<td>90 天</td>
+<td>每次请求的 Token 数</td>
+</tr>
+<tr class="even">
+<td>评估指标</td>
+<td>INFO</td>
+<td>永久</td>
+<td>任务成功率、延迟分位数</td>
+</tr>
+</tbody>
+</table>
+<p><strong>采样策略</strong>：对于高流量系统，不可能记录每一次请求的完整 Prompt 和输出。常用策略：</p>
+<ul>
+<li><strong>按比例采样</strong>：随机记录 10% 的请求</li>
+<li><strong>按结果采样</strong>：失败 / 异常请求全量记录，成功请求采样</li>
+<li><strong>按标签采样</strong>：特定用户、特定模型、特定 feature 全量记录</li>
+<li><strong>动态开关</strong>：线上默认采样，出问题时开启全量记录</li>
+</ul>
+</section>
+</section>
+<section id="tracing全链路追踪" class="level3" data-number="21.3.2">
+<h3 data-number="21.3.2" class="anchored" data-anchor-id="tracing全链路追踪"><span class="header-section-number">21.3.2</span> Tracing：全链路追踪</h3>
+<section id="tracing-是什么" class="level4" data-number="21.3.2.1">
+<h4 data-number="21.3.2.1" class="anchored" data-anchor-id="tracing-是什么"><span class="header-section-number">21.3.2.1</span> Tracing 是什么</h4>
+<p>Tracing 记录了”一次请求从进入到返回的过程中，经过了哪些系统组件、每个组件花了多久、组件之间的依赖关系是什么”。它比日志更高一个抽象层级——日志回答”发生了什么”，Trace 回答”整个流程是什么样的”。</p>
+</section>
+<section id="llm-系统的-trace-结构" class="level4" data-number="21.3.2.2">
+<h4 data-number="21.3.2.2" class="anchored" data-anchor-id="llm-系统的-trace-结构"><span class="header-section-number">21.3.2.2</span> LLM 系统的 Trace 结构</h4>
+<p>一次典型的 LLM Agent 请求的 Trace：</p>
+<pre class="text"><code>Trace: req_a1b2c3d4 (用户提交 PR 审查请求)
+  Span 1: receive_request
+    ├─ Duration: 2ms
+    └─ Data: user_id, pr_url, event_type
+
+  Span 2: task_analysis
+    ├─ Duration: 15ms
+    ├─ Parent: receive_request
+    └─ Data: diff_size, files_changed, complexity_score
+
+  Span 3: context_assembly
+    ├─ Duration: 340ms
+    ├─ Parent: receive_request
+    └─ Children:
+        ├─ Span 3.1: rag_retrieval (230ms)
+        │   └─ Sub-spans:
+        │       ├─ query_rewrite (12ms)
+        │       ├─ vector_search (145ms)
+        │       ├─ keyword_search (98ms)
+        │       ├─ rerank (45ms)
+        │       └─ context_assemble (8ms)
+        └─ Span 3.2: prompt_construction (45ms)
+
+  Span 4: llm_call
+    ├─ Duration: 3200ms
+    ├─ Parent: request_lifecycle
+    └─ Data: model=gpt-4o, input_tokens=4562, output_tokens=890
+        └─ Sub-spans:
+            ├─ Span 4.1: prefill (340ms)
+            ├─ Span 4.2: decode (2800ms)  — TTFT=340ms
+            └─ Span 4.3: response_parsing (60ms)
+
+  Span 5: tool_calls
+    ├─ Duration: 890ms
+    ├─ Parent: request_lifecycle
+    └─ Children:
+        ├─ Span 5.1: git_diff_tool (210ms)
+        ├─ Span 5.2: linter_tool (450ms)
+        └─ Span 5.3: sast_tool (1500ms)
+
+  Span 6: output_validation
+    ├─ Duration: 35ms
+    ├─ Parent: request_lifecycle
+    └─ Data: passed=true, format_valid=true
+
+  Span 7: response_delivery
+    ├─ Duration: 5ms
+    └─ Parent: request_lifecycle
+
+Total: ~5800ms</code></pre>
+<p>这个 Trace 包含了排查所需的全部时序信息：哪个环节慢、哪个环节失败、哪个环节被跳过、组件之间的因果关系。</p>
+</section>
+<section id="tracing-的三种实现方式" class="level4" data-number="21.3.2.3">
+<h4 data-number="21.3.2.3" class="anchored" data-anchor-id="tracing-的三种实现方式"><span class="header-section-number">21.3.2.3</span> Tracing 的三种实现方式</h4>
+<p><strong>方式 1：框架内置 Trace</strong></p>
+<p>使用 LangChain、LangGraph、LlamaIndex 等框架时，框架自带 Tracing 功能。这些框架在每次模型调用、工具调用、RAG 检索时自动创建 Span：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> langchain.callbacks <span class="im">import</span> tracing_v2_enabled</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tracing_v2_enabled(<span class="st">"my_project"</span>):</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> agent.invoke({<span class="st">"input"</span>: <span class="st">"审查这个 PR"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>优点：零配置，开箱即用。缺点：与框架绑定，无法覆盖自定义逻辑。</p>
+<p><strong>方式 2：OpenTelemetry（OTel）</strong></p>
+<p>OpenTelemetry 是 CNCF 的可观测性标准，支持多种语言。在 LLM 系统中，你可以手动创建 Spans 来包装每次模型调用和工具调用：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> opentelemetry <span class="im">import</span> trace</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>tracer <span class="op">=</span> trace.get_tracer(<span class="st">"llm_system"</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> review_pull_request(pr_url: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> tracer.start_as_current_span(<span class="st">"pr_review"</span>) <span class="im">as</span> span:</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        span.set_attribute(<span class="st">"pr_url"</span>, pr_url)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        span.set_attribute(<span class="st">"diff_size"</span>, get_diff_size(pr_url))</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># RAG 检索</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> tracer.start_as_current_span(<span class="st">"rag_retrieval"</span>) <span class="im">as</span> rag_span:</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>            chunks <span class="op">=</span> retrieve_chunks(pr_url)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>            rag_span.set_attribute(<span class="st">"chunk_count"</span>, <span class="bu">len</span>(chunks))</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 模型调用</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> tracer.start_as_current_span(<span class="st">"llm_call"</span>) <span class="im">as</span> llm_span:</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> llm.invoke(prompt)</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>            llm_span.set_attribute(<span class="st">"model"</span>, <span class="st">"gpt-4o"</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>            llm_span.set_attribute(<span class="st">"tokens"</span>, response.usage.total_tokens)</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 输出校验</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> tracer.start_as_current_span(<span class="st">"output_validation"</span>) <span class="im">as</span> val_span:</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>            is_valid <span class="op">=</span> validate_output(response)</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>            val_span.set_attribute(<span class="st">"valid"</span>, is_valid)</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> response</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>优点：语言和框架无关，可集成到已有观测系统。缺点：需要手动插桩。</p>
+<p><strong>方式 3：自定义 Trace ID 传递</strong></p>
+<p>即使没有完整的分布式追踪系统，至少要做到<strong>在同一个请求的日志中传递同一个 Trace ID</strong>。这是最低要求：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> uuid</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 请求入口处生成 trace_id</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>trace_id <span class="op">=</span> <span class="bu">str</span>(uuid.uuid4())</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 在每个子系统之间传递 trace_id</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>context <span class="op">=</span> {</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"trace_id"</span>: trace_id,</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"request_id"</span>: request_id,</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"user_id"</span>: user_id,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co"># 所有日志都带上 trace_id</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>logger.info(<span class="st">"开始 RAG 检索"</span>, extra<span class="op">=</span>{<span class="st">"trace_id"</span>: trace_id})</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>logger.info(<span class="st">"模型调用完成"</span>, extra<span class="op">=</span>{<span class="st">"trace_id"</span>: trace_id, <span class="st">"tokens"</span>: total_tokens})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="trace-回答的核心问题" class="level4" data-number="21.3.2.4">
+<h4 data-number="21.3.2.4" class="anchored" data-anchor-id="trace-回答的核心问题"><span class="header-section-number">21.3.2.4</span> Trace 回答的核心问题</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Trace 信息</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>请求生命周期</td>
+<td>请求是否完成？卡在哪个环节？</td>
+</tr>
+<tr class="even">
+<td>Span 延迟</td>
+<td>哪个环节最慢？</td>
+</tr>
+<tr class="odd">
+<td>Span 错误</td>
+<td>哪个环节出错了？</td>
+</tr>
+<tr class="even">
+<td>Span 依赖</td>
+<td>环节之间的因果关系是什么？</td>
+</tr>
+<tr class="odd">
+<td>Span 属性</td>
+<td>每个环节的输入输出是什么？</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="prompt-versionprompt-版本管理" class="level3" data-number="21.3.3">
+<h3 data-number="21.3.3" class="anchored" data-anchor-id="prompt-versionprompt-版本管理"><span class="header-section-number">21.3.3</span> Prompt Version：Prompt 版本管理</h3>
+<section id="为什么-prompt-需要版本管理" class="level4" data-number="21.3.3.1">
+<h4 data-number="21.3.3.1" class="anchored" data-anchor-id="为什么-prompt-需要版本管理"><span class="header-section-number">21.3.3.1</span> 为什么 Prompt 需要版本管理</h4>
+<p>Prompt 是 LLM 系统中变化最频繁的组件之一。一次调整 prompt 措辞可能显著改变模型输出的质量。但如果没有版本管理，你会遇到以下问题：</p>
+<ul>
+<li>“昨天 Review 质量还很好，今天变差了——有人改了 Prompt 吗？”</li>
+<li>“这个 Prompt 在生产环境跑的是哪个版本？”</li>
+<li>“这个 Review 是在旧版 Prompt 下生成的，但我想在新版 Prompt 下重新跑一次。”</li>
+</ul>
+<p>Prompt 本质上是一段代码——它像函数一样有输入、逻辑、输出。一段没有版本控制的代码不是一个可靠的系统组件。</p>
+</section>
+<section id="如何做-prompt-版本管理" class="level4" data-number="21.3.3.2">
+<h4 data-number="21.3.3.2" class="anchored" data-anchor-id="如何做-prompt-版本管理"><span class="header-section-number">21.3.3.2</span> 如何做 Prompt 版本管理</h4>
+<p><strong>在代码中管理 Prompt Template</strong></p>
+<p>Prompt 不应该写在数据库里，也不应该写在 UI 配置里。它应该是一段代码，放在版本控制中：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># prompts/review_prompt.py</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>REVIEW_PROMPT_V1 <span class="op">=</span> <span class="st">"""</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="st">你是一个资深的 </span><span class="sc">{language}</span><span class="st"> 工程师。请 review 以下代码变更：</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="sc">{diff_context}</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="st">审查要点：</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="st">1. 错误处理是否正确</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="st">2. 并发安全性</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="st">3. 代码可读性</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="st">4. 性能问题</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>REVIEW_PROMPT_V2 <span class="op">=</span> <span class="st">"""</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="st">你是一个 </span><span class="sc">{language}</span><span class="st"> 代码审查专家。以下是一个 Pull Request 的变更：</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="sc">{diff_context}</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="st">请按以下维度审查（每一项都必须回答）：</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="st">1. [安全] 是否有安全漏洞（SQL 注入、XSS、硬编码密钥等）？</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="st">2. [错误处理] 边界条件和异常路径是否妥善处理？</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="st">3. [并发] 是否有多线程安全问题？</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="st">4. [可读性] 命名、结构、注释是否清晰？</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="st">5. [性能] 是否有不必要的性能开销？</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="st">对每个维度，如果发现 0 个问题，请明确写"未发现问题"。</span></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>REVIEW_PROMPT_V3 <span class="op">=</span> <span class="st">"""</span></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="sc">{system_prompt_base}</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a><span class="sc">{review_rules}</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a><span class="sc">{diff_context}</span></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a><span class="sc">{historical_references}</span></span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>记录每次请求使用的 Prompt 版本</strong></p>
+<p>在 Trace 或日志中记录 <code>prompt_version</code>：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>trace.set_attribute(<span class="st">"prompt_version"</span>, <span class="st">"REVIEW_PROMPT_V2"</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>trace.set_attribute(<span class="st">"prompt_hash"</span>, md5(rendered_prompt).hexdigest())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>prompt_hash</code> 尤其有用——它让你可以精确定位”这次请求用的 Prompt 的具体内容”，即使版本号相同但替换变量不同。</p>
+</section>
+<section id="典型排查场景" class="level4" data-number="21.3.3.3">
+<h4 data-number="21.3.3.3" class="anchored" data-anchor-id="典型排查场景"><span class="header-section-number">21.3.3.3</span> 典型排查场景</h4>
+<pre class="text"><code>场景：用户报告某个 PR 的 Review 质量特别差。
+
+排查步骤：
+1. 找到该请求的 Trace / 日志
+2. 查看 prompt_version=REVIEW_PROMPT_V2
+3. 查看 rendered_prompt —— 发现 diff_context 中丢失了部分文件变更
+   → 问题不是 Prompt 版本，而是 Context Assembly 环节
+
+另一个场景：
+1. 找到 Trace
+2. 查看 prompt_version=REVIEW_PROMPT_V1
+3. 查看 rendered_prompt 发现没问题
+4. 检查同时段其他请求 —— 发现所有 V1 的请求质量都差
+   → 问题可能是 Prompt 本身需要升级</code></pre>
+</section>
+</section>
+<section id="model-version模型版本追踪" class="level3" data-number="21.3.4">
+<h3 data-number="21.3.4" class="anchored" data-anchor-id="model-version模型版本追踪"><span class="header-section-number">21.3.4</span> Model Version：模型版本追踪</h3>
+<section id="为什么模型版本重要" class="level4" data-number="21.3.4.1">
+<h4 data-number="21.3.4.1" class="anchored" data-anchor-id="为什么模型版本重要"><span class="header-section-number">21.3.4.1</span> 为什么模型版本重要</h4>
+<p>模型版本变化是 LLM 系统中最不可控的外部变量之一：</p>
+<ul>
+<li>OpenAI 在后台更新模型（如 <code>gpt-4o</code> 的某个 snapshot 版本）</li>
+<li>自部署模型的权重更新</li>
+<li>模型的系统 Prompt 或默认行为变化</li>
+<li>同一模型在不同 API 版本下的行为差异</li>
+</ul>
+<p><strong>不记录模型版本，你无法区分”系统变差是因为代码改了”还是”模型自己变了”。</strong></p>
+</section>
+<section id="模型版本需要记录的信息" class="level4" data-number="21.3.4.2">
+<h4 data-number="21.3.4.2" class="anchored" data-anchor-id="模型版本需要记录的信息"><span class="header-section-number">21.3.4.2</span> 模型版本需要记录的信息</h4>
+<p>每次模型调用至少记录：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_name"</span>: <span class="st">"gpt-4o"</span>,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_version"</span>: <span class="st">"2026-05-13"</span>,         <span class="co"># 模型 snapshot 或发布日期</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_provider"</span>: <span class="st">"openai"</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"api_version"</span>: <span class="st">"2025-01-01"</span>,           <span class="co"># API 版本</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"inference_params"</span>: {</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"temperature"</span>: <span class="fl">0.1</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"max_tokens"</span>: <span class="dv">4096</span>,</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"top_p"</span>: <span class="fl">1.0</span>,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"frequency_penalty"</span>: <span class="dv">0</span>,</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"presence_penalty"</span>: <span class="dv">0</span>,</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_fingerprint"</span>: <span class="st">"fp_a1b2c3d4"</span>,    <span class="co"># 部分 API 返回的指纹</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>对于自部署模型：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_name"</span>: <span class="st">"Meta-Llama-3-8B-Instruct"</span>,</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_hash"</span>: <span class="st">"sha256:a1b2c3d4..."</span>,    <span class="co"># 权重的校验和</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"quantization"</span>: <span class="st">"fp16"</span>,</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"engine"</span>: <span class="st">"vllm"</span>,</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"engine_version"</span>: <span class="st">"0.8.3"</span>,</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"num_gpus"</span>: <span class="dv">1</span>,</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"gpu_type"</span>: <span class="st">"A100-80GB"</span>,</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="模型版本变化的排查" class="level4" data-number="21.3.4.3">
+<h4 data-number="21.3.4.3" class="anchored" data-anchor-id="模型版本变化的排查"><span class="header-section-number">21.3.4.3</span> 模型版本变化的排查</h4>
+<pre class="text"><code>场景：本周 Review 质量突然下降。
+
+排查步骤：
+1. 查看模型调用记录：model_version 从 "2026-04-15" 变成了 "2026-05-13"
+2. 查看 OpenAI 发布日志：gpt-4o 在 2026-05-13 有一个 snapshot 更新
+3. 用 Pin 版本 API：model="gpt-4o-2026-04-15" 固定旧版本
+4. A/B 对比两个版本在同一测试集上的效果
+5. 确定新版本确实有问题后，要么回滚模型版本，要么调整 Prompt 适配新版本</code></pre>
+</section>
+</section>
+<section id="tool-call-trace工具调用追踪" class="level3" data-number="21.3.5">
+<h3 data-number="21.3.5" class="anchored" data-anchor-id="tool-call-trace工具调用追踪"><span class="header-section-number">21.3.5</span> Tool Call Trace：工具调用追踪</h3>
+<section id="为什么工具调用需要单独追踪" class="level4" data-number="21.3.5.1">
+<h4 data-number="21.3.5.1" class="anchored" data-anchor-id="为什么工具调用需要单独追踪"><span class="header-section-number">21.3.5.1</span> 为什么工具调用需要单独追踪</h4>
+<p>工具调用是 LLM Agent 系统中<strong>最容易出错</strong>的环节。模型可能选错工具、传递错误参数、误解工具返回结果。如果没有详细的工具调用 Trace，你无法知道”Agent 做了一个正确的决策但是工具执行失败了”还是”Agent 做出了一个错误的决策”。</p>
+</section>
+<section id="工具调用需要记录什么" class="level4" data-number="21.3.5.2">
+<h4 data-number="21.3.5.2" class="anchored" data-anchor-id="工具调用需要记录什么"><span class="header-section-number">21.3.5.2</span> 工具调用需要记录什么</h4>
+<p>每次工具调用记录：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_name"</span>: <span class="st">"git_diff_tool"</span>,</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_version"</span>: <span class="st">"2.1.0"</span>,</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"input_params"</span>: {</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"pr_url"</span>: <span class="st">"https://github.com/org/repo/pull/342"</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"include_comments"</span>: <span class="va">False</span>,</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_call_id"</span>: <span class="st">"call_a1b2c3d4"</span>,</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_call_timestamp"</span>: <span class="st">"2026-06-10T14:23:14.567Z"</span>,</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 调用前</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"model_reasoning"</span>: <span class="st">"...我需要获取 diff 来判断代码变更内容..."</span>,</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_choice"</span>: <span class="st">"auto"</span>,                  <span class="co"># auto / required / none</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 调用过程</span></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"execution_duration_ms"</span>: <span class="dv">210</span>,</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"execution_status"</span>: <span class="st">"success"</span>,          <span class="co"># success / error / timeout</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"error_message"</span>: <span class="va">None</span>,                  <span class="co"># 如果是 error</span></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 调用结果</span></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"result_size_bytes"</span>: <span class="dv">45890</span>,</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"result_summary"</span>: <span class="st">"12 files changed, 345 insertions(+), 23 deletions(-)"</span>,</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"result_truncated"</span>: <span class="va">False</span>,              <span class="co"># 结果是否被截断</span></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 结果注入</span></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>    <span class="st">"injected_into_context"</span>: <span class="va">True</span>,</span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>    <span class="st">"context_position"</span>: <span class="st">"after_diff_block"</span>,</span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>    <span class="st">"result_tokens"</span>: <span class="dv">1245</span>,</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="工具调用的关键排查信息" class="level4" data-number="21.3.5.3">
+<h4 data-number="21.3.5.3" class="anchored" data-anchor-id="工具调用的关键排查信息"><span class="header-section-number">21.3.5.3</span> 工具调用的关键排查信息</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>排查价值</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>tool_name + input_params</td>
+<td>模型是否正确选择了工具和参数</td>
+</tr>
+<tr class="even">
+<td>execution_status + error_message</td>
+<td>工具是否执行成功</td>
+</tr>
+<tr class="odd">
+<td>result_summary</td>
+<td>工具返回结果是否符合预期</td>
+</tr>
+<tr class="even">
+<td>result_truncated</td>
+<td>结果是否被截断丢失了信息</td>
+</tr>
+<tr class="odd">
+<td>injected_into_context</td>
+<td>结果是否真的进入了模型上下文</td>
+</tr>
+<tr class="even">
+<td>model_reasoning</td>
+<td>模型为什么选择这个工具</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="多轮工具调用追踪" class="level4" data-number="21.3.5.4">
+<h4 data-number="21.3.5.4" class="anchored" data-anchor-id="多轮工具调用追踪"><span class="header-section-number">21.3.5.4</span> 多轮工具调用追踪</h4>
+<p>Agent 经常涉及多轮工具调用——模型先调一个工具，根据结果决定下一个动作。Trace 必须记录这种调用链：</p>
+<pre class="text"><code>Trace: review_pr (pr_url="#342")
+  Span: tool_call_1 — git_diff_tool
+    Result: 12 files changed
+  Span: tool_call_2 — linter_tool
+    Result: 3 lint warnings
+  Span: tool_call_3 — sast_tool
+    Result: 1 critical security issue (hardcoded API key)
+  Span: llm_call — 综合审查
+    Input: diff + lint + sast results
+    Output: review report</code></pre>
+<p>如果 Review 漏了安全问题，你可以从 Trace 中立即判断：</p>
+<ul>
+<li>SAST Tool 没调用？→ Agent 决策问题</li>
+<li>SAST Tool 调了但没发现？→ Tool 能力问题</li>
+<li>SAST Tool 发现了但模型忽略了？→ Context 构造问题</li>
+<li>模型看到了但没写进去？→ 输出生成问题</li>
+</ul>
+</section>
+</section>
+<section id="context-snapshot上下文快照" class="level3" data-number="21.3.6">
+<h3 data-number="21.3.6" class="anchored" data-anchor-id="context-snapshot上下文快照"><span class="header-section-number">21.3.6</span> Context Snapshot：上下文快照</h3>
+<section id="什么是-context-snapshot" class="level4" data-number="21.3.6.1">
+<h4 data-number="21.3.6.1" class="anchored" data-anchor-id="什么是-context-snapshot"><span class="header-section-number">21.3.6.1</span> 什么是 Context Snapshot</h4>
+<p>Context Snapshot 是<strong>模型实际收到的完整输入</strong>。它不是 Prompt Template，不是拼装前的变量，而是模型 API 调用时 <code>messages</code> 参数中的实际内容。</p>
+<p>Context Snapshot 是排查 LLM 系统问题时的<strong>单兵种最高价值信息</strong>。因为模型的所有行为——好或坏——都是基于这个输入产生的。如果你能看到模型当时看到的上下文，你就能判断问题是出在”模型没有获得正确的信息”还是”模型获得了正确的信息但没有正确使用”。</p>
+</section>
+<section id="context-snapshot-应该包含什么" class="level4" data-number="21.3.6.2">
+<h4 data-number="21.3.6.2" class="anchored" data-anchor-id="context-snapshot-应该包含什么"><span class="header-section-number">21.3.6.2</span> Context Snapshot 应该包含什么</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"request_id"</span>: <span class="st">"req_a1b2c3d4"</span>,</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"trace_id"</span>: <span class="st">"trace_e5f6g7h8"</span>,</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"snapshot_timestamp"</span>: <span class="st">"2026-06-10T14:23:16.800Z"</span>,</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"messages"</span>: [</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>        {</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">"role"</span>: <span class="st">"system"</span>,</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content"</span>: <span class="st">"你是一个资深代码审查工程师..."</span>,</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: <span class="dv">423</span>,</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        {</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"role"</span>: <span class="st">"user"</span>,</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content"</span>: <span class="st">"请审查以下 Pull Request 的变更..."</span>,</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: <span class="dv">89</span>,</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>        {</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>            <span class="st">"role"</span>: <span class="st">"assistant"</span>,</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content"</span>: <span class="va">None</span>,</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tool_calls"</span>: [</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>                {</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"type"</span>: <span class="st">"function"</span>,</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"function"</span>: {</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"name"</span>: <span class="st">"git_diff_tool"</span>,</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"arguments"</span>: {<span class="st">"pr_url"</span>: <span class="st">"..."</span>}</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>                    }</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>                }</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>            ],</span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: <span class="dv">32</span>,</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>        {</span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>            <span class="st">"role"</span>: <span class="st">"tool"</span>,</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tool_call_id"</span>: <span class="st">"call_a1b2c3d4"</span>,</span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content"</span>: <span class="st">"12 files changed..."</span>,</span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: <span class="dv">1245</span>,</span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ... 更多轮次</span></span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>    <span class="st">"total_tokens"</span>: <span class="dv">6789</span>,</span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a>    <span class="st">"system_prompt_tokens"</span>: <span class="dv">3200</span>,</span>
+<span id="cb17-42"><a href="#cb17-42" aria-hidden="true" tabindex="-1"></a>    <span class="st">"user_message_tokens"</span>: <span class="dv">89</span>,</span>
+<span id="cb17-43"><a href="#cb17-43" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tool_result_tokens"</span>: <span class="dv">3450</span>,</span>
+<span id="cb17-44"><a href="#cb17-44" aria-hidden="true" tabindex="-1"></a>    <span class="st">"conversation_history_tokens"</span>: <span class="dv">50</span>,</span>
+<span id="cb17-45"><a href="#cb17-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-46"><a href="#cb17-46" aria-hidden="true" tabindex="-1"></a>    <span class="st">"token_breakdown"</span>: {</span>
+<span id="cb17-47"><a href="#cb17-47" aria-hidden="true" tabindex="-1"></a>        <span class="st">"instruction"</span>: <span class="dv">1200</span>,</span>
+<span id="cb17-48"><a href="#cb17-48" aria-hidden="true" tabindex="-1"></a>        <span class="st">"task_description"</span>: <span class="dv">300</span>,</span>
+<span id="cb17-49"><a href="#cb17-49" aria-hidden="true" tabindex="-1"></a>        <span class="st">"review_rules"</span>: <span class="dv">1700</span>,</span>
+<span id="cb17-50"><a href="#cb17-50" aria-hidden="true" tabindex="-1"></a>        <span class="st">"diff_context"</span>: <span class="dv">890</span>,</span>
+<span id="cb17-51"><a href="#cb17-51" aria-hidden="true" tabindex="-1"></a>        <span class="st">"rag_references"</span>: <span class="dv">1250</span>,</span>
+<span id="cb17-52"><a href="#cb17-52" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tool_results"</span>: <span class="dv">1340</span>,</span>
+<span id="cb17-53"><a href="#cb17-53" aria-hidden="true" tabindex="-1"></a>        <span class="st">"conversation_history"</span>: <span class="dv">50</span>,</span>
+<span id="cb17-54"><a href="#cb17-54" aria-hidden="true" tabindex="-1"></a>        <span class="st">"output_schema"</span>: <span class="dv">50</span>,</span>
+<span id="cb17-55"><a href="#cb17-55" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb17-56"><a href="#cb17-56" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="context-snapshot-的存储策略" class="level4" data-number="21.3.6.3">
+<h4 data-number="21.3.6.3" class="anchored" data-anchor-id="context-snapshot-的存储策略"><span class="header-section-number">21.3.6.3</span> Context Snapshot 的存储策略</h4>
+<p>Context Snapshot 通常很大（几千到几万 Token），存储成本高。生产系统中常用的策略：</p>
+<p><strong>全量存储失败请求</strong>：成功的请求采样 10%，失败的请求 100% 存储。</p>
+<p><strong>压缩存储</strong>：存储前做结构化压缩：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compress_snapshot(snapshot: <span class="bu">dict</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""对 Context Snapshot 做无损压缩（结构化，非摘要）。"""</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    compressed <span class="op">=</span> {</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"request_id"</span>: snapshot[<span class="st">"request_id"</span>],</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"messages"</span>: [],</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> msg <span class="kw">in</span> snapshot[<span class="st">"messages"</span>]:</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        compressed_msg <span class="op">=</span> {</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">"role"</span>: msg[<span class="st">"role"</span>],</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">"tokens"</span>: msg[<span class="st">"tokens"</span>],</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content_length"</span>: <span class="bu">len</span>(msg.get(<span class="st">"content"</span>, <span class="st">""</span>) <span class="kw">or</span> <span class="st">""</span>),</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">"content_hash"</span>: md5(msg.get(<span class="st">"content"</span>, <span class="st">""</span>) <span class="kw">or</span> <span class="st">""</span>).hexdigest(),</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> msg.get(<span class="st">"tool_calls"</span>):</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>            compressed_msg[<span class="st">"tool_calls"</span>] <span class="op">=</span> [</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>                {</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"name"</span>: tc[<span class="st">"function"</span>][<span class="st">"name"</span>],</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"params_hash"</span>: md5(json.dumps(tc[<span class="st">"function"</span>][<span class="st">"arguments"</span>])).hexdigest(),</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>                }</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> tc <span class="kw">in</span> msg[<span class="st">"tool_calls"</span>]</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>            ]</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>        compressed[<span class="st">"messages"</span>].append(compressed_msg)</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 原始 Prompt 存储在对象存储（S3），只在需要时加载</span></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>    compressed[<span class="st">"content_store_url"</span>] <span class="op">=</span> upload_to_s3(</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>        key<span class="op">=</span><span class="ss">f"snapshots/</span><span class="sc">{</span>snapshot[<span class="st">'request_id'</span>]<span class="sc">}</span><span class="ss">.json"</span>,</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>        data<span class="op">=</span>snapshot[<span class="st">"messages"</span>],</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> compressed</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>按需重建</strong>：不直接存储 Snapshot，而是存储所有输入组件（diff、tool results、prompt template、variables），在排查时通过相同的 Assembly 逻辑重建上下文：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> reconstruct_context(request_id: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""从组件的记录重建模型当时看到的上下文。"""</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 取出请求时的所有输入组件</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    diff <span class="op">=</span> get_stored_diff(request_id)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    tool_results <span class="op">=</span> get_stored_tool_results(request_id)</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    prompt_template <span class="op">=</span> get_prompt_version(request_id)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. 用相同的 Assembly 逻辑重建</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    context <span class="op">=</span> assemble_review_context(</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        diff<span class="op">=</span>diff,</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        lint_results<span class="op">=</span>tool_results.get(<span class="st">"lint"</span>),</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        sast_results<span class="op">=</span>tool_results.get(<span class="st">"sast"</span>),</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>        template<span class="op">=</span>prompt_template,</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> context</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="context-snapshot-的排查价值" class="level4" data-number="21.3.6.4">
+<h4 data-number="21.3.6.4" class="anchored" data-anchor-id="context-snapshot-的排查价值"><span class="header-section-number">21.3.6.4</span> Context Snapshot 的排查价值</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Context 的问题</th>
+<th>排查信号</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>系统指令被截断</td>
+<td>Total tokens 接近 max_tokens</td>
+</tr>
+<tr class="even">
+<td>RAG 结果不相关</td>
+<td>Tool result 部分包含大量不匹配的信息</td>
+</tr>
+<tr class="odd">
+<td>工具结果没有注入</td>
+<td>Trace 显示工具调用但 messages 中没有 tool role</td>
+</tr>
+<tr class="even">
+<td>上下文顺序不当</td>
+<td>Token breakdown 显示重要信息被放在后面</td>
+</tr>
+<tr class="odd">
+<td>关键信息丢失</td>
+<td>预期的上下文组件缺失（如 diff 没有出现）</td>
+</tr>
+<tr class="even">
+<td>历史对话膨胀</td>
+<td>Conversation history tokens 占比异常高</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="token-costtoken-消耗与成本追踪" class="level3" data-number="21.3.7">
+<h3 data-number="21.3.7" class="anchored" data-anchor-id="token-costtoken-消耗与成本追踪"><span class="header-section-number">21.3.7</span> Token Cost：Token 消耗与成本追踪</h3>
+<section id="为什么追踪-token-成本" class="level4" data-number="21.3.7.1">
+<h4 data-number="21.3.7.1" class="anchored" data-anchor-id="为什么追踪-token-成本"><span class="header-section-number">21.3.7.1</span> 为什么追踪 Token 成本</h4>
+<p>Token 是 LLM 系统的货币。没有追踪，你无法回答：</p>
+<ul>
+<li>“这个月 LLM API 花了多少钱？”</li>
+<li>“每个用户平均成本是多少？”</li>
+<li>“哪个 Workflow 环节最耗 Token？”</li>
+<li>“回归测试的成本是否在合理范围内？”</li>
+<li>“成本异常上涨是因为调用量增加还是 Prompt 变长了？”</li>
+</ul>
+<p>更重要的是，Token 消耗的变化往往暗示着系统问题。</p>
+</section>
+<section id="token-消耗中的排查信号" class="level4" data-number="21.3.7.2">
+<h4 data-number="21.3.7.2" class="anchored" data-anchor-id="token-消耗中的排查信号"><span class="header-section-number">21.3.7.2</span> Token 消耗中的排查信号</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 27%">
+<col style="width: 22%">
+<col style="width: 22%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Token 指标</th>
+<th>正常范围</th>
+<th>异常信号</th>
+<th>可能的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Input tokens / 请求</td>
+<td>3000-5000</td>
+<td>&gt; 10000</td>
+<td>上下文膨胀、RAG 返回过多 Chunk</td>
+</tr>
+<tr class="even">
+<td>Output tokens / 请求</td>
+<td>500-1500</td>
+<td>&gt; 4000</td>
+<td>模型输出冗长、格式异常、反复输出</td>
+</tr>
+<tr class="odd">
+<td>Tool result tokens</td>
+<td>&lt; 2000</td>
+<td>&gt; 8000</td>
+<td>工具返回结果过长且没有压缩</td>
+</tr>
+<tr class="even">
+<td>多轮累积 Tokens</td>
+<td>&lt; 8000</td>
+<td>&gt; 20000</td>
+<td>Agent 循环了太多轮</td>
+</tr>
+<tr class="odd">
+<td>总成本 / 天</td>
+<td>基线</td>
+<td>突然上涨 3x</td>
+<td>调用量激增或 Token 消耗模式变化</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="token-成本追踪的实现" class="level4" data-number="21.3.7.3">
+<h4 data-number="21.3.7.3" class="anchored" data-anchor-id="token-成本追踪的实现"><span class="header-section-number">21.3.7.3</span> Token 成本追踪的实现</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="at">@dataclass</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TokenUsage:</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    prompt_tokens: <span class="bu">int</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    completion_tokens: <span class="bu">int</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    total_tokens: <span class="bu">int</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按角色的分解（不同模型不同价格）</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    input_token_cost: <span class="bu">float</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>    output_token_cost: <span class="bu">float</span></span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>    total_cost: <span class="bu">float</span></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 细粒度追踪</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    breakdown: <span class="bu">dict</span>  <span class="co"># system / user / tool 各用了多少 Token</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> track_token_usage(</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    response: LLMResponse,</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    model: <span class="bu">str</span>,</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>    pricing: <span class="bu">dict</span>,</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> TokenUsage:</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""追踪一次模型调用的 Token 使用。"""</span></span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>    usage <span class="op">=</span> TokenUsage(</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>        prompt_tokens<span class="op">=</span>response.usage.prompt_tokens,</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>        completion_tokens<span class="op">=</span>response.usage.completion_tokens,</span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a>        total_tokens<span class="op">=</span>response.usage.total_tokens,</span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>        input_token_cost<span class="op">=</span>response.usage.prompt_tokens <span class="op">/</span> <span class="dv">1000</span> <span class="op">*</span> pricing[model][<span class="st">"input"</span>],</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a>        output_token_cost<span class="op">=</span>response.usage.completion_tokens <span class="op">/</span> <span class="dv">1000</span> <span class="op">*</span> pricing[model][<span class="st">"output"</span>],</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>        total_cost<span class="op">=</span>(</span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>            response.usage.prompt_tokens <span class="op">/</span> <span class="dv">1000</span> <span class="op">*</span> pricing[model][<span class="st">"input"</span>]</span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>            <span class="op">+</span> response.usage.completion_tokens <span class="op">/</span> <span class="dv">1000</span> <span class="op">*</span> pricing[model][<span class="st">"output"</span>]</span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a>        breakdown<span class="op">=</span>{},</span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> usage</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="token-成本的角度看问题" class="level4" data-number="21.3.7.4">
+<h4 data-number="21.3.7.4" class="anchored" data-anchor-id="token-成本的角度看问题"><span class="header-section-number">21.3.7.4</span> Token 成本的角度看问题</h4>
+<pre class="text"><code>场景：两个 PR 的 Review 成本差异巨大。
+
+PR #420：diff 仅 2 行，$0.05
+PR #421：diff 1000 行，$3.20
+
+排查：
+1. PR #421 的 Tool result tokens = 18000
+   → RAG 检索到了大量历史 Review
+2. 检查 RAG Top-K：模型配置了 Top-20
+   → 对于小规模的 Review 场景，5 个就够了
+3. 降低 Top-K 到 5，检索结果更好、Token 减少 60%、成本下降 60%
+
+启示：Token 追踪不只是"看花了多少钱"，它帮你定位和优化系统行为。</code></pre>
+</section>
+</section>
+<section id="latency-tracking延迟追踪与分解" class="level3" data-number="21.3.8">
+<h3 data-number="21.3.8" class="anchored" data-anchor-id="latency-tracking延迟追踪与分解"><span class="header-section-number">21.3.8</span> Latency Tracking：延迟追踪与分解</h3>
+<section id="为什么延迟需要追踪" class="level4" data-number="21.3.8.1">
+<h4 data-number="21.3.8.1" class="anchored" data-anchor-id="为什么延迟需要追踪"><span class="header-section-number">21.3.8.1</span> 为什么延迟需要追踪</h4>
+<p>LLM 系统的延迟是用户体验的直接反映。但”总延迟慢”是一个空洞的诊断——你需要知道慢在哪个环节。</p>
+</section>
+<section id="延迟分解的结构" class="level4" data-number="21.3.8.2">
+<h4 data-number="21.3.8.2" class="anchored" data-anchor-id="延迟分解的结构"><span class="header-section-number">21.3.8.2</span> 延迟分解的结构</h4>
+<p>将一次请求的总延迟分解为可衡量的组件：</p>
+<pre class="text"><code>总延迟 = 接收延迟 + 上下文构造延迟 + 模型推理延迟 + 工具调用延迟 + 后处理延迟 + 传输延迟
+
+其中：
+  上下文构造延迟 = RAG 检索 + Prompt 拼装 + 格式转换
+  模型推理延迟 = Prefill + Decode（= TTFT + 每 Token 生成时间 × 输出 Token 数）
+  工具调用延迟 = 网络请求 + 工具执行 + 结果序列化</code></pre>
+</section>
+<section id="延迟的排查信号" class="level4" data-number="21.3.8.3">
+<h4 data-number="21.3.8.3" class="anchored" data-anchor-id="延迟的排查信号"><span class="header-section-number">21.3.8.3</span> 延迟的排查信号</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 23%">
+<col style="width: 23%">
+<col style="width: 23%">
+<col style="width: 28%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>延迟指标</th>
+<th>正常范围</th>
+<th>异常信号</th>
+<th>可能的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TTFT</td>
+<td>&lt; 500ms</td>
+<td>&gt; 2s</td>
+<td>Prefill 太长（输入 Token 过多）、模型队列积压</td>
+</tr>
+<tr class="even">
+<td>Decode 速率</td>
+<td>&gt; 50 T/s</td>
+<td>&lt; 10 T/s</td>
+<td>模型太大、GPU 不够、共享 GPU</td>
+</tr>
+<tr class="odd">
+<td>RAG 检索</td>
+<td>&lt; 300ms</td>
+<td>&gt; 1s</td>
+<td>向量数据库慢、网络延迟、Rerank 候选过多</td>
+</tr>
+<tr class="even">
+<td>工具调用</td>
+<td>&lt; 500ms</td>
+<td>&gt; 5s</td>
+<td>外部 API 超时、工具实现缓慢</td>
+</tr>
+<tr class="odd">
+<td>总延迟</td>
+<td>&lt; 5s</td>
+<td>&gt; 15s</td>
+<td>至少一个环节异常</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="延迟追踪的实际用法" class="level4" data-number="21.3.8.4">
+<h4 data-number="21.3.8.4" class="anchored" data-anchor-id="延迟追踪的实际用法"><span class="header-section-number">21.3.8.4</span> 延迟追踪的实际用法</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> contextlib <span class="im">import</span> contextmanager</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="at">@contextmanager</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> track_latency(span_name: <span class="bu">str</span>, trace: <span class="bu">dict</span>):</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""测量并记录一个操作的延迟。"""</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> time.perf_counter()</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">yield</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>        duration_ms <span class="op">=</span> (time.perf_counter() <span class="op">-</span> start) <span class="op">*</span> <span class="dv">1000</span></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>        trace[<span class="st">"spans"</span>].append({</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">"name"</span>: span_name,</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>            <span class="st">"duration_ms"</span>: <span class="bu">round</span>(duration_ms, <span class="dv">2</span>),</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>        })</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a><span class="co"># 使用</span></span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>trace <span class="op">=</span> {<span class="st">"spans"</span>: [], <span class="st">"request_id"</span>: request_id}</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> track_latency(<span class="st">"rag_retrieval"</span>, trace):</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    chunks <span class="op">=</span> retrieve_chunks(query)</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> track_latency(<span class="st">"llm_call"</span>, trace):</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> llm.invoke(prompt)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>延迟分位数比平均值重要。</strong> 平均值是一个有欺骗性的指标——如果 90% 的请求在 2s 内完成，10% 的请求耗时 30s，平均值只有 4.8s，看起来很健康。实际上一线体验很糟糕。始终关注 P50、P95、P99 延迟。</p>
+</section>
+</section>
+<section id="failure-pattern-analysis失败模式分析" class="level3" data-number="21.3.9">
+<h3 data-number="21.3.9" class="anchored" data-anchor-id="failure-pattern-analysis失败模式分析"><span class="header-section-number">21.3.9</span> Failure Pattern Analysis：失败模式分析</h3>
+<section id="什么是-failure-pattern-analysis" class="level4" data-number="21.3.9.1">
+<h4 data-number="21.3.9.1" class="anchored" data-anchor-id="什么是-failure-pattern-analysis"><span class="header-section-number">21.3.9.1</span> 什么是 Failure Pattern Analysis</h4>
+<p>前面的维度帮你定位<strong>单次请求</strong>的问题。但系统优化最终需要回答”系统在整体上有什么趋势”——什么类型的错误最常见、什么用户的失败率最高、什么 Prompt 版本的表现最差。</p>
+<p>Failure Pattern Analysis 是<strong>聚合后的可观测性</strong>——它不是看单次请求，而是看所有请求的模式。</p>
+</section>
+<section id="需要聚合分析的维度" class="level4" data-number="21.3.9.2">
+<h4 data-number="21.3.9.2" class="anchored" data-anchor-id="需要聚合分析的维度"><span class="header-section-number">21.3.9.2</span> 需要聚合分析的维度</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 37%">
+<col style="width: 37%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>聚合维度</th>
+<th>分析目标</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>按模型</td>
+<td>哪个模型表现最差</td>
+<td>local-fast 在复杂 PR 上的失败率是 34%</td>
+</tr>
+<tr class="even">
+<td>按 Prompt 版本</td>
+<td>新版 Prompt 是否更好</td>
+<td>V3 比 V2 的漏报率降低 40%</td>
+</tr>
+<tr class="odd">
+<td>按任务类型</td>
+<td>系统在什么任务上容易失败</td>
+<td>大 PR（&gt;500 行）的漏报率是小 PR 的 5 倍</td>
+</tr>
+<tr class="even">
+<td>按时间</td>
+<td>什么时间段系统表现差</td>
+<td>晚高峰延迟增加 3x</td>
+</tr>
+<tr class="odd">
+<td>按用户</td>
+<td>是否有用户异常</td>
+<td>某团队的 PR 经常超时（diff 太大了）</td>
+</tr>
+<tr class="even">
+<td>按工具</td>
+<td>哪个工具最容易失败</td>
+<td>SAST 工具的 5% 调用超时</td>
+</tr>
+<tr class="odd">
+<td>按错误类型</td>
+<td>系统最常见的失败模式</td>
+<td>Tool Timeout (42%) &gt; Schema Validation Fail (28%) &gt; RAG Miss (18%) &gt; Model Error (12%)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="失败模式分析的实现" class="level4" data-number="21.3.9.3">
+<h4 data-number="21.3.9.3" class="anchored" data-anchor-id="失败模式分析的实现"><span class="header-section-number">21.3.9.3</span> 失败模式分析的实现</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> analyze_failure_patterns(</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    logs: <span class="bu">list</span>[<span class="bu">dict</span>],</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    time_window: <span class="bu">str</span> <span class="op">=</span> <span class="st">"7d"</span>,</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""分析一段时间内的失败模式。"""</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    patterns <span class="op">=</span> {</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"total_requests"</span>: <span class="bu">len</span>(logs),</span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"failed_requests"</span>: <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> l <span class="kw">in</span> logs <span class="cf">if</span> l[<span class="st">"status"</span>] <span class="op">==</span> <span class="st">"error"</span>),</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"failure_rate"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"top_failure_types"</span>: [],</span>
+<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"failure_by_model"</span>: {},</span>
+<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"failure_by_user"</span>: [],</span>
+<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"latency_p50"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"latency_p95"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"total_cost"</span>: <span class="dv">0</span>,</span>
+<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按错误类型聚合</span></span>
+<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    error_types <span class="op">=</span> {}</span>
+<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> log <span class="kw">in</span> logs:</span>
+<span id="cb24-21"><a href="#cb24-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> log.get(<span class="st">"error_type"</span>):</span>
+<span id="cb24-22"><a href="#cb24-22" aria-hidden="true" tabindex="-1"></a>            error_types[log[<span class="st">"error_type"</span>]] <span class="op">=</span> error_types.get(log[<span class="st">"error_type"</span>], <span class="dv">0</span>) <span class="op">+</span> <span class="dv">1</span></span>
+<span id="cb24-23"><a href="#cb24-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-24"><a href="#cb24-24" aria-hidden="true" tabindex="-1"></a>    patterns[<span class="st">"top_failure_types"</span>] <span class="op">=</span> <span class="bu">sorted</span>(</span>
+<span id="cb24-25"><a href="#cb24-25" aria-hidden="true" tabindex="-1"></a>        error_types.items(),</span>
+<span id="cb24-26"><a href="#cb24-26" aria-hidden="true" tabindex="-1"></a>        key<span class="op">=</span><span class="kw">lambda</span> x: x[<span class="dv">1</span>],</span>
+<span id="cb24-27"><a href="#cb24-27" aria-hidden="true" tabindex="-1"></a>        reverse<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb24-28"><a href="#cb24-28" aria-hidden="true" tabindex="-1"></a>    )[:<span class="dv">5</span>]</span>
+<span id="cb24-29"><a href="#cb24-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-30"><a href="#cb24-30" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 按模型聚合失败率</span></span>
+<span id="cb24-31"><a href="#cb24-31" aria-hidden="true" tabindex="-1"></a>    model_failures <span class="op">=</span> {}</span>
+<span id="cb24-32"><a href="#cb24-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> log <span class="kw">in</span> logs:</span>
+<span id="cb24-33"><a href="#cb24-33" aria-hidden="true" tabindex="-1"></a>        model <span class="op">=</span> log.get(<span class="st">"model"</span>, <span class="st">"unknown"</span>)</span>
+<span id="cb24-34"><a href="#cb24-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> model <span class="kw">not</span> <span class="kw">in</span> model_failures:</span>
+<span id="cb24-35"><a href="#cb24-35" aria-hidden="true" tabindex="-1"></a>            model_failures[model] <span class="op">=</span> {<span class="st">"total"</span>: <span class="dv">0</span>, <span class="st">"failed"</span>: <span class="dv">0</span>}</span>
+<span id="cb24-36"><a href="#cb24-36" aria-hidden="true" tabindex="-1"></a>        model_failures[model][<span class="st">"total"</span>] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb24-37"><a href="#cb24-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> log[<span class="st">"status"</span>] <span class="op">==</span> <span class="st">"error"</span>:</span>
+<span id="cb24-38"><a href="#cb24-38" aria-hidden="true" tabindex="-1"></a>            model_failures[model][<span class="st">"failed"</span>] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb24-39"><a href="#cb24-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-40"><a href="#cb24-40" aria-hidden="true" tabindex="-1"></a>    patterns[<span class="st">"failure_by_model"</span>] <span class="op">=</span> {</span>
+<span id="cb24-41"><a href="#cb24-41" aria-hidden="true" tabindex="-1"></a>        model: {</span>
+<span id="cb24-42"><a href="#cb24-42" aria-hidden="true" tabindex="-1"></a>            <span class="st">"failure_rate"</span>: <span class="bu">round</span>(stats[<span class="st">"failed"</span>] <span class="op">/</span> stats[<span class="st">"total"</span>] <span class="op">*</span> <span class="dv">100</span>, <span class="dv">1</span>),</span>
+<span id="cb24-43"><a href="#cb24-43" aria-hidden="true" tabindex="-1"></a>            <span class="st">"total"</span>: stats[<span class="st">"total"</span>],</span>
+<span id="cb24-44"><a href="#cb24-44" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb24-45"><a href="#cb24-45" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> model, stats <span class="kw">in</span> model_failures.items()</span>
+<span id="cb24-46"><a href="#cb24-46" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb24-47"><a href="#cb24-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-48"><a href="#cb24-48" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> patterns</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="排查路径表从信号到根因" class="level4" data-number="21.3.9.4">
+<h4 data-number="21.3.9.4" class="anchored" data-anchor-id="排查路径表从信号到根因"><span class="header-section-number">21.3.9.4</span> 排查路径表：从信号到根因</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 35%">
+<col style="width: 29%">
+<col style="width: 35%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>你观察到的</th>
+<th>排查信号</th>
+<th>下一步检查</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>输出质量突然下降</td>
+<td>Prompt 版本变化</td>
+<td>对比新老版本的 Context Snapshot</td>
+</tr>
+<tr class="even">
+<td>某类 PR 总是漏报</td>
+<td>按 PR 复杂度聚合失败率</td>
+<td>检查该类 PR 的 Token 占用、RAG 命中质量</td>
+</tr>
+<tr class="odd">
+<td>成本突然暴涨</td>
+<td>按模型 / 按用户追踪 Token</td>
+<td>检查是调用量暴增还是单次 Token 增长</td>
+</tr>
+<tr class="even">
+<td>延迟变慢</td>
+<td>延迟分解 + P95</td>
+<td>检查是 Prefill/Decode 还是工具调用慢</td>
+</tr>
+<tr class="odd">
+<td>某模型效果普遍差</td>
+<td>按模型聚合评估指标</td>
+<td>检查 Model Router 分配是否正确</td>
+</tr>
+<tr class="even">
+<td>工具调用频繁失败</td>
+<td>按工具聚合调用结果</td>
+<td>检查 Tool 实现、网络、权限</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+</section>
+<section id="案例当-ai-代码审查助手漏了一个-bug" class="level2" data-number="21.4">
+<h2 data-number="21.4" class="anchored" data-anchor-id="案例当-ai-代码审查助手漏了一个-bug"><span class="header-section-number">21.4</span> 案例：当 AI 代码审查助手漏了一个 Bug</h2>
+<blockquote class="blockquote">
+<p>场景：一个 PR 合并后，生产环境出现了严重问题——硬编码的 API 密钥被提交到了公开仓库。AI 代码审查助手没有发现这个问题。</p>
+</blockquote>
+<p>现在用本章的九个维度完整排查这个事故。</p>
+<section id="事故背景" class="level3" data-number="21.4.1">
+<h3 data-number="21.4.1" class="anchored" data-anchor-id="事故背景"><span class="header-section-number">21.4.1</span> 事故背景</h3>
+<pre class="text"><code>PR #888:
+  标题: "fix: update payment gateway config"
+  变更: 修改 payment 模块的配置文件
+  涉及文件:
+    - src/config/payment.go (新增 API_KEY = "sk_live_xxx")
+    - src/payment/gateway.go (重构支付流程)
+    - src/payment/client.go (添加新 API 调用)
+
+AI 审查结果: ✅ Approved（无安全警告）
+人工事后回顾: ❌ payment.go 中硬编码了生产环境 API 密钥</code></pre>
+</section>
+<section id="step-1查看-trace" class="level3" data-number="21.4.2">
+<h3 data-number="21.4.2" class="anchored" data-anchor-id="step-1查看-trace"><span class="header-section-number">21.4.2</span> Step 1：查看 Trace</h3>
+<p>首先找到 PR #888 的 Trace：</p>
+<pre class="text"><code>Trace: req_x1y2z3w4 (PR #888)
+  Span 1: receive_request [2ms]
+
+  Span 2: task_analysis [18ms]
+    └─ complexity: "simple"（模型判断为简单变更）
+    └─ model_route: "local-fast"（简单变更路由到小模型）
+
+  Span 3: context_assembly [280ms]
+    ├─ Span 3.1: git_diff_tool [210ms]
+    │   └─ result: "3 files changed, 45 lines added"
+    └─ Span 3.2: prompt_construction [15ms]
+
+  Span 4: llm_call [890ms]
+    └─ model: local-fast
+    └─ input_tokens: 2456
+    └─ output_tokens: 345
+
+  Span 5: output_validation [25ms]
+    └─ format: valid
+
+  Span 6: post_pr_comment [80ms]
+
+  缺失的 Span:
+    ❌ 没有 SAST Tool 调用
+    ❌ 没有 Security Scan 环节
+    ❌ 没有"安全规则"检查步骤</code></pre>
+<p><strong>第一个发现：SAST Tool 没有被调用。</strong> 根据系统设计，所有涉及”config”或”payment”文件的 PR 应该自动触发安全扫描。但 Trace 中完全看不到 security scan 相关 Span。</p>
+<p><strong>根因 1：Model Router 错误分类。</strong> Task Analysis 判断 PR 为”simple change”，路由到了轻量级 Workflow——只做代码风格和逻辑审查，跳过了安全检查。实际上，任何涉及配置文件的变更都应该是”安全敏感变更”。</p>
+</section>
+<section id="step-2查看-context-snapshot" class="level3" data-number="21.4.3">
+<h3 data-number="21.4.3" class="anchored" data-anchor-id="step-2查看-context-snapshot"><span class="header-section-number">21.4.3</span> Step 2：查看 Context Snapshot</h3>
+<p>取出模型当时看到的上下文：</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 重建后的 Context Snapshot</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>messages <span class="op">=</span> [</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"role"</span>: <span class="st">"system"</span>,</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"content"</span>: <span class="st">"""</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="st">你是一个资深代码审查工程师。请审查以下代码变更。</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a><span class="st">审查要点：</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="st">1. 代码正确性</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a><span class="st">2. 错误处理</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="st">3. 代码风格</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="st">4. 性能问题</span></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span>,</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tokens"</span>: <span class="dv">120</span>,</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"role"</span>: <span class="st">"user"</span>,</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"content"</span>: <span class="st">"""</span></span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a><span class="st">以下是一个 Pull Request 的代码变更：</span></span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a><span class="st">File: src/config/payment.go</span></span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a><span class="st">+ package config</span></span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a><span class="st">+ const API_KEY = "sk_live_abc123def456"</span></span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a><span class="st">+ func InitPayment() { ... }</span></span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a><span class="st">File: src/payment/gateway.go</span></span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a><span class="st">- func oldPayment() { ... }</span></span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a><span class="st">+ func newPayment() { ... }</span></span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a><span class="st">File: src/payment/client.go</span></span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a><span class="st">+ func callNewAPI() { ... }</span></span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span>,</span>
+<span id="cb27-33"><a href="#cb27-33" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tokens"</span>: <span class="dv">320</span>,</span>
+<span id="cb27-34"><a href="#cb27-34" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb27-35"><a href="#cb27-35" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>第二个发现：System Prompt 中没有安全检查指令。</strong> System Prompt 只包含了”代码正确性、错误处理、代码风格、性能”——没有”安全审查”这一项。配置文件中的 <code>API_KEY = "sk_live_..."</code> 是一行标准常量声明，在”代码风格”维度上可能看起来完全正常。</p>
+<p><strong>根因 2：Prompt 版本缺失安全维度。</strong> 这个 Review 使用的是 <code>REVIEW_PROMPT_V2</code>，它只覆盖了四个审查维度，没有安全审查。<code>REVIEW_PROMPT_V3</code> 已经加入了安全维度，但这个 PR 的路由没有使用 V3。</p>
+</section>
+<section id="step-3查看-tool-call-trace" class="level3" data-number="21.4.4">
+<h3 data-number="21.4.4" class="anchored" data-anchor-id="step-3查看-tool-call-trace"><span class="header-section-number">21.4.4</span> Step 3：查看 Tool Call Trace</h3>
+<p>检查工具调用记录：</p>
+<pre class="text"><code>Tool Calls for req_x1y2z3w4:
+  [1] git_diff_tool ✓
+      params: {pr_url: "https://.../pull/888"}
+      duration: 210ms
+      status: success
+      result: "3 files changed, 45 lines added, 0 deleted"
+
+  没有其他工具被调用。</code></pre>
+<p><strong>第三个发现：只有 Git Diff 工具被调用了。</strong> 系统的完整 Workspace 包括 SAST 工具（可以进行密钥扫描）和安全规则检查工具，但在这个 PR 中都没有被调用。</p>
+<p><strong>根因 3：Model Router 的分类逻辑忽略了文件内容特征。</strong> 路由逻辑只检查了 PR 标题（“update payment gateway config”——看起来像普通重构）和 diff 行数（45 行——小变更），没有检查变更文件列表中是否有 <code>config</code> 文件或 <code>payment</code> 等敏感模块。</p>
+</section>
+<section id="step-4检查-prompt-version" class="level3" data-number="21.4.5">
+<h3 data-number="21.4.5" class="anchored" data-anchor-id="step-4检查-prompt-version"><span class="header-section-number">21.4.5</span> Step 4：检查 Prompt Version</h3>
+<pre class="text"><code>PR #888 Review 的 Prompt 元信息:
+  prompt_version: "REVIEW_PROMPT_V2"
+  prompt_hash: "a1b2c3d4e5f6..."
+  system_prompt_tokens: 120
+  review_dimensions: ["代码正确性", "错误处理", "代码风格", "性能"]
+  safety_check: False</code></pre>
+<p><strong>根因 4：V2 Prompt 没有安全维度。</strong> V3 Prompt 已经添加了安全审查维度（“是否有安全漏洞（SQL 注入、XSS、硬编码密钥等）？”），但 Model Router 选择了 V2 来处理这个”简单 PR”。</p>
+</section>
+<section id="step-5检查-model-version" class="level3" data-number="21.4.6">
+<h3 data-number="21.4.6" class="anchored" data-anchor-id="step-5检查-model-version"><span class="header-section-number">21.4.6</span> Step 5：检查 Model Version</h3>
+<pre class="text"><code>#888 Review:
+  model: "local-fast (Llama 3.1 8B INT4)"
+  temperature: 0.3
+
+同一时段复杂 PR (#887) 使用:
+  model: "gpt-4o-2026-05-13"
+  temperature: 0.1</code></pre>
+<p><strong>发现：路由到了小模型。</strong> <code>local-fast</code> 可能不具备稳定地识别配置文件中硬编码密钥的能力，尤其是在没有明确安全指令的情况下。而且 <code>temperature=0.3</code> 比复杂 Review 使用的 <code>0.1</code> 更高——输出随机性更大，可能漏掉边界情况。</p>
+</section>
+<section id="step-6分析-token-和成本" class="level3" data-number="21.4.7">
+<h3 data-number="21.4.7" class="anchored" data-anchor-id="step-6分析-token-和成本"><span class="header-section-number">21.4.7</span> Step 6：分析 Token 和成本</h3>
+<pre class="text"><code>PR #888:
+  input_tokens: 2456
+  output_tokens: 345
+  total_tokens: 2801
+  cost: $0.003
+
+对比 PR #887（复杂变更）:
+  input_tokens: 8902
+  output_tokens: 1567
+  total_tokens: 10469
+  cost: $0.12
+
+PR #888 成本极低——对应的是极简的 Workflow。</code></pre>
+<p><strong>发现：成本本身不是问题，但它印证了路由配置。</strong> “低成本”在这里是”跳过安全检查”的副作用。Token 分析揭示：安全检查所需的额外上下文（SAST 结果 + 安全规则）至少需要 2000-3000 个额外 Token。如果路由设计得当，成本会增加 2-3x，但可以防止这次事故。</p>
+</section>
+<section id="step-7检查延迟" class="level3" data-number="21.4.8">
+<h3 data-number="21.4.8" class="anchored" data-anchor-id="step-7检查延迟"><span class="header-section-number">21.4.8</span> Step 7：检查延迟</h3>
+<pre class="text"><code>PR #888:
+  总延迟: 1.3s
+  P50 同类 PR: 1.2s
+
+PR #887:
+  总延迟: 5.8s
+  P50 同类 PR: 6.1s</code></pre>
+<p><strong>发现：延迟正常——系统”正常运行”出了问题。</strong> 延迟指标是正常的，没有触发任何告警。这正说明了”安静失败”的特征——系统看起来一切正常，但做的决策是错的。</p>
+</section>
+<section id="step-8失败模式分析" class="level3" data-number="21.4.9">
+<h3 data-number="21.4.9" class="anchored" data-anchor-id="step-8失败模式分析"><span class="header-section-number">21.4.9</span> Step 8：失败模式分析</h3>
+<p>如果在事故前做了聚合分析，可能提前发现问题：</p>
+<pre class="text"><code>按 PR 类别的失败模式分析（事故前 30 天）：
+
+涉及 config 文件的 PR：
+  - 总量: 47
+  - 安全检查通过率: 100%（一次都没有触发过安全审查）
+  - 平均延迟: 1.5s（远低于安全检查应有的 3-5s）
+  → 信号：所有 config PR 都跳过了安全检查
+
+按 Review 维度的覆盖分析：
+  - 安全维度覆盖: 0%（所有 PR 都没有安全审查）
+  - 代码风格维度覆盖: 100%
+  - 错误处理维度覆盖: 100%
+  → 信号：安全维度从未被覆盖</code></pre>
+<p><strong>如果持续追踪失败模式，“安全维度覆盖率为 0”会在第一天就暴露路由配置的问题。</strong></p>
+</section>
+<section id="事故根源总结" class="level3" data-number="21.4.10">
+<h3 data-number="21.4.10" class="anchored" data-anchor-id="事故根源总结"><span class="header-section-number">21.4.10</span> 事故根源总结</h3>
+<pre class="text"><code>事故因果链：
+
+Model Router 错误分类（看 PR 标题和 diff 行数，忽略了文件类型）
+  ↓
+路由到"简单 PR"的轻量 Workflow
+  ↓
+跳过了 SAST 工具调用
+  ↓
+使用了 REVIEW_PROMPT_V2（无安全维度）
+  ↓
+使用 local-fast + temperature=0.3
+  ↓
+模型认为 "API_KEY = \"sk_live_...\"" 是合法常量声明
+  ↓
+Review 通过 ✅（没有发现安全漏洞）
+  ↓
+硬编码密钥被合并</code></pre>
+<p><strong>每一个环节单独看都不算”错误”：</strong> - Model Router 的简化策略是故意的（为了节省成本） - 轻量 Workflow 跳过了非核心步骤（为了速度） - V2 Prompt 没有安全维度（因为上一个版本没遇到安全问题） - local-fast 处理了绝大多数简单变更，表现良好</p>
+<p><strong>但当它们组合在一起时，系统性漏洞就出现了。</strong> 没有可观测性，你只看到”模型漏了一个 Bug”。有了可观测性，你看到的是系统设计上的一整条漏洞链。</p>
+</section>
+<section id="事故后的改进" class="level3" data-number="21.4.11">
+<h3 data-number="21.4.11" class="anchored" data-anchor-id="事故后的改进"><span class="header-section-number">21.4.11</span> 事故后的改进</h3>
+<pre class="text"><code>修复措施：
+
+1. Model Router 改进
+   - 增加文件类型特征：任何包含 "config"、"secret"、"key"、"token"、
+     "password" 等关键字的文件变更，自动标记为安全敏感
+   - 路由策略：安全敏感的 PR 必须使用完整 Workflow
+
+2. Prompt 版本管理
+   - "安全审查"从可选维度升级为必选维度
+   - 所有 Prompt 版本都包含安全审查块
+   - 系统 Prompty Token 预算从 120 提升到 800
+
+3. Tool Call 强制检查
+   - 涉及密钥 / 配置文件的 PR 必须调用 SAST 工具
+   - 如果 SAST 未被调用，Workflow 自动失败并告警
+
+4. Context Snapshot 全量存储
+   - 涉及安全敏感文件的请求，全量存储 Context Snapshot
+   - 离线分析：定期抽样检查 Snapshot 中的安全覆盖
+
+5. 添加退出检查（Exit Check）
+   - Review 输出后，用第二个模型（快速、只做安全检测）验证
+   - 如果发现潜在安全问题，打回重新审查
+
+6. Failure Pattern 监控
+   - 新增仪表盘：按文件类型的安全审查覆盖率
+   - 新增告警：如果某类文件的审查覆盖为 0</code></pre>
+</section>
+</section>
+<section id="小结" class="level2" data-number="21.5">
+<h2 data-number="21.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">21.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>LLM 系统的排错比传统软件更难。</strong> 非确定性输出、多环节级联错误、安静失败——这些特性要求你在系统设计时就内置可观测性，而不是出事后才去加。传统 APM 工具不足以覆盖 LLM 系统的需求，你需要专门的观测维度。</p></li>
+<li><p><strong>九个观测维度覆盖了全链路排查路径。</strong> Logging 是基础，Tracing 回答”流程是什么样的”，Prompt/Model Version 回答”系统配置是什么”，Tool Call Trace 回答”工具是否按预期工作”，Context Snapshot 回答”模型看到了什么”，Token Cost 和 Latency 回答”资源和性能是否异常”，Failure Pattern Analysis 回答”整体趋势是什么”。把这九个维度都建好，你就能回答排查路径中的每一个问题。</p></li>
+<li><p><strong>排错的起点是 Trace。</strong> 当系统出问题时，第一件事是找到出问题那次请求的 Trace。Trace 告诉你：请求的生命周期是怎样的、经历了哪些组件、每个组件花了多久、哪个组件失败了。从 Trace 出发，你可以顺着线索深入各个维度。</p></li>
+<li><p><strong>Context Snapshot 是排错的核心。</strong> 在 LLM 系统中，“模型看到了什么”是建立正确的排错起点。可以回答”问题是从 Context 构造环节还是从模型推理环节”的根源判断。存储策略可以使用失败全量、成功采样或按需重建。</p></li>
+<li><p><strong>成本、延迟、Token 消耗不只是”优化指标”——它们是排查信号。</strong> 突然上涨的成本暗示上下文膨胀；异常低的 Token 消耗暗示跳过了某些步骤；不正常的延迟分布暗示某个组件出了问题。不要只把它们当绩效指标，要把它们当系统健康的诊断信号。</p></li>
+<li><p><strong>单次排查只能修一个 Bug，模式分析才能防止下一类 Bug。</strong> 解决 PR #888 的问题不只是修复 Model Router 的分类规则，而是建立”安全检查覆盖率”的监控——如果下个月发现另一类文件的安全检查也被跳过了，你能在有人出事之前发现。</p></li>
+</ol>
+<section id="连接第-21-章从观测到可靠性" class="level3" data-number="21.5.1">
+<h3 data-number="21.5.1" class="anchored" data-anchor-id="连接第-21-章从观测到可靠性"><span class="header-section-number">21.5.1</span> 连接第 21 章：从观测到可靠性</h3>
+<p>Observability 回答的是”系统出了什么问题”。但知道问题只是第一步——你还需要<strong>防止问题发生、在问题发生时优雅恢复、在问题发生后确保不会重复发生</strong>。这就是第 21 章——Reliability、Safety 和 Production Checklist——要回答的问题。</p>
+<pre class="text"><code>Observability（第 20 章）
+  ↓ 发现问题
+Reliability（第 21 章）
+  ↓ 防止问题 + 恢复问题
+Production Checklist（第 21 章）
+  ↓ 系统层面确保安全</code></pre>
+<p>如果说 Observable System 让你能在事后找到问题，Reliable System 让你在事前就减少问题发生的概率。两者结合——“能发现”+“能预防”——才能把 LLM 系统从”还能用”变成”可以信赖”。</p>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="21.6">
+<h2 data-number="21.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">21.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 为你的 LLM 系统建立 Trace</strong></p>
+<p>从最简单的开始：确保每个请求有一个全局唯一的 Trace ID，在每次模型调用、工具调用、RAG 检索时记录该 ID，并将所有日志关联到该 ID。即使不用 OpenTelemetry，一个贯穿请求生命周期的 UUID 就能解决大部分”日志找不到对应关系”的问题。</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 最小可用的 Trace 实现（50 行以内）</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> uuid</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> SimpleTracer:</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.trace_id <span class="op">=</span> <span class="bu">str</span>(uuid.uuid4())</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.spans <span class="op">=</span> []</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.current <span class="op">=</span> []</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> span(<span class="va">self</span>, name: <span class="bu">str</span>):</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> time.perf_counter()</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.current.append({<span class="st">"name"</span>: name, <span class="st">"start"</span>: start})</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span></span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> end(<span class="va">self</span>, <span class="op">**</span>attrs):</span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>        span <span class="op">=</span> <span class="va">self</span>.current.pop()</span>
+<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a>        span[<span class="st">"duration_ms"</span>] <span class="op">=</span> (time.perf_counter() <span class="op">-</span> span[<span class="st">"start"</span>]) <span class="op">*</span> <span class="dv">1000</span></span>
+<span id="cb37-19"><a href="#cb37-19" aria-hidden="true" tabindex="-1"></a>        span[<span class="st">"attrs"</span>] <span class="op">=</span> attrs</span>
+<span id="cb37-20"><a href="#cb37-20" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.spans.append(span)</span>
+<span id="cb37-21"><a href="#cb37-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-22"><a href="#cb37-22" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> export(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb37-23"><a href="#cb37-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {</span>
+<span id="cb37-24"><a href="#cb37-24" aria-hidden="true" tabindex="-1"></a>            <span class="st">"trace_id"</span>: <span class="va">self</span>.trace_id,</span>
+<span id="cb37-25"><a href="#cb37-25" aria-hidden="true" tabindex="-1"></a>            <span class="st">"spans"</span>: <span class="va">self</span>.spans,</span>
+<span id="cb37-26"><a href="#cb37-26" aria-hidden="true" tabindex="-1"></a>            <span class="st">"total_ms"</span>: <span class="bu">sum</span>(s[<span class="st">"duration_ms"</span>] <span class="cf">for</span> s <span class="kw">in</span> <span class="va">self</span>.spans),</span>
+<span id="cb37-27"><a href="#cb37-27" aria-hidden="true" tabindex="-1"></a>        }</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>2. 设计一个 Context Snapshot 记录方案</strong></p>
+<p>为你的系统实现 Context Snapshot 记录。至少做到： - 记录每次模型调用的输入（messages 数组） - 记录每次模型调用的输出 - 记录输入中每个组件（系统指令、用户消息、工具结果）的 Token 数 - 存储策略：失败的请求全量存储，成功的请求 10% 采样</p>
+<p>然后做一个小练习：从已记录的快照中找出一个你认为”模型应该做得更好”的请求，看看模型当时看到的上下文是不是真的包含了所需信息。</p>
+<p><strong>3. 实现 Token 和成本追踪</strong></p>
+<p>记录每次模型调用的 Token 消耗（input tokens、output tokens、tool result tokens 分开）。至少能回答： - 你的系统每天消耗多少 Token？ - 每个请求平均 Token 数是多少？ - 各环节（指令、RAG、工具结果）的 Token 占比是多少？</p>
+<p><strong>4. 检查你的排查路径覆盖</strong></p>
+<p>用以下排查路径一条条检查你的系统：</p>
+<pre class="text"><code>输入是否清楚？         → 是否记录了用户原始输入？
+上下文是否正确？       → 是否保存了 Context Snapshot？
+检索是否命中？         → 是否记录了 RAG 检索结果？
+工具是否调用成功？     → 是否记录了工具调用的参数和结果？
+模型是否选对？         → 是否记录了模型名和版本？
+输出是否符合格式？     → 是否记录了输出 Schema 校验结果？
+成本和延迟是否异常？   → 是否追踪了 Token 消耗和延迟分解？</code></pre>
+<p>如果你的系统缺少任何一个维度的记录，现在就知道该加什么了。</p>
+<p><strong>5. 实现一次事后排查</strong></p>
+<p>当系统出现一个你不理解的错误输出时，用完整流程排查一次： 1. 找到 Trace（或至少找到 request_id） 2. 导出 Context Snapshot（模型当时看到的完整输入） 3. 检查 Prompt Version 和 Model Version 4. 检查 Tool Call Trace（所有工具的调用记录） 5. 检查 Token 消耗和成本是否异常 6. 检查延迟分解（哪个环节最慢） 7. 总结根因链（不是”模型错了”，而是”哪个环节的什么决策导致了模型被放在了错误的环境里”） 8. 将事故写入复盘文档，更新 Failure Pattern 分析</p>
+<p>每次事后排查都是你的观测系统建设投资——你会发现”啊，原来我们没记录这个”，然后补上。</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-19-evaluation.html" class="pagination-link" aria-label="Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-21-reliability-safety-checklist.html" class="pagination-link" aria-label="Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）">
+        <span class="nav-page-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

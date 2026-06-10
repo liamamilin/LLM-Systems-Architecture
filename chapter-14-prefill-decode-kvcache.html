@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>15&nbsp; Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-15-batching-latency-throughput-cost.html" rel="next">
+<link href="./chapter-13-inference-lifecycle.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-14-prefill-decode-kvcache.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">15.1</span> 本章问题</a></li>
+  <li><a href="#背景从自回归开始" id="toc-背景从自回归开始" class="nav-link" data-scroll-target="#背景从自回归开始"><span class="header-section-number">15.2</span> 背景：从自回归开始</a>
+  <ul class="collapse">
+  <li><a href="#为什么-llm-必须自回归" id="toc-为什么-llm-必须自回归" class="nav-link" data-scroll-target="#为什么-llm-必须自回归"><span class="header-section-number">15.2.1</span> 为什么 LLM 必须自回归</a></li>
+  <li><a href="#朴素实现的问题" id="toc-朴素实现的问题" class="nav-link" data-scroll-target="#朴素实现的问题"><span class="header-section-number">15.2.2</span> 朴素实现的问题</a></li>
+  </ul></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">15.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#prefill-阶段批量处理输入" id="toc-prefill-阶段批量处理输入" class="nav-link" data-scroll-target="#prefill-阶段批量处理输入"><span class="header-section-number">15.3.1</span> Prefill 阶段：批量处理输入</a></li>
+  <li><a href="#decode-阶段逐-token-生成" id="toc-decode-阶段逐-token-生成" class="nav-link" data-scroll-target="#decode-阶段逐-token-生成"><span class="header-section-number">15.3.2</span> Decode 阶段：逐 Token 生成</a></li>
+  <li><a href="#kv-cache为什么需要它" id="toc-kv-cache为什么需要它" class="nav-link" data-scroll-target="#kv-cache为什么需要它"><span class="header-section-number">15.3.3</span> KV Cache：为什么需要它</a></li>
+  <li><a href="#kv-cache-与上下文长度" id="toc-kv-cache-与上下文长度" class="nav-link" data-scroll-target="#kv-cache-与上下文长度"><span class="header-section-number">15.3.4</span> KV Cache 与上下文长度</a></li>
+  <li><a href="#多轮对话中的-kv-cache" id="toc-多轮对话中的-kv-cache" class="nav-link" data-scroll-target="#多轮对话中的-kv-cache"><span class="header-section-number">15.3.5</span> 多轮对话中的 KV Cache</a></li>
+  <li><a href="#总结核心直觉" id="toc-总结核心直觉" class="nav-link" data-scroll-target="#总结核心直觉"><span class="header-section-number">15.3.6</span> 总结核心直觉</a></li>
+  </ul></li>
+  <li><a href="#例子从输入到完成的完整时间" id="toc-例子从输入到完成的完整时间" class="nav-link" data-scroll-target="#例子从输入到完成的完整时间"><span class="header-section-number">15.4</span> 例子：从输入到完成的完整时间</a>
+  <ul class="collapse">
+  <li><a href="#场景" id="toc-场景" class="nav-link" data-scroll-target="#场景"><span class="header-section-number">15.4.1</span> 场景</a></li>
+  <li><a href="#prefill-阶段" id="toc-prefill-阶段" class="nav-link" data-scroll-target="#prefill-阶段"><span class="header-section-number">15.4.2</span> Prefill 阶段</a></li>
+  <li><a href="#decode-阶段" id="toc-decode-阶段" class="nav-link" data-scroll-target="#decode-阶段"><span class="header-section-number">15.4.3</span> Decode 阶段</a></li>
+  <li><a href="#总时间" id="toc-总时间" class="nav-link" data-scroll-target="#总时间"><span class="header-section-number">15.4.4</span> 总时间</a></li>
+  <li><a href="#如果改变一个参数" id="toc-如果改变一个参数" class="nav-link" data-scroll-target="#如果改变一个参数"><span class="header-section-number">15.4.5</span> 如果改变一个参数</a></li>
+  <li><a href="#极端案例128k-上下文" id="toc-极端案例128k-上下文" class="nav-link" data-scroll-target="#极端案例128k-上下文"><span class="header-section-number">15.4.6</span> 极端案例：128K 上下文</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">15.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#本章与第-15-章的连接" id="toc-本章与第-15-章的连接" class="nav-link" data-scroll-target="#本章与第-15-章的连接"><span class="header-section-number">15.5.1</span> 本章与第 15 章的连接</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">15.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-14-prefill-decode-kvcache.html"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="15.1">
+<h2 data-number="15.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">15.1</span> 本章问题</h2>
+<p>第 13 章拆解了一次 LLM 推理的 6 阶段流水线。你有了一张完整的地图：Token 怎么变成向量，向量怎么过 Transformer，Logits 怎么采样出 Token。</p>
+<p>但那张地图掩盖了一个关键问题：<strong>一次模型调用，不是一次推理——而是 N 次推理。</strong></p>
+<p>LLM 是自回归的——它一次生成一个 Token，然后把新 Token 追加到输入中，再来一次。如果有人问”模型生成 1000 个 Token 需要多久”，答案不是”一次完整推理的时间”，而是”一次推理的时间 × 1000”。</p>
+<p>这就引出了本章要回答的问题：<strong>为什么 LLM 推理会慢、贵、吃显存？</strong></p>
+<p>答案藏在三种现象的相互作用中：</p>
+<pre class="text"><code>输入越长，Prefill 越重     → 计算量随输入长度平方增长
+输出越长，Decode 越久      → 延迟随输出长度线性增长
+上下文越长，KV Cache 越吃显存 → 显存随上下文长度线性增长</code></pre>
+<p>这三句话是本章的全部核心。本章的任务就是让你理解这三句话背后的机制，以及它们对系统设计的具体影响——延迟多长、显存多大、什么时候该换策略。</p>
+<p>本章是 Part IV 的核心枢纽：第 13 章给了你推理的单步地图，本章告诉你推理在多步中的性能特征，第 15 章把这些特征放到多用户场景中，第 16 章介绍推理引擎如何系统性地解决这些问题。</p>
+</section>
+<section id="背景从自回归开始" class="level2" data-number="15.2">
+<h2 data-number="15.2" class="anchored" data-anchor-id="背景从自回归开始"><span class="header-section-number">15.2</span> 背景：从自回归开始</h2>
+<section id="为什么-llm-必须自回归" class="level3" data-number="15.2.1">
+<h3 data-number="15.2.1" class="anchored" data-anchor-id="为什么-llm-必须自回归"><span class="header-section-number">15.2.1</span> 为什么 LLM 必须自回归</h3>
+<p>LLM 的本质是一个<strong>下一个 Token 预测器</strong>：给定一段文本，预测下一个最可能的 Token。</p>
+<pre class="text"><code>输入："The capital of France is"
+输出："Paris"（概率最高的下一个 Token）</code></pre>
+<p>要生成完整的回复，模型必须反复执行这个”预测下一个 Token”的过程：每次生成一个 Token，把它追加到已有文本的末尾，然后用新的文本序列继续预测下一个 Token。</p>
+<pre class="text"><code>Step 1: input = "The capital of France is"
+         → output = "Paris"
+
+Step 2: input = "The capital of France is Paris"
+         → output = "."
+
+Step 3: input = "The capital of France is Paris."
+         → output = " It"
+
+Step 4: input = "The capital of France is Paris. It"
+         → output = " is"
+
+...直到生成 Stop Token</code></pre>
+<p>这就是<strong>自回归生成（Autoregressive Generation）</strong>。每一步的输出都成为下一步输入的一部分。这意味着：</p>
+<ul>
+<li><strong>输出长度 = 自回归步数</strong>。生成 100 个 Token 需要 100 次模型前向传播</li>
+<li><strong>每次前向传播都处理全部序列</strong>——包括原始输入和所有已生成的 Token</li>
+<li><strong>后一步的计算依赖前一步的输出</strong>——无法并行</li>
+</ul>
+<p>这个”每次都要处理全部序列”的问题，正是 Prefill、Decode 和 KV Cache 要解决的核心矛盾。</p>
+</section>
+<section id="朴素实现的问题" class="level3" data-number="15.2.2">
+<h3 data-number="15.2.2" class="anchored" data-anchor-id="朴素实现的问题"><span class="header-section-number">15.2.2</span> 朴素实现的问题</h3>
+<p>不用任何优化，一次自回归生成的过程是这样的：</p>
+<pre class="text"><code>假设：输入 10 个 Token，输出 3 个 Token
+
+Step 1: 输入 10 Token → Transformer × 32 层 → 输出 1 Token  ← 计算最重的 1 步
+Step 2: 输入 11 Token → Transformer × 32 层 → 输出 1 Token  ← 更重了（多 1 个 Token）
+Step 3: 输入 12 Token → Transformer × 32 层 → 输出 1 Token  ← 越来越重
+
+问题：每步都在增长序列长度，每步都比上一步更慢。</code></pre>
+<p>但你仔细想想：Step 2 的输入和 Step 1 的输入只有一个 Token 不同——末尾多了一个新 Token。Step 2 的 Attention 计算中，前 10 个 Token 之间的注意力分数和 Step 1 中计算的完全一样。<strong>但朴素实现把这些全部重新算了一遍。</strong></p>
+<p>这就是浪费。KV Cache 就是用来消除这种浪费的。</p>
+<p>但在讲解 KV Cache 之前，我们需要先理解 Prefill 和 Decode 这两个阶段——它们有不同的计算特征、不同的瓶颈、不同的优化策略。</p>
+</section>
+</section>
+<section id="核心内容" class="level2" data-number="15.3">
+<h2 data-number="15.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">15.3</span> 核心内容</h2>
+<section id="prefill-阶段批量处理输入" class="level3" data-number="15.3.1">
+<h3 data-number="15.3.1" class="anchored" data-anchor-id="prefill-阶段批量处理输入"><span class="header-section-number">15.3.1</span> Prefill 阶段：批量处理输入</h3>
+<p><strong>Prefill 是第一个自回归步骤——模型一次性处理全部输入 Token。</strong></p>
+<pre class="text"><code>输入 Token 序列: [t1, t2, t3, ..., tn]  ← n 个输入 Token
+                         ↓
+            一次性通过所有 Transformer Block
+                         ↓
+        输出: 每个输入 Token 的隐藏状态 + 第一个输出 Token</code></pre>
+<section id="prefill-的计算特征" class="level4" data-number="15.3.1.1">
+<h4 data-number="15.3.1.1" class="anchored" data-anchor-id="prefill-的计算特征"><span class="header-section-number">15.3.1.1</span> Prefill 的计算特征</h4>
+<p>Prefill 的核心操作是<strong>矩阵-矩阵乘法（Matrix-Matrix Multiplication, GEMM）</strong>：</p>
+<pre class="text"><code>输入: [batch_size=1, seq_len=n, d_model=4096]
+权重: [d_model=4096, intermediate_dim=11008]
+
+计算: (1 × n × 4096) @ (4096 × 11008) → 1 × n × 11008
+
+这不是小矩阵乘法——这是批量处理 n 个 Token 的大型矩阵乘法。</code></pre>
+<p><strong>Prefill 是 compute-bound（计算受限）的</strong>。因为同时处理 n 个 Token，矩阵乘法的维度足够大，GPU 的计算单元可以被充分利用。GPU 利用率通常可以达到 60-80%。</p>
+<pre class="text"><code>Prefill 的计算量（粗略估计）：
+
+对于 LLaMA 7B（32 层，d_model=4096）：
+  每层 Attention:    4 × d_model² × seq_len      ← QKV 投影 + Output 投影
+  每层 FFN:          2 × d_model × ffn_dim × seq_len
+  总计算量 ≈ 32 × (4 × 4096² + 2 × 4096 × 11008) × seq_len
+           ≈ 32 × (67M + 90M) × seq_len
+           ≈ 5 TFLOPs per 1K input tokens
+
+A100 的 FP16 算力 ≈ 312 TFLOPS
+所以 Prefill 阶段的理论时间 ≈ 5 / 312 ≈ 16ms per 1K tokens</code></pre>
+<p>实际时间会更高（内存访问开销、kernel launch 开销、Attention 的 O(n²) 部分），但这个估算给你一个直觉：<strong>Prefill 的时间主要取决于输入 Token 数，且大致是线性到平方之间的增长</strong>（因为 Attention 的 O(n²) 部分在长序列中开始占主导）。</p>
+</section>
+<section id="输入长度对-prefill-的影响" class="level4" data-number="15.3.1.2">
+<h4 data-number="15.3.1.2" class="anchored" data-anchor-id="输入长度对-prefill-的影响"><span class="header-section-number">15.3.1.2</span> 输入长度对 Prefill 的影响</h4>
+<p>这是”输入越长，Prefill 越重”的具体含义：</p>
+<pre class="text"><code>输入 Token 数 | Prefill 计算量（相对） | 典型时间（LLaMA 7B, A100）
+   512       |     1×                 |  ~30ms
+  1024       |     2.3×               |  ~70ms      ← Attention O(n²) 开始显现
+  4096       |     ~12×               |  ~350ms     ← 非线性的增长
+  32768      |     ~130×              |  ~4s+       ← Attention 占主导</code></pre>
+<p>注意计算量不是精确的线性增长——Attention 部分随 n² 增长，FFN 部分随 n 线性增长。序列越长，Attention 占比越大。</p>
+<p><strong>对系统工程师的实际含义</strong>：</p>
+<ol type="1">
+<li><p><strong>长上下文输入的首次 Token 延迟很高</strong>。如果用户输入了 10K Token 的文档，Prefill 可能花费数秒——这就是 Time to First Token (TTFT) 的主要来源。</p></li>
+<li><p><strong>Pre-fill 和 pre-fill 的权衡</strong>：有些推理引擎允许”预填充”（pre-fill）阶段把长输入切分成块，逐步处理以降低首 Token 延迟——但这会引入额外的调度开销。</p></li>
+<li><p><strong>输入压缩直接降低 Prefill 成本</strong>。第 12 章讲的上下文压缩在这里有了底层意义：压缩后的短上下文不仅省 API 费用，更直接减少了 Prefill 的计算量和延迟。</p></li>
+</ol>
+</section>
+<section id="prefill-产生什么" class="level4" data-number="15.3.1.3">
+<h4 data-number="15.3.1.3" class="anchored" data-anchor-id="prefill-产生什么"><span class="header-section-number">15.3.1.3</span> Prefill 产生什么</h4>
+<p>Prefill 完成后，有两个重要的输出：</p>
+<ol type="1">
+<li><p><strong>第一个输出 Token</strong>：模型基于全部输入 Token，通过最后一步的 Logits + Sampling，产出了第一个生成 Token。这是自回归的第一步输出。</p></li>
+<li><p><strong>所有输入 Token 的 KV Cache</strong>：在 Prefill 过程中，每层 Transformer 每个 Attention Head 的 Key 和 Value 向量都已经被计算出来了。这些向量被缓存下来——这就是 KV Cache 的初始内容。</p></li>
+</ol>
+<p>这个时候，模型可以进入 Decode 阶段了。</p>
+</section>
+</section>
+<section id="decode-阶段逐-token-生成" class="level3" data-number="15.3.2">
+<h3 data-number="15.3.2" class="anchored" data-anchor-id="decode-阶段逐-token-生成"><span class="header-section-number">15.3.2</span> Decode 阶段：逐 Token 生成</h3>
+<p><strong>Decode 是后续所有自回归步骤——每次只处理一个 Token，逐 Token 生成输出。</strong></p>
+<pre class="text"><code>Step 2（第一个 Decode 步）:
+  输入: 上一个新生成的 Token（1 个）
+  缓存: Prefill 阶段已经算好的 K 和 V 向量（全部输入 Token）
+  输出: 下一个 Token
+  
+Step 3:
+  输入: Step 2 新生成的 Token（1 个）
+  缓存: Prefill KV Cache + Step 2 的 KV Cache
+  输出: 下一个 Token
+
+……
+直到生成 Stop Token</code></pre>
+<section id="decode-的计算特征" class="level4" data-number="15.3.2.1">
+<h4 data-number="15.3.2.1" class="anchored" data-anchor-id="decode-的计算特征"><span class="header-section-number">15.3.2.1</span> Decode 的计算特征</h4>
+<p>Decode 的核心操作是<strong>矩阵-向量乘法（Matrix-Vector Multiplication, GEMV）</strong>：</p>
+<pre class="text"><code>输入: [batch_size=1, seq_len=1, d_model=4096]  ← 只有一个 Token！
+权重: [d_model=4096, intermediate_dim=11008]
+
+计算: (1 × 1 × 4096) @ (4096 × 11008) → 1 × 1 × 11008
+
+这是一个很小的矩阵乘法——GPU 的计算单元大部分时间在等待数据加载。</code></pre>
+<p><strong>Decode 是 memory-bound（内存带宽受限）的。</strong> 每次 Decode 做的工作很少（就处理一个 Token），但仍然需要把模型的所有权重从显存加载到计算单元。权重加载的时间远远超过实际计算的时间。</p>
+<pre class="text"><code>Decode 的延迟模型：
+
+对于 LLaMA 7B（FP16）：
+  模型权重大小 = 14GB
+  A100 显存带宽 = 935 GB/s（理论）
+  H100 显存带宽 = 2000 GB/s（理论）
+
+每步 Decode 的最小时间 ≈ 模型权重大小 / 显存带宽
+  A100: 14GB / 935 GB/s ≈ 15ms per Token
+  H100: 14GB / 2000 GB/s ≈ 7ms per Token
+
+这就是 tokens/s 的理论上限：
+  A100: ~65 tokens/s
+  H100: ~140 tokens/s</code></pre>
+<p>这个估算和实际观测非常接近。看看主流模型的 tokens/s 数据：</p>
+<pre class="text"><code>模型       | GPU     | 实际 tokens/s | 理论上限
+LLaMA 7B  | A100    | ~50-60       | ~65
+LLaMA 13B | A100    | ~30-35       | ~35（模型权重 26GB）
+LLaMA 70B | A100    | ~8-10        | ~7（模型权重 140GB，需要多卡）</code></pre>
+<p>这不是巧合——<strong>Decode 就是被显存带宽锁死的。</strong> 模型越大，带宽瓶颈越严重。</p>
+</section>
+<section id="decode-这么慢为什么不用-prefill-的方式一次生成多个-token" class="level4" data-number="15.3.2.2">
+<h4 data-number="15.3.2.2" class="anchored" data-anchor-id="decode-这么慢为什么不用-prefill-的方式一次生成多个-token"><span class="header-section-number">15.3.2.2</span> Decode 这么慢，为什么不用 Prefill 的方式一次生成多个 Token？</h4>
+<p>很好的直觉。但不行——因为自回归的依赖关系：生成第 3 个 Token 需要第 2 个 Token 的隐藏状态作为输入，而第 2 个 Token 又需要第 1 个 Token。<strong>这是串行的，无法并行。</strong></p>
+<pre class="text"><code>想一次生成多个 Token？
+  Step 1: "The capital of France is" → "Paris . It is a beautiful"
+   ↑ 这不可能——IT 需要知道 "." 后面才能生成 "It"
+   ↑ 而 "." 需要 "Paris" 已经生成
+
+这就是自回归约束：输出必须逐 Token 生成。</code></pre>
+<p>但是——有近似方法（Speculative Decoding，推测解码）：用一个更小的草稿模型（draft model）先快速生成多个候选 Token，然后用大模型并行验证。第 15 章会提到这个技术。它不是改变了自回归的本质，而是用”猜测+验证”的方式减少了自回归的步数。</p>
+</section>
+<section id="decode-比-prefill-慢多少" class="level4" data-number="15.3.2.3">
+<h4 data-number="15.3.2.3" class="anchored" data-anchor-id="decode-比-prefill-慢多少"><span class="header-section-number">15.3.2.3</span> Decode 比 Prefill 慢多少</h4>
+<p>这是一个常见的误解——很多人以为 Decode 应该比 Prefill 快很多（因为只处理一个 Token）。实际上：</p>
+<pre class="text"><code>Prefill（处理 1K Token）： ~70ms  → 算得快，GPU 利用率高
+Decode（1 个 Token）：     ~15ms  → 算得少，但纯带宽瓶颈
+
+Decode 的每 Token 时间 ≈ Prefill 每 Token 时间的 200 倍
+（15ms vs 70ms/1024 ≈ 0.07ms）
+
+但 Decode 慢在"绝对值"——每步 15ms 是固定开销，无论模型多简单。</code></pre>
+<p>这意味着：<strong>输出 100 个 Token，Decode 占约 1.5 秒——占总推理时间的大头。</strong> 输入 Prefill 的 70ms 反而只是零头。</p>
+<p>这就是”输出越长，Decode 越久”的具体含义。</p>
+</section>
+</section>
+<section id="kv-cache为什么需要它" class="level3" data-number="15.3.3">
+<h3 data-number="15.3.3" class="anchored" data-anchor-id="kv-cache为什么需要它"><span class="header-section-number">15.3.3</span> KV Cache：为什么需要它</h3>
+<section id="没有-kv-cache-的自回归" class="level4" data-number="15.3.3.1">
+<h4 data-number="15.3.3.1" class="anchored" data-anchor-id="没有-kv-cache-的自回归"><span class="header-section-number">15.3.3.1</span> 没有 KV Cache 的自回归</h4>
+<p>想象一下不用 KV Cache：每次自回归步骤都重新计算整个序列的 Attention。</p>
+<pre class="text"><code>没有 KV Cache 的自回归（生成 3 个 Token，输入 10 Token）：
+
+Step 1: 输入 [t1..t10]         → Transformer → 输出第一个 Token
+        每 Token 计算 QKV：完全计算
+        注意：这一步有 10 个 Token
+
+Step 2: 输入 [t1..t10, t11]    → Transformer → 输出第二个 Token
+        每 Token 计算 QKV：完全重新计算
+        注意：这一步有 11 个 Token，但前 10 个的 K、V 和上一步一模一样！
+        但朴素实现不管这些——它全部重算。
+
+Step 3: 输入 [t1..t10, t11, t12] → Transformer → 输出第三个 Token
+        12 个 Token 的 K、V 全部重算
+
+总 Attention 计算量：
+  Step 1: 10 × 10 = 100 次注意力分数计算
+  Step 2: 11 × 11 = 121 次注意力分数计算
+  Step 3: 12 × 12 = 144 次注意力分数计算
+  总计：365 次</code></pre>
+<p>但真正必要的计算量呢？让我们分析 Decode 步的真实需求。</p>
+<p>在 Decode 的第 2 步（Step 2），当模型生成第二个 Token 时： - 新 Token <span class="math inline">\(t_{11}\)</span> 需要计算它对所有 Token（包括自己）的注意力 - 旧 Token <span class="math inline">\(t_1...t_{10}\)</span> 不需要重新计算注意力——它们的表示已经稳定了</p>
+<p>准确地说：<strong>在 Decode 步骤中，我们只需要为新 Token 计算 Q、K、V。旧 Token 的 K 和 V 在 Decode 前后是不变的。</strong></p>
+<pre class="text"><code>对比必要计算和朴素计算：
+
+Step 2（生成第 2 个 Token）:
+  必要: t11 的 QKV（3 个向量） + t11 对 t1..t11 的注意力分数
+  朴素: t1..t11 全部重算
+
+节省比例: 必要的计算约是朴素计算的 1/n（n = 当前序列长度）
+  对于 n=100: 节省 99%
+  对于 n=1000: 节省 99.9%</code></pre>
+<p>这就是 KV Cache 的核心动机：<strong>缓存旧 Token 的 K 和 V 向量，避免它们在 Decode 阶段的重复计算。</strong></p>
+</section>
+<section id="kv-cache-的工作原理" class="level4" data-number="15.3.3.2">
+<h4 data-number="15.3.3.2" class="anchored" data-anchor-id="kv-cache-的工作原理"><span class="header-section-number">15.3.3.2</span> KV Cache 的工作原理</h4>
+<p>KV Cache 缓存的是每个 Transformer 层、每个 Attention Head 的 Key 和 Value 向量：</p>
+<pre class="text"><code>KV Cache 的数据结构：
+
+对于 LLaMA 7B（32 层，32 个 Head，d_head=128）：
+  
+  每层缓存的形状：2 × [num_heads, seq_len, d_head]
+    - Key Cache:   [32, seq_len, 128]    ← 所有 Token 的 K 向量
+    - Value Cache: [32, seq_len, 128]    ← 所有 Token 的 V 向量
+
+  每层缓存大小 = 2 × 32 × seq_len × 128 × 2 bytes (FP16)
+                = 16,384 × seq_len bytes
+                = 16 KB per Token per layer
+
+  KV Cache 总大小 = 16 KB × seq_len × 32 layers
+                   = 512 KB × seq_len
+                   
+  对于 seq_len = 4096: 512 KB × 4096 = 2 GB
+  对于 seq_len = 32768: 512 KB × 32768 = 16 GB</code></pre>
+<p>注意：<strong>这不包括 Query 向量</strong>——因为每个 Decode 步骤中，新 Token 的 Q 向量只使用一次（计算完注意力分数后就丢弃了），不需要缓存。</p>
+</section>
+<section id="带-kv-cache-的自回归" class="level4" data-number="15.3.3.3">
+<h4 data-number="15.3.3.3" class="anchored" data-anchor-id="带-kv-cache-的自回归"><span class="header-section-number">15.3.3.3</span> 带 KV Cache 的自回归</h4>
+<pre class="text"><code>带 KV Cache 的自回归（生成 3 个 Token，输入 10 Token）：
+
+Prefill（Step 1）:
+  输入: [t1..t10], 一次性处理全部
+  计算: 全部 Token 的 QKV + 完整的 Attention 计算
+  缓存: 所有 Token 的 K、V 向量 → KV Cache
+
+Decode（Step 2）:
+  输入: t11（一个新 Token）
+  从缓存中获取: K_cache[t1..t10], V_cache[t1..t10]
+  计算: t11 的 QKV ← 只算 3 个向量！
+        Attention: Q_t11 @ K_cache → 分数 ← 矩阵向量乘法
+                   分数 @ V_cache → Attention 输出
+  更新缓存: K_cache = K_cache + K_t11
+            V_cache = V_cache + V_t11
+
+Decode（Step 3）:
+  输入: t12（一个新 Token）
+  从缓存中获取: K_cache[t1..t11], V_cache[t1..t11]
+  计算: t12 的 QKV
+        Attention: Q_t12 @ K_cache → 分数
+                   分数 @ V_cache → Attention 输出
+  更新缓存: K_cache = K_cache + K_t12
+            V_cache = V_cache + V_t12
+
+……</code></pre>
+<p>核心变化：<strong>每个 Decode 步骤的 Attention 计算量从 O(n²) 降到 O(n)</strong>——因为不再需要重新计算旧 Token 的 K、V，只需要计算新 Token 的 Q 与所有 K 的点积。</p>
+<pre class="text"><code>计算量对比（序列长度 n，Decode 一步）：
+
+没有 KV Cache:
+  Attention 计算量: n × n 次点积  ← O(n²)
+
+有 KV Cache:
+  Attention 计算量: 1 × n 次点积   ← O(n)
+  QKV 计算量:       3 次向量变换   ← O(1)
+
+总 Decode 步的计算量从 O(n²) 降到 O(n)。</code></pre>
+<p><strong>KV Cache 是让 LLM 推理可行的关键机制。没有它，Decode 每步的计算量会随序列长度平方增长——生成一个长回复就变不可能。</strong></p>
+</section>
+</section>
+<section id="kv-cache-与上下文长度" class="level3" data-number="15.3.4">
+<h3 data-number="15.3.4" class="anchored" data-anchor-id="kv-cache-与上下文长度"><span class="header-section-number">15.3.4</span> KV Cache 与上下文长度</h3>
+<p>现在到了第一个”核心直觉”的现实含义：<strong>上下文越长，KV Cache 越吃显存。</strong></p>
+<section id="kv-cache-的显存模型" class="level4" data-number="15.3.4.1">
+<h4 data-number="15.3.4.1" class="anchored" data-anchor-id="kv-cache-的显存模型"><span class="header-section-number">15.3.4.1</span> KV Cache 的显存模型</h4>
+<p>KV Cache 的显存占用由三个因素决定：</p>
+<pre class="text"><code>KV Cache Size = 2 × num_layers × num_heads × d_head × seq_len × precision_bytes
+
+= 2 × L × H × d_head × S × P
+
+因子说明：
+  2:               Key 和 Value 两份缓存
+  L:              Transformer 层数
+  H:              每层的 Head 数量
+  d_head:         每个 Head 的维度（通常 d_model / H）
+  S:              当前序列长度
+  P:              精度（FP16=2, INT8=1, FP32=4）</code></pre>
+<p>不同的模型，KV Cache 的显存消耗差异巨大：</p>
+<pre class="text"><code>模型       | 层数 | Heads | d_head | seq_len | 精度 | KV Cache 大小
+----------|------|-------|--------|---------|------|-------------
+LLaMA 7B  | 32   | 32    | 128    | 4096    | FP16 | 2 × 32 × 32 × 128 × 4096 × 2 = 2 GB
+LLaMA 7B  | 32   | 32    | 128    | 32768   | FP16 | 16 GB
+LLaMA 13B | 40   | 40    | 128    | 4096    | FP16 | 2 × 40 × 40 × 128 × 4096 × 2 = 3.2 GB
+LLaMA 13B | 40   | 40    | 128    | 32768   | FP16 | 25.6 GB
+LLaMA 70B | 80   | 64    | 128    | 4096    | FP16 | 2 × 80 × 64 × 128 × 4096 × 2 = 10.7 GB
+LLaMA 70B | 80   | 64    | 128    | 32768   | FP16 | 85.7 GB
+GPT-4(~)  | 120+ | 96+   | 128    | 32768   | FP16 | ~200+ GB</code></pre>
+<p>这组数字揭示了一个残酷的现实：<strong>长上下文推理中，KV Cache 是显存的第一大消费者。</strong></p>
+<pre class="text"><code>LLaMA 7B 的显存分布（seq_len=4096）:
+  模型权重（FP16）:    14 GB
+  KV Cache:           2 GB  ← 约 12% 的显存
+  Activation（临时）:  1-2 GB
+  总计:               ~18 GB  ← 勉强塞入 A100 80GB
+
+LLaMA 7B 的显存分布（seq_len=32768）:
+  模型权重（FP16）:    14 GB
+  KV Cache:           16 GB ← 超过模型权重！
+  Activation（临时）:  8-12 GB
+  总计:               ~42 GB</code></pre>
+<p>当上下文长度达到数万 Token，KV Cache 的显存消耗超过模型权重本身。这是为什么 128K 上下文窗口的模型需要极高显存的根本原因——不是模型变复杂了，是 KV Cache 变大了。</p>
+</section>
+<section id="多用户下的显存灾难" class="level4" data-number="15.3.4.2">
+<h4 data-number="15.3.4.2" class="anchored" data-anchor-id="多用户下的显存灾难"><span class="header-section-number">15.3.4.2</span> 多用户下的显存灾难</h4>
+<p>以上是<strong>单个用户、单次请求</strong>的数据。在生产环境中，一个推理引擎通常同时服务多个用户（通过 Continuous Batching，第 15 章）。KV Cache 显存占用成倍增长：</p>
+<pre class="text"><code>LLaMA 7B，seq_len=4096，N 个并发用户：
+
+N=1:   模型 14GB + KV Cache 2GB + 其他 2GB = 18GB ✓
+N=4:   模型 14GB + KV Cache 8GB + 其他 4GB = 26GB ✓
+N=16:  模型 14GB + KV Cache 32GB + 其他 8GB = 54GB ✓  ← 还能塞进单卡
+N=32:  模型 14GB + KV Cache 64GB + 其他 16GB = 94GB ✗ ← 超出 A100 80GB
+N=64:  模型 14GB + KV Cache 128GB + 其他 32GB = 174GB ✗ ← 需要多卡
+
+LLaMA 7B，seq_len=32768，N 个并发用户：
+
+N=1:   模型 14GB + KV Cache 16GB + 其他 8GB = 38GB ✓
+N=4:   模型 14GB + KV Cache 64GB + 其他 16GB = 94GB ✗ ← 超显存</code></pre>
+<p><strong>这就是为什么生产部署中，上下文长度和并发度必须二选一的原因。</strong> 你不能同时拥有长上下文和高并发——显存不允许。</p>
+</section>
+<section id="减少-kv-cache-显存占用的常见方法" class="level4" data-number="15.3.4.3">
+<h4 data-number="15.3.4.3" class="anchored" data-anchor-id="减少-kv-cache-显存占用的常见方法"><span class="header-section-number">15.3.4.3</span> 减少 KV Cache 显存占用的常见方法</h4>
+<p><strong>方法 1：KV Cache 量化（KV Cache Quantization）</strong></p>
+<p>把 KV Cache 从 FP16 降到 INT8 或 INT4：</p>
+<pre class="text"><code>FP16:  2GB per 4096 seq_len（LLaMA 7B）
+INT8:  1GB per 4096 seq_len ← 减半
+INT4:  0.5GB per 4096 seq_len ← 减到 1/4
+
+代价：部分精度损失，但经验上 KV Cache 量化对模型质量影响很小。</code></pre>
+<p><strong>方法 2：Multi-Query Attention (MQA) 和 Grouped-Query Attention (GQA)</strong></p>
+<p>这是模型架构层面的优化，不是在推理时做的。GQA 让多个 Query Head 共享同一组 Key-Value Head，直接减少 KV Cache 大小。</p>
+<pre class="text"><code>LLaMA 7B:  32 Q Head, 32 KV Head (MHA，标准的 Multi-Head Attention)
+LLaMA 70B: 64 Q Head, 8 KV Head  (GQA，Grouped-Query Attention)
+   ↓ KV Cache 变为原来的 8/64 = 1/8！
+
+这就是为什么新模型（LLaMA 2/3、Mistral、Gemma）都使用 GQA 或 MQA。
+不是为了让模型更好——是为了让推理的 KV Cache 更小。</code></pre>
+<pre class="text"><code>Attention 变体 | KV Cache 节省 | 代表模型
+----------------|---------------|---------
+MHA (标准)      | 1×            | GPT-3, LLaMA 1
+GQA             | 1/4 - 1/8×    | LLaMA 2/3, Mistral, Gemma
+MQA             | 1/H×          | PaLM, Falcon</code></pre>
+<p>设计你的系统时，如果你预计会有长上下文或高并发，优先选择使用 GQA/MQA 的模型——KV Cache 省下来的显存非常可观。</p>
+<p><strong>方法 3：KV Cache 的 Page 管理和内存复用</strong></p>
+<p>推理引擎（如 vLLM）把 KV Cache 按 Page 管理，类似操作系统虚拟内存——这样不同请求之间可以共享 KV Cache，或者在请求完成后回收内存。第 16 章详细展开。</p>
+<p><strong>方法 4：Context Compression（第 12 章）</strong></p>
+<p>压缩上下文直接减少 KV Cache 的序列长度。这不是”减少显存占用”的技术，而是”不让上下文涨到需要很多显存”的策略。</p>
+</section>
+</section>
+<section id="多轮对话中的-kv-cache" class="level3" data-number="15.3.5">
+<h3 data-number="15.3.5" class="anchored" data-anchor-id="多轮对话中的-kv-cache"><span class="header-section-number">15.3.5</span> 多轮对话中的 KV Cache</h3>
+<p>多轮对话给 KV Cache 带来了一个新问题：<strong>历史对话的 KV Cache 怎么处理？</strong></p>
+<section id="轮次间复用-kv-cache" class="level4" data-number="15.3.5.1">
+<h4 data-number="15.3.5.1" class="anchored" data-anchor-id="轮次间复用-kv-cache"><span class="header-section-number">15.3.5.1</span> 轮次间复用 KV Cache</h4>
+<p>在理想情况下，多轮对话可以跨轮次复用 KV Cache：</p>
+<pre class="text"><code>Round 1:
+  输入: "What is the capital of France?"
+  Prefill: 处理全部输入 Token
+  Decode: 生成 "Paris."
+  KV Cache: 包含 "What is the capital of France? Paris."
+
+Round 2:
+  输入: "What is its population?"
+  Prefill: 处理新的输入
+  KV Cache: 
+    - 理想: 复用 Round 1 的 Cache，追加新输入的 K、V
+    - 实际: 取决于推理引擎的实现</code></pre>
+<p>如果推理引擎支持<strong>前缀缓存（Prefix Caching）</strong>，Round 2 可以复用 Round 1 的 KV Cache 中”历史对话”的部分：</p>
+<pre class="text"><code>Round 1 结束时 KV Cache：
+  [系统指令][历史对话][What is the capital of France?][Paris.]
+
+Round 2 的新输入：
+  [系统指令][历史对话][What is the capital of France?][Paris.][What is its population?]
+
+如果系统支持 Prefix Caching:
+  - 前 4 个 Segment 的 KV Cache 复用
+  - 只需要 Prefill 新加的 [What is its population?]
+  - 大幅减少 Round 2 的 Prefill 时间</code></pre>
+</section>
+<section id="chat-template-与-kv-cache" class="level4" data-number="15.3.5.2">
+<h4 data-number="15.3.5.2" class="anchored" data-anchor-id="chat-template-与-kv-cache"><span class="header-section-number">15.3.5.2</span> Chat Template 与 KV Cache</h4>
+<p>在多轮对话中，每轮的输入是<strong>整个对话历史</strong>（包括系统指令、历史问答、当前问题）。没有 KV Cache 复用的情况下，每轮都要重新 Prefill 整个对话历史：</p>
+<pre class="text"><code>无前缀缓存的 Round 2:
+  输入（完整对话历史 + 新问题）+ Tokenize = 1500 Token
+  Prefill: 处理 1500 Token → ~100ms
+  Decode: 生成回答 → ~500ms（假设 30 Token）
+  总时间: ~600ms
+
+有前缀缓存的 Round 2:
+  输入（新问题）→ Tokenize = 50 Token
+  Prefill: 处理 50 Token → ~5ms（只处理新增的）
+  Decode: 生成回答 → ~500ms
+  总时间: ~505ms
+
+节省: ~100ms（Prefill 时间）</code></pre>
+<p>在多轮对话中，如果对话历史很长（累计数千 Token），前缀缓存的价值非常显著——<strong>它把 Prefill 时间从”处理整个历史”降到”只处理新增输入”。</strong></p>
+<p><strong>不是所有推理引擎都支持前缀缓存。</strong> 在使用推理引擎或 API 时，需要确认： - 是否支持 Prefix Caching / Prompt Caching - 如何配置缓存策略 - 缓存的过期和淘汰策略</p>
+</section>
+<section id="前缀缓存在收费中的体现" class="level4" data-number="15.3.5.3">
+<h4 data-number="15.3.5.3" class="anchored" data-anchor-id="前缀缓存在收费中的体现"><span class="header-section-number">15.3.5.3</span> 前缀缓存在收费中的体现</h4>
+<p>一些模型 API 提供商（如 Anthropic 的 Prompt Caching、Google Gemini 的 Context Caching）会对缓存的前缀收费更低：</p>
+<pre class="text"><code>Anthropic Prompt Caching（截至 2025）：
+  缓存命中时的 Token 价格约为未命中时的 1/10
+  缓存 TTL: 5 分钟内的相同前缀认为可命中
+
+Google Gemini Context Caching：
+  缓存 Token 的价格 ≈ 读取价格 × 0.5 + 存储价格 × 0.5
+  适合长上下文、多轮交互的场景</code></pre>
+<p>这些 API 层面的缓存策略，底层就是 KV Cache 的前缀复用——推理引擎在显存中维护了历史对话的 KV Cache，对相同前缀直接跳过 Prefill。</p>
+</section>
+</section>
+<section id="总结核心直觉" class="level3" data-number="15.3.6">
+<h3 data-number="15.3.6" class="anchored" data-anchor-id="总结核心直觉"><span class="header-section-number">15.3.6</span> 总结核心直觉</h3>
+<p>回到本章开头，三条核心直觉现在都有了解释：</p>
+<pre class="text"><code>输入越长，Prefill 越重
+  → Prefill 的 Attention 计算量随输入长度平方增长
+  → 长上下文场景下，TTFT（Time to First Token）显著增加
+  → 输入压缩、前缀缓存是主要优化方向
+
+输出越长，Decode 越久
+  → Decode 每步需要 1 次模型前向传播（memory-bound）
+  → 输出 1000 Token ≈ Decode 延迟 × 1000
+  → 推测解码（Speculative Decoding）是减少步数的方向
+
+上下文越长，KV Cache 越吃显存
+  → KV Cache 大小 = 2 × L × H × d_head × S × P
+  → 长上下文场景，KV Cache 超过模型权重
+  → GQA/MQA、KV Cache 量化是主要优化方向</code></pre>
+<p>这三者不是孤立的——它们相互作用，决定了 LLM 推理系统的整体性能特征。</p>
+</section>
+</section>
+<section id="例子从输入到完成的完整时间" class="level2" data-number="15.4">
+<h2 data-number="15.4" class="anchored" data-anchor-id="例子从输入到完成的完整时间"><span class="header-section-number">15.4</span> 例子：从输入到完成的完整时间</h2>
+<p>让我们用一个具体的例子来整合全部概念。</p>
+<section id="场景" class="level3" data-number="15.4.1">
+<h3 data-number="15.4.1" class="anchored" data-anchor-id="场景"><span class="header-section-number">15.4.1</span> 场景</h3>
+<ul>
+<li>模型：LLaMA 7B（FP16，A100 80GB）</li>
+<li>输入：一份 2000 Token 的文档 + 100 Token 的指令 = 2100 Token 输入</li>
+<li>输出：模型生成 500 Token 的回答</li>
+<li>并发：1 个用户</li>
+</ul>
+</section>
+<section id="prefill-阶段" class="level3" data-number="15.4.2">
+<h3 data-number="15.4.2" class="anchored" data-anchor-id="prefill-阶段"><span class="header-section-number">15.4.2</span> Prefill 阶段</h3>
+<pre class="text"><code>输入 Token 数: 2100
+
+计算量:
+  Attention: 32 层 × 每层 2100² × 128 × 4 ≈ 72 TFLOPs
+  FFN:      32 层 × 每层 2100 × 4096 × 11008 × 2 ≈ 6 TFLOPs
+  （近似估计，实际受多种因素影响）
+
+A100 FP16 算力: 312 TFLOPS
+理论 Prefill 时间: ~78 TFLOPs / 312 TFLOPS ≈ 250ms
+实际 Prefill 时间: ~300-500ms（kernel 开销、内存访问等）
+
+TTFT（Time to First Token）: ~300-500ms</code></pre>
+</section>
+<section id="decode-阶段" class="level3" data-number="15.4.3">
+<h3 data-number="15.4.3" class="anchored" data-anchor-id="decode-阶段"><span class="header-section-number">15.4.3</span> Decode 阶段</h3>
+<pre class="text"><code>输出 Token 数: 500
+
+每步 Decode 时间: ~15ms（memory-bound，模型 14GB / 935GB/s）
+总 Decode 时间: 500 × 15ms = 7.5s
+
+Tokens/s: ~66 tokens/s</code></pre>
+</section>
+<section id="总时间" class="level3" data-number="15.4.4">
+<h3 data-number="15.4.4" class="anchored" data-anchor-id="总时间"><span class="header-section-number">15.4.4</span> 总时间</h3>
+<pre class="text"><code>总 LLM 时间 = Prefill + Decode
+            = ~400ms + 7500ms
+            = ~7.9s
+
+所占比例:
+  Prefill: ~5%（400ms）
+  Decode: ~95%（7500ms）
+
+这就是为什么在实际应用中，绝大部分推理时间是 Decode。
+Prefill 虽然计算量大，但只执行一次。Decode 虽然每步计算量小，但要执行很多步。</code></pre>
+</section>
+<section id="如果改变一个参数" class="level3" data-number="15.4.5">
+<h3 data-number="15.4.5" class="anchored" data-anchor-id="如果改变一个参数"><span class="header-section-number">15.4.5</span> 如果改变一个参数</h3>
+<pre class="text"><code>输入变长（2100 → 21000 Token）:
+  Prefill: ~400ms → ~8s（Attention O(n²) 显现）
+  Decode: 7.5s（不变，输出还是 500 Token）
+  总时间: ~15.5s
+  TTFT: 8s ← 用户体验极差！
+  
+输出变长（500 → 5000 Token）:
+  Prefill: ~400ms（不变，输入还是 2100 Token）
+  Decode: 7.5s → 75s ← 一分多钟！
+  总时间: ~75s
+  Tokens/s: 66 tokens/s（不变）
+  但用户要等 75 秒才能看到完整回复
+
+并发变高（1 → 4）:
+  Prefill: 4 × 400ms = 1.6s（如果按顺序处理）
+  Decode: 4 个请求共享 GPU 带宽
+    - 单请求 Tokens/s: ~16 tokens/s（带宽被平分）
+    - 所有请求完成时间: ~31s（四个请求各 500 Token）
+  总吞吐: 31s 产出 2000 Token = ~64 tokens/s（总系统吞吐不变）
+  但每个用户都变慢了（第 15 章详细讨论）</code></pre>
+<p>这些数字给你一个具体的参考框架：任何影响 Prefill 输入长度、Decode 输出长度、并发数量的决策，都会在推理时间上体现。</p>
+</section>
+<section id="极端案例128k-上下文" class="level3" data-number="15.4.6">
+<h3 data-number="15.4.6" class="anchored" data-anchor-id="极端案例128k-上下文"><span class="header-section-number">15.4.6</span> 极端案例：128K 上下文</h3>
+<p>如果用 LLaMA 7B 处理 128K 上下文：</p>
+<pre class="text"><code>KV Cache 大小 = 2 × 32 × 32 × 128 × 128K × 2 = 64 GB
+模型权重 = 14 GB
+总显存需求 = 64 + 14 + Activation = 80+ GB ← A100 80GB 勉强塞下！
+
+Prefill 时间:
+  Attention O(n²): 128K² × 128 × 4 × 32 ≈ 海量计算
+  在 A100 上预计需要数分钟
+
+Decode:
+  每步 15ms（不变，memory-bound 的瓶颈是模型大小，不是序列长度）
+  但每步的 Attention 部分 O(n) 随序列长度增长：
+    Q @ K_cache: [1 × 128K] 的点积，比短序列时慢
+  实际每步 Decode 会增加约 20-30%
+
+这就是为什么 128K 上下文的模型仍然存在——但你需要做好心理准备：
+  1. 第一个 Token 可能需要等几分钟
+  2. KV Cache 吃掉大半显存
+  3. 带长上下文的 Decode 速度也会下降</code></pre>
+<p>这解释了为什么当前最先进的长上下文系统（如 Gemini 1.5 Pro 的 2M 上下文）背后有复杂的优化策略——绝非简单地把模型显存扩大就能实现。</p>
+</section>
+</section>
+<section id="小结" class="level2" data-number="15.5">
+<h2 data-number="15.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">15.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>LLM 推理不是一次推理，而是 N 次自回归推理。</strong> 这个本质决定了 Prefill 和 Decode 的二分法。Prefill 是第一次全量处理，Decode 是后续逐 Token 生成。</p></li>
+<li><p><strong>Prefill 是 compute-bound（计算受限）的。</strong> 它一次处理全部输入 Token，GPU 利用率高，计算量大，但只执行一次。输入长度决定了它的耗时。</p></li>
+<li><p><strong>Decode 是 memory-bound（内存带宽受限）的。</strong> 它每次只处理一个 Token，但必须加载全部模型权重。模型大小除以显存带宽决定了每步的最小时间。输出长度决定了它的总耗时。</p></li>
+<li><p><strong>KV Cache 避免了 Attention 的重复计算。</strong> 它缓存每层每个 Head 的 K 和 V 向量，把 Decode 每步的 Attention 计算量从 O(n²) 降到 O(n)。没有 KV Cache，长上下文推理不可行。</p></li>
+<li><p><strong>KV Cache 是显存的第一大消费者。</strong> 特别是在长上下文和高并发场景下。KV Cache 大小 = 2 × L × H × d_head × S × P。选择 GQA/MQA 架构的模型、量化 KV Cache、使用前缀缓存，是降低显存压力的主要方法。</p></li>
+<li><p><strong>多轮对话中，前缀缓存（Prefix Caching）可以复用历史 KV Cache。</strong> 它把 Prefill 的计算量从”处理全部历史”降到”只处理新增输入”——在长历史对话中效果显著。</p></li>
+</ol>
+<section id="本章与第-15-章的连接" class="level3" data-number="15.5.1">
+<h3 data-number="15.5.1" class="anchored" data-anchor-id="本章与第-15-章的连接"><span class="header-section-number">15.5.1</span> 本章与第 15 章的连接</h3>
+<p>本章揭示了单次推理的”好”与”贵”： - 好：Prefill 效率高、KV Cache 让 Decode 可行 - 贵：KV Cache 吃显存、Decode 是串行的带宽瓶颈</p>
+<p>第 15 章把这些特性放到<strong>多用户的生产环境</strong>中： - 如果每个用户的 KV Cache 都要占 2-16GB 显存，怎么同时服务 100 个用户？ - 如果 Decode 是带宽瓶颈，怎么在多个请求之间有效分配 GPU 带宽？ - 如果 Prefill 和 Decode 的计算特征不同，怎么避免其中一个拖慢另一个？</p>
+<p>答案在 <strong>Batching（批处理）</strong>——特别是 <strong>Continuous Batching</strong>——它是推理引擎的核心调度策略。</p>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="15.6">
+<h2 data-number="15.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">15.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 估算你的应用的推理时间</strong></p>
+<pre class="text"><code>选择你的模型和部署硬件，计算：
+- 模型的 FP16 权重大小 = param_count × 2 bytes
+- Decode 的理论延迟上限 = 模型大小 / 显存带宽
+- 典型输入长度的 Prefill 时间估计
+- 典型输出长度的 Decode 总时间
+
+用这个公式快速估算任何配置下的理论下限。</code></pre>
+<p><strong>2. 计算你的 KV Cache 显存占用</strong></p>
+<pre class="text"><code>选择你的模型，查找以下参数：
+- num_layers
+- num_heads（或 num_kv_heads，如果是 GQA）
+- d_head（或计算 d_model / num_heads）
+
+公式: KV Cache = 2 × L × (num_kv_heads) × d_head × seq_len × precision
+
+计算不同场景：
+- 单次请求，seq_len = 4096
+- 单次请求，seq_len = 32768
+- 4 个并发，seq_len = 4096
+- 16 个并发，seq_len = 4096</code></pre>
+<p><strong>3. 判断应用性能问题的根因</strong></p>
+<pre class="text"><code>症状 1：用户第一次回复很慢（TTFT 高）
+  → 可能原因：输入太长 → Prefill 慢
+  → 可能方案：上下文压缩、前缀缓存、分块 Prefill
+
+症状 2：回复生成慢（tokens/s 低）
+  → 可能原因：模型太大 → Decode 带宽瓶颈
+  → 可能方案：更小的模型、量化（第 17 章）、推测解码
+
+症状 3：多轮对话越来越慢
+  → 可能原因：对话历史累积 → KV Cache 膨胀 + Prefill 变重
+  → 可能方案：上下文压缩（第 12 章）、前缀缓存、滑动窗口
+
+症状 4：高并发下频繁 OOM
+  → 可能原因：KV Cache 显存不足
+  → 可能方案：降低上下文长度、选择 GQA 模型、KV Cache 量化</code></pre>
+<p><strong>4. 评估你的推理引擎的 KV Cache 策略</strong></p>
+<pre class="text"><code>你的推理引擎支持以下哪些能力？
+- Prefix Caching（跨请求复用 KV Cache）：有/无
+- KV Cache 量化（FP16/INT8/FP4）：精度选项
+- Paged KV Cache（按页管理，减少碎片）：有/无
+- 滑动窗口（限制历史长度）：窗口大小
+- 共享前缀/系统指令优化：有/无
+
+如果使用的 API 服务：
+- 是否支持 Prompt Caching？
+- 缓存的 TTL 是多少？
+- 缓存的定价策略如何？</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-13-inference-lifecycle.html" class="pagination-link" aria-label="Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-15-batching-latency-throughput-cost.html" class="pagination-link" aria-label="Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）">
+        <span class="nav-page-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

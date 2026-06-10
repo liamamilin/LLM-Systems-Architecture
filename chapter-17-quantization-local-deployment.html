@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.36">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>18&nbsp; Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment） – LLM-Systems-Architecture</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./chapter-18-model-routing.html" rel="next">
+<link href="./chapter-16-inference-engine.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-845c23b38eaddc0f92fda52bfe77a8c8.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-5ccb035bea26c1e21f80f44cf7c27909.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-17-quantization-local-deployment.html"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">LLM-Systems-Architecture</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">LLM Systems Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I：LLM System Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-01-llm-system-not-chatbot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 1：LLM System 不是 Chatbot（LLM System Is Not a Chatbot）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-02-layered-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 2：LLM 系统的分层架构（Layered Architecture of LLM Systems）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-03-request-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 3：一次 LLM 请求的完整生命周期（The Complete Lifecycle of an LLM Request）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II：Task, Workflow and Agent Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-04-task-modeling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 4：Task Modeling——从用户需求到系统任务（Task Modeling: From User Requests to Executable Tasks）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-05-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 5：Workflow——比 Agent 更基础的系统单元（Workflow: The More Fundamental Building Block）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-06-agent-basics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 6：Agent 的基本结构（The Basic Structure of an Agent）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-07-agent-runtime.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 7：Agent Runtime——Agent 如何运行（Agent Runtime: How Agents Execute）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-08-tool-calling.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 8：工具调用与工具协议（Tool Calling and Tool Protocols）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III：Context Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-09-prompt-vs-context.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 9：Prompt 不是 Prompt，而是 Context（Prompt Is Not Just a Prompt — It’s Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-10-context-architecture.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 10：Context Architecture——上下文如何组织（Context Architecture: How to Structure Context）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-11-rag.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Chapter 11：RAG——动态构造上下文（RAG: Dynamic Context Construction）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-12-context-compression.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Chapter 12：Context Compression——长期任务的上下文管理（Context Compression: Managing Context for Long-Running Tasks）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV：Model Service and Inference Architecture</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-13-inference-lifecycle.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Chapter 13：LLM 推理全过程（The Complete Inference Process of an LLM）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-14-prefill-decode-kvcache.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Chapter 14：Prefill、Decode 与 KV Cache（Prefill, Decode, and KV Cache）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-15-batching-latency-throughput-cost.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Chapter 15：Batching、延迟、吞吐与成本（Batching, Latency, Throughput, and Cost）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-16-inference-engine.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-17-quantization-local-deployment.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V：Production LLM System Engineering</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-18-model-routing.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-19-evaluation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Chapter 19：如何判断系统好不好（Evaluation: How to Know If Your System Is Improving）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-20-observability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">Chapter 20：如何知道系统错在哪里（Observability: How to Debug an LLM System）</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapter-21-reliability-safety-checklist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Chapter 21：可靠性、安全与生产级检查清单（Reliability, Safety, and Production Checklist）</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./summary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">23</span>&nbsp; <span class="chapter-title">Summary</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#本章问题" id="toc-本章问题" class="nav-link active" data-scroll-target="#本章问题"><span class="header-section-number">18.1</span> 本章问题</a></li>
+  <li><a href="#背景模型为什么可以变小" id="toc-背景模型为什么可以变小" class="nav-link" data-scroll-target="#背景模型为什么可以变小"><span class="header-section-number">18.2</span> 背景：模型为什么可以变小</a>
+  <ul class="collapse">
+  <li><a href="#从浮点数精度说起" id="toc-从浮点数精度说起" class="nav-link" data-scroll-target="#从浮点数精度说起"><span class="header-section-number">18.2.1</span> 从浮点数精度说起</a></li>
+  <li><a href="#量化节省了什么" id="toc-量化节省了什么" class="nav-link" data-scroll-target="#量化节省了什么"><span class="header-section-number">18.2.2</span> 量化节省了什么</a></li>
+  <li><a href="#量化增加了什么" id="toc-量化增加了什么" class="nav-link" data-scroll-target="#量化增加了什么"><span class="header-section-number">18.2.3</span> 量化增加了什么</a></li>
+  </ul></li>
+  <li><a href="#核心内容" id="toc-核心内容" class="nav-link" data-scroll-target="#核心内容"><span class="header-section-number">18.3</span> 核心内容</a>
+  <ul class="collapse">
+  <li><a href="#精度格式全景fp32-fp16-bf16-int8-int4" id="toc-精度格式全景fp32-fp16-bf16-int8-int4" class="nav-link" data-scroll-target="#精度格式全景fp32-fp16-bf16-int8-int4"><span class="header-section-number">18.3.1</span> 精度格式全景：FP32 / FP16 / BF16 / INT8 / INT4</a></li>
+  <li><a href="#量化方法gptq-awq-gguf" id="toc-量化方法gptq-awq-gguf" class="nav-link" data-scroll-target="#量化方法gptq-awq-gguf"><span class="header-section-number">18.3.2</span> 量化方法：GPTQ / AWQ / GGUF</a></li>
+  <li><a href="#本地部署-vs-云端部署" id="toc-本地部署-vs-云端部署" class="nav-link" data-scroll-target="#本地部署-vs-云端部署"><span class="header-section-number">18.3.3</span> 本地部署 vs 云端部署</a></li>
+  <li><a href="#本地模型的能力边界" id="toc-本地模型的能力边界" class="nav-link" data-scroll-target="#本地模型的能力边界"><span class="header-section-number">18.3.4</span> 本地模型的能力边界</a></li>
+  </ul></li>
+  <li><a href="#案例为-ai-代码审查选择本地模型方案" id="toc-案例为-ai-代码审查选择本地模型方案" class="nav-link" data-scroll-target="#案例为-ai-代码审查选择本地模型方案"><span class="header-section-number">18.4</span> 案例：为 AI 代码审查选择本地模型方案</a>
+  <ul class="collapse">
+  <li><a href="#场景背景" id="toc-场景背景" class="nav-link" data-scroll-target="#场景背景"><span class="header-section-number">18.4.1</span> 场景背景</a></li>
+  <li><a href="#第一步任务分析" id="toc-第一步任务分析" class="nav-link" data-scroll-target="#第一步任务分析"><span class="header-section-number">18.4.2</span> 第一步：任务分析</a></li>
+  <li><a href="#第二步精度和模型选择" id="toc-第二步精度和模型选择" class="nav-link" data-scroll-target="#第二步精度和模型选择"><span class="header-section-number">18.4.3</span> 第二步：精度和模型选择</a></li>
+  <li><a href="#第三步质量验证" id="toc-第三步质量验证" class="nav-link" data-scroll-target="#第三步质量验证"><span class="header-section-number">18.4.4</span> 第三步：质量验证</a></li>
+  <li><a href="#第四步运行时监控" id="toc-第四步运行时监控" class="nav-link" data-scroll-target="#第四步运行时监控"><span class="header-section-number">18.4.5</span> 第四步：运行时监控</a></li>
+  </ul></li>
+  <li><a href="#小结" id="toc-小结" class="nav-link" data-scroll-target="#小结"><span class="header-section-number">18.5</span> 小结</a>
+  <ul class="collapse">
+  <li><a href="#连接-part-v生产级-llm-系统工程" id="toc-连接-part-v生产级-llm-系统工程" class="nav-link" data-scroll-target="#连接-part-v生产级-llm-系统工程"><span class="header-section-number">18.5.1</span> 连接 Part V：生产级 LLM 系统工程</a></li>
+  </ul></li>
+  <li><a href="#从业者输出" id="toc-从业者输出" class="nav-link" data-scroll-target="#从业者输出"><span class="header-section-number">18.6</span> 从业者输出</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./chapter-13-inference-lifecycle.html">Part IV：Model Service and Inference Architecture</a></li><li class="breadcrumb-item"><a href="./chapter-17-quantization-local-deployment.html"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Chapter 17：量化与本地模型部署（Quantization and Local Model Deployment）</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="本章问题" class="level2" data-number="18.1">
+<h2 data-number="18.1" class="anchored" data-anchor-id="本章问题"><span class="header-section-number">18.1</span> 本章问题</h2>
+<p>本书至此，Part IV 已经建立了一条完整的推理系统认知链：</p>
+<ul>
+<li>第 13 章：模型推理的全过程——Token 怎么做成向量，向量怎么过 Transformer，Logits 怎么采样出 Token。</li>
+<li>第 14 章：推理的性能瓶颈——Prefill 吃计算、Decode 吃带宽、KV Cache 吃显存。</li>
+<li>第 15 章：多用户的系统权衡——Latency、Throughput、Cost、GPU 利用率，四个维度相互牵制。</li>
+<li>第 16 章：推理引擎解决什么问题——Model Loading、Request Scheduling、Memory Management、Continuous Batching，这些机制把裸模型变成可服务的系统。</li>
+</ul>
+<p>这些章节都在同一个假设下展开：<strong>你跑的是一个大模型——70B、130B，甚至更大的模型。</strong> 推理引擎用各种技术让它跑得快一点、贵得少一点。但你没有消除一个根本矛盾：</p>
+<pre class="text"><code>大模型能力更强，但成本更高、速度更慢、部署更困难
+小模型能力有限，但成本更低、速度更快、部署更简单</code></pre>
+<p>这个问题在 Part IV 最后一章浮出水面：<strong>有没有办法让模型变小，但能力不降太多？</strong></p>
+<p>本章回答三个递进的问题：</p>
+<ol type="1">
+<li><strong>为什么模型可以变小？</strong>——答案在量化（Quantization）。模型权重用 FP32（32 位浮点数）存储是历史惯例，不是硬性需求。FP16、INT8、INT4 都能存储权重，代价是精度——问题是：精度损失多少，能力损失多少？</li>
+<li><strong>变小之后损失了什么？</strong>——量化不是免费的。不同的量化方法（GPTQ、AWQ、GGUF）在不同的精度下有不同的质量-速度-显存取舍。本章给出每个精度的具体数字和适用场景。</li>
+<li><strong>变小之后能做什么？</strong>——量化让本地部署成为可能。7B 模型量化到 INT4 只需要 4GB 显存，可以在 MacBook、消费级 GPU、甚至树莓派上运行。但本地模型能做什么、不能做什么，需要清醒的认知。</li>
+</ol>
+<p>这是一个<strong>系统工程问题，不是模型科学问题。</strong> 选择的不是哪个精度”最好”，而是<strong>基于任务需求做精度-成本-速度-隐私-维护的多维取舍。</strong></p>
+</section>
+<section id="背景模型为什么可以变小" class="level2" data-number="18.2">
+<h2 data-number="18.2" class="anchored" data-anchor-id="背景模型为什么可以变小"><span class="header-section-number">18.2</span> 背景：模型为什么可以变小</h2>
+<section id="从浮点数精度说起" class="level3" data-number="18.2.1">
+<h3 data-number="18.2.1" class="anchored" data-anchor-id="从浮点数精度说起"><span class="header-section-number">18.2.1</span> 从浮点数精度说起</h3>
+<p>神经网络的权重是浮点数。浮点数的精度决定了它能表示的数字范围和精度。FP32（32-bit Floating Point）用 4 字节表示一个数——1 位符号位、8 位指数位、23 位尾数位。这个精度远超模型权重实际需要的精度。</p>
+<p><strong>核心直觉：模型权重的”精确值”不是关键，“值的分布”才是关键。</strong></p>
+<pre class="text"><code>FP32 权重示例：
+  第 1 层第 42 个权重：0.23456782
+  第 1 层第 43 个权重：-0.12345678
+
+INT8 量化后的同一权重：
+  第 1 层第 42 个权重：0  （四舍五入到 0.23）
+  第 1 层第 43 个权重：-0 （四舍五入到 -0.12）
+
+但模型第 2 层的计算仍然正确——因为这些权重的"相对关系"被保留了。
+模型的推理能力不依赖权重的小数点后第 7 位，而依赖权重的整体分布。</code></pre>
+<p>这就是量化的理论基础：<strong>模型对权重精度的容忍度远高于浮点数格式提供的精度。</strong> 只要权重的分布和相对大小被保留，模型就能正常工作。</p>
+</section>
+<section id="量化节省了什么" class="level3" data-number="18.2.2">
+<h3 data-number="18.2.2" class="anchored" data-anchor-id="量化节省了什么"><span class="header-section-number">18.2.2</span> 量化节省了什么</h3>
+<p>量化节省的不是计算——<strong>量化节省的是内存带宽。</strong></p>
+<p>LLM 推理是”内存带宽受限”的（memory-bound），不是”计算受限”的（compute-bound）。第 14 章已经说明：Decode 阶段的每个 Token 只需要一次矩阵向量乘法，但需要把整个模型的权重从显存加载到计算单元。权重的体积直接决定了加载时间。</p>
+<pre class="text"><code>一次 Decode 的延迟公式（近似）：
+
+延迟 ≈ 模型权重体积 / 显存带宽
+
+FP32 (4 bytes/param):  7B × 4 = 28GB → 28GB / 935GB/s ≈ 30ms
+FP16 (2 bytes/param):  7B × 2 = 14GB → 14GB / 935GB/s ≈ 15ms
+INT8 (1 byte/param):   7B × 1 = 7GB  → 7GB  / 935GB/s ≈ 7.5ms
+INT4 (0.5 byte/param): 7B × 0.5 = 3.5GB → 3.5GB / 935GB/s ≈ 3.7ms
+
+（假设 A100 显存带宽 935GB/s，纯加载时间，不包括计算）</code></pre>
+<p>量化直接把模型权重减半再减半，推理延迟也随之线性下降。这是量化最直接的收益。</p>
+</section>
+<section id="量化增加了什么" class="level3" data-number="18.2.3">
+<h3 data-number="18.2.3" class="anchored" data-anchor-id="量化增加了什么"><span class="header-section-number">18.2.3</span> 量化增加了什么</h3>
+<p>量化不是免费的。代价有两层：</p>
+<p><strong>第一层：质量损失。</strong> 精度降低意味着信息丢失。丢失的信息在某些任务上有影响（复杂推理、数学、代码生成），在某些任务上几乎没有影响（分类、实体提取、简单对话）。量化的艺术在于找到”质量损失可接受”的精度下限。</p>
+<p><strong>第二层：部署复杂度。</strong> 量化后的模型不能直接用原生框架加载。需要量化工具（GPTQ、AWQ）、量化格式（GGUF、GPTQ、AWQ 格式）、量化感知的推理引擎（llama.cpp、ExLlama、AutoGPTQ）。多了一层工具链和运维负担。</p>
+</section>
+</section>
+<section id="核心内容" class="level2" data-number="18.3">
+<h2 data-number="18.3" class="anchored" data-anchor-id="核心内容"><span class="header-section-number">18.3</span> 核心内容</h2>
+<section id="精度格式全景fp32-fp16-bf16-int8-int4" class="level3" data-number="18.3.1">
+<h3 data-number="18.3.1" class="anchored" data-anchor-id="精度格式全景fp32-fp16-bf16-int8-int4"><span class="header-section-number">18.3.1</span> 精度格式全景：FP32 / FP16 / BF16 / INT8 / INT4</h3>
+<p><strong>FP32（32-bit Floating Point）</strong></p>
+<pre class="text"><code>比特分配：1 位符号 + 8 位指数 + 23 位尾数
+每参数占用：4 bytes
+7B 模型体积：~28GB
+13B 模型体积：~52GB
+70B 模型体积：~280GB</code></pre>
+<p>FP32 是模型训练的默认精度，也是推理的”黄金标准”。没有推理引擎会在生产中用 FP32 做推理——太浪费。FP32 的意义在于作为精度比较的基线。</p>
+<p>在实践中，<strong>几乎没有任何场景需要用 FP32 做推理。</strong> FP16 或 BF16 在质量上没有可测量的差异。如果有人告诉你”我这个模型必须用 FP32”，大概率是他的代码不支持 FP16 或者量化工具没配置好。</p>
+<p><strong>FP16（16-bit Floating Point，又称半精度）</strong></p>
+<pre class="text"><code>比特分配：1 位符号 + 5 位指数 + 10 位尾数
+每参数占用：2 bytes
+7B 模型体积：~14GB
+13B 模型体积：~26GB
+70B 模型体积：~140GB
+质量损失：&lt;1%（几乎不可感知）
+速度提升：1.5x-2x（GPU 的 Tensor Core 对 FP16 有专门优化）</code></pre>
+<p>FP16 是当前生产推理的主流精度。NVIDIA GPU 从 Volta 架构（2017）开始就有 FP16 Tensor Core，支持 FP16 的矩阵乘法的硬件加速。在 A100/H100 上，FP16 的计算吞吐是 FP32 的 2 倍。</p>
+<p>质量方面，FP16 对推理任务几乎没有影响。少数边界情况（非常小的权重值、梯度消失边缘的层）可能受到影响，但在数百次实验中的差异可以忽略。</p>
+<p><strong>BF16（Brain Floating Point 16）</strong></p>
+<pre class="text"><code>比特分配：1 位符号 + 8 位指数 + 7 位尾数
+每参数占用：2 bytes
+7B 模型体积：~14GB
+质量损失：&lt;1%（和 FP16 相当，但动态范围更大）
+速度：视硬件而定（A100/H100 支持 BF16 Tensor Core）</code></pre>
+<p>BF16 和 FP16 的区别在于指数位和尾数位的分配：</p>
+<pre class="text"><code>FP16: 5 位指数（范围 ±65504），10 位尾数（高精度，小范围）
+BF16: 8 位指数（范围 ±3.4×10³⁸），7 位尾数（低精度，大范围）</code></pre>
+<p>BF16 保留了 FP32 的动态范围（指数位一样多），但牺牲了尾数精度。这意味着 BF16 能表示的数值范围和 FP32 一样大——这对训练特别重要（避免梯度下溢/上溢），对推理来说优势不那么明显。</p>
+<p><strong>实践中推理用 FP16 还是 BF16？看硬件支持。</strong> A100/H100 两者都支持。V100 只支持 FP16。如果硬件支持，BF16 的推理质量和 FP16 相当。</p>
+<p><strong>INT8（8-bit Integer Quantization）</strong></p>
+<pre class="text"><code>每参数占用：1 byte
+7B 模型体积：~7GB
+13B 模型体积：~13GB
+70B 模型体积：~70GB
+质量损失：1-3%（视任务和量化方法而定）
+速度提升：2x-3x vs FP16（INT8 Tensor Core 加速）</code></pre>
+<p>INT8 把浮点权重映射到 [-128, 127] 的整数范围。从 FP16 到 INT8，体积减半（2 bytes → 1 byte），质量损失通常在可接受范围内。</p>
+<p>INT8 的质量损失取决于两个因素：</p>
+<pre class="text"><code>量化粒度（影响质量的关键因素）：
+  逐张量量化（Per-Tensor）：整个张量用一个缩放因子
+    → 质量损失：3-5%
+    → 实现最简单
+  逐通道量化（Per-Channel）：每个输出通道一个缩放因子
+    → 质量损失：1-2%
+    → 实现稍复杂
+  逐组量化（Per-Group）：每 32/64/128 个权重一组
+    → 质量损失：&lt;1%
+    → 实现最复杂，但质量最好</code></pre>
+<p>LLM 的 INT8 量化通常使用逐通道或逐组量化。逐张量化对 LLM 的质量损失过大（激活值在不同通道间的差异太大，一个全局缩放因子无法覆盖）。</p>
+<p><strong>INT4（4-bit Integer Quantization）</strong></p>
+<pre class="text"><code>每参数占用：0.5 byte
+7B 模型体积：~3.5GB
+13B 模型体积：~6.5GB
+70B 模型体积：~35GB
+质量损失：3-8%（视任务复杂度和量化方法而定）
+速度提升：2x-4x vs FP16（受内存带宽限制，不是计算限制）</code></pre>
+<p>INT4 把两个 4-bit 权重打包到一个 byte 中。这是量化到极致的选择——7B 模型只需要 3.5GB 显存，消费级 GPU（RTX 3060 12GB、RTX 4090 24GB）可以轻松运行，甚至 MacBook 的 Unified Memory 也能胜任。</p>
+<p>INT4 的质量损失不再是”几乎不可感知”。在简单任务（分类、提取、短文本生成）上，INT4 模型的质量接近 FP16。但在复杂推理、数学、长文本生成上，INT4 模型的错误率明显上升。</p>
+<p><strong>精度格式对比总结</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 7%">
+<col style="width: 12%">
+<col style="width: 11%">
+<col style="width: 12%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 20%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>精度</th>
+<th>体积/参数</th>
+<th>7B 模型</th>
+<th>13B 模型</th>
+<th>70B 模型</th>
+<th>质量损失</th>
+<th>速度（vs FP32）</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FP32</td>
+<td>4 bytes</td>
+<td>28GB</td>
+<td>52GB</td>
+<td>280GB</td>
+<td>基线</td>
+<td>1x</td>
+<td>质量验证基线</td>
+</tr>
+<tr class="even">
+<td>FP16</td>
+<td>2 bytes</td>
+<td>14GB</td>
+<td>26GB</td>
+<td>140GB</td>
+<td>&lt;1%</td>
+<td>2x</td>
+<td>生产推理，通用</td>
+</tr>
+<tr class="odd">
+<td>BF16</td>
+<td>2 bytes</td>
+<td>14GB</td>
+<td>26GB</td>
+<td>140GB</td>
+<td>&lt;1%</td>
+<td>2x</td>
+<td>同 FP16，看硬件</td>
+</tr>
+<tr class="even">
+<td>INT8</td>
+<td>1 byte</td>
+<td>7GB</td>
+<td>13GB</td>
+<td>70GB</td>
+<td>1-3%</td>
+<td>2-3x vs FP16</td>
+<td>显存紧张，质量要求中等</td>
+</tr>
+<tr class="odd">
+<td>INT4</td>
+<td>0.5 byte</td>
+<td>3.5GB</td>
+<td>6.5GB</td>
+<td>35GB</td>
+<td>3-8%</td>
+<td>2-4x vs FP16</td>
+<td>本地部署，质量要求低</td>
+</tr>
+</tbody>
+</table>
+<p>这里需要特别强调：<strong>速度提升不是严格的倍数，因为推理速度受内存带宽限制的程度大于受计算能力限制的程度。</strong> INT4 实际的推理速度提升在 2x-4x 之间，取决于模型大小（越大提升越明显）和硬件配置（显存带宽越窄提升越明显）。</p>
+</section>
+<section id="量化方法gptq-awq-gguf" class="level3" data-number="18.3.2">
+<h3 data-number="18.3.2" class="anchored" data-anchor-id="量化方法gptq-awq-gguf"><span class="header-section-number">18.3.2</span> 量化方法：GPTQ / AWQ / GGUF</h3>
+<p>精度格式（FP16、INT8、INT4）定义了”存什么”。量化方法（GPTQ、AWQ、GGUF）定义了”怎么存”和”怎么用”。</p>
+<section id="三种方法的定位" class="level4" data-number="18.3.2.1">
+<h4 data-number="18.3.2.1" class="anchored" data-anchor-id="三种方法的定位"><span class="header-section-number">18.3.2.1</span> 三种方法的定位</h4>
+<pre class="text"><code>        推理场景
+      GPU        CPU
+  ┌─────────┬─────────┐
+W │  GPTQ   │  GGUF   │
+e │  AWQ    │  GGUF   │
+i │  FP16   │   —     │
+g └─────────┴─────────┘
+h
+t</code></pre>
+<p>GPU 推理有两组主流选择：<strong>GPTQ</strong>（最早的 GPU 量化方法）和 <strong>AWQ</strong>（质量更优的新方法）。CPU 推理只有 <strong>GGUF</strong>（llama.cpp 的格式）。</p>
+<p><strong>GPTQ（Post-Training Quantization for GPU）</strong></p>
+<pre class="text"><code>原理：基于 Optimal Brain Quantizer（OBQ）的改进
+  - 逐层量化，每一层在量化的同时调整未量化权重以补偿精度损失
+  - 对每一行权重独立做量化 + 补偿
+  - 量化过程需要少量校准数据（约 128 条样本）
+
+输出格式：GPTQ 格式的模型文件（.pt 或 .safetensors）
+支持引擎：AutoGPTQ, ExLlama, vLLM（部分支持）, Text Generation Inference
+适用硬件：GPU（通过 CUDA Kernel）</code></pre>
+<p>GPTQ 是最早被广泛采用的 LLM 量化方法。它的核心思想是：<strong>当你把一个权重从 FP16 量化到 INT4 时，损失了精度。但如果你调整其他未量化的权重来补偿这个损失，模型的整体输出就不会变。</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># GPTQ 量化的概念示意（非完整实现）</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gptq_quantize_layer(weight_matrix, calibration_data, group_size<span class="op">=</span><span class="dv">128</span>):</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co">    对一层权重做 GPTQ 量化。</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co">    核心逻辑：逐列量化，每量化一列后，用最小二乘法补偿后续列的误差。</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    quantized_weight <span class="op">=</span> weight_matrix.clone()</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> col <span class="kw">in</span> <span class="bu">range</span>(weight_matrix.shape[<span class="dv">1</span>]):</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 1. 量化当前列</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>        q, scale, zero_point <span class="op">=</span> quantize_group(weight_matrix[:, col], group_size)</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 2. 计算量化误差</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>        error <span class="op">=</span> weight_matrix[:, col] <span class="op">-</span> dequantize(q, scale, zero_point)</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. 用后面未量化的列补偿这个误差</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> col <span class="op">+</span> <span class="dv">1</span> <span class="op">&lt;</span> weight_matrix.shape[<span class="dv">1</span>]:</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>            compensation <span class="op">=</span> compute_compensation(error, weight_matrix[:, col<span class="op">+</span><span class="dv">1</span>:])</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>            weight_matrix[:, col<span class="op">+</span><span class="dv">1</span>:] <span class="op">+=</span> compensation</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>        quantized_weight[:, col] <span class="op">=</span> q</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> quantized_weight, scales, zero_points</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>GPTQ 的质量在 INT4 量化中相当不错，但有一个已知问题：<strong>在低比特率（INT4）下，对激活值异常（outlier）的处理不够好。</strong> LLM 的激活值中有一小部分值远大于其他值，GPTQ 对这种 outlier 不够敏感。</p>
+<p><strong>AWQ（Activation-Aware Weight Quantization）</strong></p>
+<pre class="text"><code>原理：权重的重要性不是均匀的，和激活值相关的权重更重要
+  - 分析校准数据中激活值的分布
+  - 识别"重要"的权重通道（激活值异常大的通道）
+  - 对这些通道保留更高精度（不量化或量化到更高精度）
+  - 对其他通道做更激进的量化
+
+输出格式：AWQ 格式的模型文件（.pt 或 .safetensors）
+支持引擎：ExLlamaV2, vLLM（原生支持）, AWQ CUDA Kernel
+适用硬件：GPU（通过 CUDA Kernel）</code></pre>
+<p>AWQ 发现了一个关键 insight：<strong>不是所有权重对输出质量同等重要。</strong> 一小部分权重对应的激活值异常高，这些权重在推理中的作用远大于其他权重。如果对这些重要权重保留较高精度（或者在量化时做缩放保护），模型质量就能显著提升。</p>
+<pre class="text"><code>AWQ vs GPTQ 的直观区别：
+
+GPTQ 的量化过程：对所有权重"公平"地做量化 + 误差补偿
+  → 每个权重的量化误差大致相同
+
+AWQ 的量化过程：识别重要权重（激活值大的通道）
+  → 重要权重的量化误差小（用缩放因子保护）
+  → 不重要权重的量化误差大（但不会影响输出质量）
+
+结果：在 INT4 精度下，AWQ 的 perplexity 比 GPTQ 低 0.1-0.3
+（尽管总体误差更大，但误差集中在不重要的权重上）</code></pre>
+<p>AWQ 在质量上优于 GPTQ——这是目前共识。在 LLM 的标准质量评估（Perplexity、MMLU、HellaSwag）中，AWQ 以 INT4 精度接近 GPTQ 的 INT8 质量。代价是量化过程稍复杂（需要分析激活值分布）。</p>
+<p><strong>GGUF（GPT-Generated Unified Format，llama.cpp 格式）</strong></p>
+<pre class="text"><code>原理：统一格式 + CPU 优化的量化方案
+  - 不是一种量化算法，而是一种模型打包格式
+  - 包含模型权重、分词器、配置、量化参数在一个文件中
+  - 支持多种量化类型（Q4_0, Q4_K_M, Q5_K_M, Q8_0 等）
+
+输出格式：单个 .gguf 文件
+支持引擎：llama.cpp, Ollama, LM Studio
+适用硬件：CPU（通过 GGML 库）, GPU（部分支持）</code></pre>
+<p>GGUF 是之前 GGML 格式的继任者。它的设计目标是：<strong>让大型语言模型在消费级硬件（尤其是 CPU）上运行。</strong></p>
+<p>GGUF 的成功不在于量化算法本身有多创新——它的量化级别使用了标准的对称/非对称量化。GGUF 的成功在于：</p>
+<pre class="text"><code>1. 统一打包：模型权重 + 配置 + 分词器在一个文件中
+   → 消除了"模型权重在一个文件、配置在另一个文件"的依赖问题
+   → 用户只需要下载一个文件就能运行模型
+
+2. 大量量化级别：20+ 种量化级别
+   → Q4_0：4-bit，均匀量化，最快
+   → Q4_K_M：4-bit，K_Mean 量化，质量和速度的平衡推荐
+   → Q5_K_M：5-bit，推荐质量均衡
+   → Q8_0：8-bit，质量几乎无损
+   → 用户可以在质量和速度之间做精细的粒度调整
+
+3. CPU 优化：使用 GGML 库的优化内核
+   → 针对 ARM NEON、x86 AVX2、Apple Metal 做了 CPU 指令集优化
+   → 量化模型在 CPU 上的推理速度接近 GPU 的 FP16 推理</code></pre>
+<p><strong>三种方法的取舍</strong></p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>GPTQ</th>
+<th>AWQ</th>
+<th>GGUF</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>硬件</td>
+<td>GPU</td>
+<td>GPU</td>
+<td>CPU / 部分 GPU</td>
+</tr>
+<tr class="even">
+<td>质量（INT4）</td>
+<td>好</td>
+<td>更好</td>
+<td>好</td>
+</tr>
+<tr class="odd">
+<td>量化速度</td>
+<td>快（几十分钟）</td>
+<td>快（几十分钟）</td>
+<td>快（几十分钟）</td>
+</tr>
+<tr class="even">
+<td>引擎支持</td>
+<td>AutoGPTQ, ExLlama</td>
+<td>ExLlamaV2, vLLM</td>
+<td>llama.cpp, Ollama</td>
+</tr>
+<tr class="odd">
+<td>社区活跃度</td>
+<td>高（最早）</td>
+<td>高（当前趋势）</td>
+<td>最高（本地部署）</td>
+</tr>
+<tr class="even">
+<td>易用性</td>
+<td>需要 GPU 量化</td>
+<td>需要 GPU 量化</td>
+<td>下载即用（预量化）</td>
+</tr>
+<tr class="odd">
+<td>格式统一性</td>
+<td>多种格式共存</td>
+<td>多种格式共存</td>
+<td>统一 .gguf</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选择建议：</strong></p>
+<pre class="text"><code>GPU 推理，追求质量 → AWQ（INT4）
+GPU 推理，需要稳定 → GPTQ（INT4 或 INT8）
+CPU/混合推理       → GGUF（Q4_K_M 或 Q5_K_M）
+首次尝试本地部署    → GGUF（Hugging Face 上有大量预量化模型）</code></pre>
+</section>
+</section>
+<section id="本地部署-vs-云端部署" class="level3" data-number="18.3.3">
+<h3 data-number="18.3.3" class="anchored" data-anchor-id="本地部署-vs-云端部署"><span class="header-section-number">18.3.3</span> 本地部署 vs 云端部署</h3>
+<p>量化让本地部署成为可能。但”可能”不等于”应该”。本地部署和云端部署是两个完整的技术方案，各有适用的场景和代价。</p>
+<section id="四个核心差异" class="level4" data-number="18.3.3.1">
+<h4 data-number="18.3.3.1" class="anchored" data-anchor-id="四个核心差异"><span class="header-section-number">18.3.3.1</span> 四个核心差异</h4>
+<p><strong>1. 硬件成本</strong></p>
+<pre class="text"><code>云端部署：
+  成本结构：按 Token 付费（如 GPT-4o $2.50/1M 输入 Token）
+  或按 GPU 小时付费（如 A100 $3-5/小时）
+  零固定成本，按量付费
+  适合：弹性需求、短期项目、不确定的流量
+
+本地部署：
+  成本结构：一次性硬件投资 + 电费 + 维护成本
+  消费级 GPU（RTX 4090 ~$1,600）可运行 7-13B 模型
+  企业级 GPU（A100 ~$10,000+）可运行 70B 模型
+  Mac Studio 64GB Unified Memory ~$4,000 可运行 30-40B 模型
+  适合：稳定流量、隐私敏感、长期运行</code></pre>
+<p><strong>2. 模型质量</strong></p>
+<p>这是最根本的差异。<strong>本地能跑的模型和云端最强的模型之间存在巨大的能力鸿沟。</strong></p>
+<pre class="text"><code>本地部署的能力上限（当前）：
+  - 7B INT4（~4GB 显存）：GPT-3.5 水平，简单任务
+  - 13B INT4（~7GB 显存）：接近 GPT-3.5，中等复杂度任务
+  - 30B INT4（~16GB 显存）：较强，但不达 GPT-4 水平
+  - 70B INT4（~40GB 显存）：接近 GPT-4 但仍有差距
+  - 70B INT8（~80GB 显存）：需要双卡/企业级设备
+
+云端部署的能力上限：
+  - GPT-4o / Claude 3.5 Opus / Gemini 1.5 Pro
+  - 推理能力、知识广度、指令遵循、多语言都显著更强
+  - 128K-1M Token 上下文窗口（本地模型通常 8K-32K）
+
+关键差距领域：
+  - 复杂推理（数学证明、逻辑链 &gt;5 步）
+  - 多语言能力（中文可能 OK，但小语种显著差）
+  - 长上下文理解（32K+ Token 的场景）
+  - 指令遵循的准确率（本地模型更容易偏离指令）
+  - 安全和对齐（本地模型更容易产生有害输出）</code></pre>
+<p><strong>3. 隐私和合规</strong></p>
+<p>这是本地部署最具说服力的优势。</p>
+<pre class="text"><code>云端部署的隐私风险：
+  - 所有输入 Token 离开你的网络
+  - API 供应商可以记录、分析、存储你的数据
+  - 即使供应商承诺不训练（如 OpenAI API），数据仍然在他们的服务器上
+  - 敏感数据（源代码、医疗记录、客户信息）不适合发送到云端
+  - GDPR / HIPAA / SOC2 合规要求可能禁止数据出境
+
+本地部署的隐私保障：
+  - 数据从不离开你的硬件
+  - 没有网络请求，没有日志泄露
+  - 适合处理：源代码、内部文档、客户数据、医疗信息、金融数据
+  - 合规审计简单：不需要审核第三方 API 供应商的数据处理流程
+
+隐私需求的灰度：
+  不是"要么全上云，要么全本地"。
+  - 一个典型的混合方案：敏感数据走本地模型，非敏感数据走云端模型
+  - 或者在本地做脱敏后发送到云端</code></pre>
+<p><strong>4. 延迟和可靠性</strong></p>
+<pre class="text"><code>云端延迟：
+  - 网络延迟：50-500ms（取决于地理位置和网络质量）
+  - Prefill + Decode 延迟：和输入输出长度相关
+  - 总延迟：通常 1-5 秒（简单任务），5-30 秒（复杂任务）
+  - 可靠性：依赖 API 供应商的可用性（SLA 通常 99.9%+）
+  - 大厂 API 的可靠性高于大多数自建系统
+
+本地延迟：
+  - 网络延迟：0（模型在本地）
+  - Prefill + Decode 延迟：和模型大小 + 硬件相关
+  - 总延迟：7B INT4 模型在 RTX 4090 上 ~20-50 Token/s
+             70B INT4 模型在 A100 上 ~10-20 Token/s
+  - 可靠性：取决于你的硬件（单点故障风险）
+  - 没有 API Rate Limit 问题
+  - 可以在离线环境中运行</code></pre>
+</section>
+<section id="部署决策矩阵" class="level4" data-number="18.3.3.2">
+<h4 data-number="18.3.3.2" class="anchored" data-anchor-id="部署决策矩阵"><span class="header-section-number">18.3.3.2</span> 部署决策矩阵</h4>
+<pre class="text"><code>决定因素                     偏向本地        偏向云端
+─────────────────────────────────────────────────────
+隐私要求                    高（敏感数据）   低（公开信息）
+预算结构                    固定预算（买断） 弹性预算（按量）
+模型质量需求                中低（简单任务） 高（复杂推理）
+流量模式                    稳定持续         波动不确定
+延迟要求                    极低（局域网络）  可接受几百毫秒
+上下文长度                  短（&lt;8K Token）  长（32K+ Token）
+技术维护能力                有运维团队       无运维团队
+离线需求                    需要离线运行     不需要
+
+每个因素单独看可能不足以做决定。
+组合起来看会有一个清晰的倾向。</code></pre>
+</section>
+</section>
+<section id="本地模型的能力边界" class="level3" data-number="18.3.4">
+<h3 data-number="18.3.4" class="anchored" data-anchor-id="本地模型的能力边界"><span class="header-section-number">18.3.4</span> 本地模型的能力边界</h3>
+<p>这是本章最重要的部分。<strong>量化不是魔法。</strong> 本地模型有明确的、不可回避的能力边界。理解这些边界，才能做出正确的部署决策。</p>
+<p><strong>边界 1：推理链长度</strong></p>
+<p>本地小模型（7B-13B）在短推理链（1-3 步）上表现不错，但在长推理链（5+ 步）上显著下降。</p>
+<pre class="text"><code>测试对比：本地 7B Q4 vs GPT-4
+
+任务："Alice 有 12 个苹果。她给了 Bob 3 个，又给了 Charlie 2 个。
+然后 Bob 还给她 1 个。Alice 现在有多少个苹果？"
+
+7B Q4 模型：
+  "12 - 3 = 9, 9 - 2 = 7, 7 + 1 = 8。Alice 有 8 个苹果。" ✅
+
+任务："一个房间里有 5 个人。每个人离开房间的概率是 20%。
+问 3 分钟后房间里有至少 3 个人的概率是多少？"
+
+7B Q4 模型：
+  "20% 是 0.2，5 个人每个人离开的概率..."
+  （然后开始混乱，给出错误答案或放弃回答）
+
+GPT-4：
+  "这是二项分布问题。P(X ≤ 2) 表示离开的人数不超过 2 个...
+  最终概率 ≈ 0.942。" ✅</code></pre>
+<p>这不是量化的问题——这是模型容量的问题。7B 模型的”工作记忆”比 70B 模型小，无法维护复杂的中间状态和推理链。</p>
+<p><strong>边界 2：知识广度</strong></p>
+<p>本地小模型的训练数据截止日期、知识覆盖范围、事实准确性都弱于大模型。</p>
+<pre class="text"><code>关键数据：
+  - 7B 模型通常训练几十亿到几万亿 Token（Llama 2 7B: 2T Token）
+  - GPT-4 的训练数据量是 7B 模型的 10-100 倍（未公开确切数字）
+  - 更大的模型 + 更多的数据 = 更广的知识覆盖
+
+实际影响：
+  - 本地模型可能不知道最新的事件（知识截止日期通常早 6-12 个月）
+  - 本地模型在事实性问答中的准确率低 10-20%
+  - 本地模型在生僻领域知识（特定法规、专业术语、小众技术）上的表现更差</code></pre>
+<p><strong>边界 3：指令遵循精度</strong></p>
+<p>本地模型在”严格遵守格式指令”方面弱于大模型。这不是量化带来的问题，而是模型容量和训练数据的对齐程度决定的。</p>
+<pre class="text"><code>一个常见的失败模式：
+
+指令："输出格式：必须输出 JSON，包含以下字段：
+  - name: string
+  - age: int
+  - email: string（必填）
+  - settings: { theme: string, notifications: boolean }
+
+7B Q4 模型的典型输出：
+  { "name": "Alice", "age": 25, "email": "alice@example.com" }
+  "settings 字段的 theme 是 dark，notifications 是 true。"
+
+→ 模型输出了正确的内容，但没有遵守"必须输出 JSON"的格式指令。
+→ 多了一行自然语言，破坏了 JSON 解析。
+→ 这是指令遵循不足的典型表现。</code></pre>
+<p>大模型（GPT-4、Claude 3）在格式约束场景中的准确率通常在 95%+，而本地 7B 模型可能在 70-85%。如果你的系统依赖严格的输出格式（如函数调用、JSON Schema），本地模型可能需要额外的输出验证和纠错层。</p>
+<p><strong>边界 4：多语言和跨文化理解</strong></p>
+<pre class="text"><code>本地模型的多语言能力：
+  - 英语：最佳（训练数据以英语为主）
+  - 中文：较好（中文模型如 Qwen、Yi 在中文上表现很好）
+  - 其他语言：日语、韩语、法语、西班牙语、德语 → 质量逐步下降
+  - 低资源语言：显著差（训练数据不足）
+
+云端模型的多语言能力：
+  - GPT-4 支持 100+ 语言，质量在主要语言上接近英语水平
+  - 多语言对话、翻译、跨语言任务的表现远超本地模型</code></pre>
+<p><strong>边界 5：上下文窗口</strong></p>
+<pre class="text"><code>本地模型的典型上下文窗口：
+  - 7B 模型：4K-32K Token（取决于模型架构）
+  - 13B 模型：4K-32K Token
+  - 70B 模型：8K-128K Token
+
+云端模型的典型上下文窗口：
+  - GPT-4 Turbo：128K Token
+  - Claude 3 Opus：200K Token
+  - Gemini 1.5 Pro：1M Token
+  - GPT-4o：128K Token
+
+实际影响：
+  如果一个任务需要处理 64K Token 的输入（如分析完整的代码库、阅读长篇法律文档），
+  本地模型要么无法处理，要么需要使用极低精度的 KV Cache 压缩方案。</code></pre>
+<p><strong>边界 6：量化特有的退化</strong></p>
+<p>量化不仅缩小了模型体积，也引入了量化噪声。这种噪声在某些任务上表现为：</p>
+<pre class="text"><code>量化特有的退化模式：
+
+1. 概率分布变平：
+   量化后，模型对所有 Token 的概率估计变得更"平滑"
+   → 高概率 Token 的概率降低，低概率 Token 的概率升高
+   → 模型更有"创造性"（也更容易产生幻觉）
+
+2. 重复倾向增加：
+   INT4 模型比 FP16 模型更倾向于重复已生成的模式
+   → 长文本生成中，repetition 问题更频繁
+
+3. 敏感度不均匀：
+   量化对模型的某些能力影响更大
+   → 受影响最大的：数学推理、精确计算、格式遵循
+   → 受影响最小的：情感分析、分类、简单抽取
+   → 逻辑排序：数学 &gt; 代码 &gt; 长文本生成 &gt; 短文本生成 &gt; 分类
+
+4. Perplexity 增长：
+   - FP16 → INT8: perplexity 增长 0.1-0.5（几乎不可感知）
+   - FP16 → INT4: perplexity 增长 0.5-2.0（特定任务上可感知）
+   - FP16 → INT4 (GPTQ): 增长约 1.0
+   - FP16 → INT4 (AWQ): 增长约 0.5-0.8</code></pre>
+</section>
+</section>
+<section id="案例为-ai-代码审查选择本地模型方案" class="level2" data-number="18.4">
+<h2 data-number="18.4" class="anchored" data-anchor-id="案例为-ai-代码审查选择本地模型方案"><span class="header-section-number">18.4</span> 案例：为 AI 代码审查选择本地模型方案</h2>
+<p>现在是 AI 代码审查助手的第四次出场——这次不是讨论上下文压缩（第 12 章），而是讨论<strong>部署方案的选择</strong>。</p>
+<section id="场景背景" class="level3" data-number="18.4.1">
+<h3 data-number="18.4.1" class="anchored" data-anchor-id="场景背景"><span class="header-section-number">18.4.1</span> 场景背景</h3>
+<pre class="text"><code>公司：一个 50 人的 SaaS 创业公司
+需求：在 CI/CD pipeline 中自动审查每次 PR 的代码质量和安全性
+现状：使用 GPT-4 API 做审查，每月花费约 $3,000
+痛点：源代码必须发送到 OpenAI 服务器，客户对数据隐私有顾虑
+目标：迁移到本地部署，降低隐私风险，但保持审查质量不降太多</code></pre>
+</section>
+<section id="第一步任务分析" class="level3" data-number="18.4.2">
+<h3 data-number="18.4.2" class="anchored" data-anchor-id="第一步任务分析"><span class="header-section-number">18.4.2</span> 第一步：任务分析</h3>
+<p>首先，需要分析代码审查任务对模型能力的实际需求。不是所有代码审查任务都需要 GPT-4 级别的能力。</p>
+<pre class="text"><code>代码审查的子任务和深度：
+
+子任务            质量要求    上下文长度    推理链长度
+─────────────────────────────────────────────────────
+语法错误检测      低         短（单文件）   1 步
+代码风格检查      低         短（单文件）   1 步
+已知漏洞扫描      中         中（单文件）   2-3 步
+逻辑缺陷分析      高         中（多文件）   3-5 步
+架构合规检查      高         长（跨模块）   5+ 步
+安全审计          高         中（多文件）   3-5 步
+性能瓶颈识别      高         中（多文件）   3-5 步</code></pre>
+<p>大部分代码审查任务（语法、风格、已知漏洞）对模型能力的要求不高。少量任务（逻辑分析、架构合规）需要更强的模型能力。</p>
+</section>
+<section id="第二步精度和模型选择" class="level3" data-number="18.4.3">
+<h3 data-number="18.4.3" class="anchored" data-anchor-id="第二步精度和模型选择"><span class="header-section-number">18.4.3</span> 第二步：精度和模型选择</h3>
+<pre class="text"><code>候选方案比较：
+
+方案 A：云端 GPT-4o（当前方案）
+  成本：~$3,000/月
+  质量：100%
+  隐私：源代码发送到云端
+  延迟：2-5 秒/次审查
+
+方案 B：本地 7B INT4 + Fallback 到云端
+  硬件：RTX 4090 一台（$1,600）
+  本地模型：Llama 3.1 8B INT4 (AWQ)
+  云端模型：GPT-4o（仅复杂任务）
+  成本：
+    硬件 $1,600 + 云端费用 $500-1,000/月 = 6 个月回本
+  质量：简单任务 95%+，复杂任务 100%（fallback）
+
+方案 C：完全本地 70B INT8
+  硬件：A100 80GB 一台（$15,000+）
+  模型：Llama 3 70B INT8
+  成本：硬件 $15,000 + 零云端费用
+  质量：接近 GPT-4（约 90-95%）
+  延迟：5-10 秒/次审查
+
+方案 D：完全本地 13B INT4
+  硬件：M3 Max 64GB MacBook（$4,000）
+  模型：Qwen 2.5 14B INT4 (GGUF)
+  成本：硬件 $4,000 + 零云端费用
+  质量：约 GPT-3.5 水平（约 80-85%）
+  延迟：10-20 秒/次审查</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 方案 B 的模型路由逻辑示例</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> code_review_routing(pr: PR, context: <span class="bu">dict</span>) <span class="op">-&gt;</span> ReviewResult:</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="co">    混合路由：本地模型做简单审查，云端模型做复杂审查。</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. 任务复杂度评估</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    complexity <span class="op">=</span> estimate_complexity(pr)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> complexity <span class="op">==</span> <span class="st">"simple"</span>:</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 语法错误、代码风格、已知漏洞模式</span></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>        <span class="co"># → 走本地模型</span></span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>        local_model <span class="op">=</span> load_local_model(<span class="st">"Llama-3.1-8B-AWQ"</span>)</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> local_model.generate(review_prompt(pr))</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> parse_review(result)</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> complexity <span class="op">==</span> <span class="st">"medium"</span>:</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 逻辑缺陷、安全审计、性能分析</span></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>        <span class="co"># → 本地模型先做，云端模型做质量验证</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>        local_result <span class="op">=</span> local_model.generate(review_prompt(pr))</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>        cloud_result <span class="op">=</span> cloud_model.generate(verify_prompt(pr, local_result))</span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> merge_results(local_result, cloud_result)</span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:  <span class="co"># complex</span></span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 架构合规检查、跨模块影响分析、设计模式评估</span></span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a>        <span class="co"># → 直接走云端模型</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>        cloud_model <span class="op">=</span> CloudModel(<span class="st">"gpt-4o"</span>)</span>
+<span id="cb33-29"><a href="#cb33-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> cloud_model.generate(review_prompt(pr))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>这种<strong>分级路由</strong>是本地模型部署的最佳实践——不是”全本地”或”全云端”，而是根据任务复杂度在两者之间路由。</p>
+</section>
+<section id="第三步质量验证" class="level3" data-number="18.4.4">
+<h3 data-number="18.4.4" class="anchored" data-anchor-id="第三步质量验证"><span class="header-section-number">18.4.4</span> 第三步：质量验证</h3>
+<p>在实际切换前，需要在真实 PR 上做 A/B 测试：</p>
+<pre class="text"><code>A/B 测试设计：
+
+测试集：最近 50 个 PR 的审查结果（GPT-4o 已经审查过的）
+评估维度：
+  - 召回率：本地模型发现了 GPT-4o 发现的多少问题？(%)
+  - 误报率：本地模型是否报告了不存在的问题？(%)
+  - 严重程度分布：本地模型对 Critical/High/Medium/Low 的区分是否准确？
+  - 平均延迟：一次审查需要多长时间？
+
+预期结果（方案 B：7B INT4 + Fallback）：
+  简单任务：
+    - 召回率：92-96%（接近 GPT-4o）
+    - 误报率：5-8%（略高于 GPT-4o 的 3-5%）
+    - 延迟：1-3 秒（低于 GPT-4o 的 2-5 秒）
+  复杂任务：
+    - 经由 Fallback 用 GPT-4o 处理
+    - 质量等同于纯云端方案
+
+实际切换后的成本：
+  - 云端 token 消耗降低 70-80%（只有复杂任务走云端）
+  - 每月成本从 $3,000 降至 $600-900 + 硬件折旧</code></pre>
+</section>
+<section id="第四步运行时监控" class="level3" data-number="18.4.5">
+<h3 data-number="18.4.5" class="anchored" data-anchor-id="第四步运行时监控"><span class="header-section-number">18.4.5</span> 第四步：运行时监控</h3>
+<p>部署不是终点。本地模型在持续运行中可能出现质量问题退化，需要持续监控：</p>
+<pre class="text"><code>本地模型监控指标：
+  - 拒绝率：模型是否拒绝回答（常见于量化模型）
+  - 格式正确率：输出是否符合预期格式
+  - 平均响应 Token 数：异常低可能表示模型"摆烂"
+  - 缓存命中率：本地 KV Cache 的利用率
+  - Fallback 频率：多少任务触发了云端 fallback（上升表示本地模型在退化）
+
+部署后的前两周需要重点观察这些指标，建立基线。</code></pre>
+</section>
+</section>
+<section id="小结" class="level2" data-number="18.5">
+<h2 data-number="18.5" class="anchored" data-anchor-id="小结"><span class="header-section-number">18.5</span> 小结</h2>
+<ol type="1">
+<li><p><strong>量化让模型大小降低 2-8 倍。</strong> FP16（2 bytes/param）到 INT4（0.5 byte/param），7B 模型从 14GB 降到 3.5GB。这使得消费级硬件上运行 LLM 成为可能。量化的理论依据是：模型权重的”精确值”不重要，“分布”才重要。</p></li>
+<li><p><strong>每种精度有明确的取舍。</strong> FP16/BF16（质量损失&lt;1%）：适合对质量敏感的生产场景。INT8（质量损失 1-3%）：适合显存受限但质量要求不低的场景。INT4（质量损失 3-8%）：适合本地部署、边缘端的成本敏感场景。FP32 不需要在生产推理中出现。</p></li>
+<li><p><strong>三种主流量化方法服务于不同的场景。</strong> GPTQ（GPU 量化，最早但质量略弱）、AWQ（GPU 量化，当前质量最好）、GGUF（CPU/混合推理，格式最统一，工具链最成熟）。选择方法时，先确定推理硬件，再衡量质量需求。AWQ + GPU 是当前质量优先路线，GGUF + CPU/Apple Silicon 是易用性优先路线。</p></li>
+<li><p><strong>本地部署的四个核心取舍：</strong> 硬件成本（一次性买断 vs 按 Token 付费）、模型质量（本地 7-13B 无法替代 GPT-4 级别推理）、隐私（本地零泄露 vs 云端零控制）、延迟（本地零网络 vs 云端有网络开销）。没有哪个维度绝对优于另一个——取决于任务需求。</p></li>
+<li><p><strong>本地模型有六个不可回避的能力边界：</strong> 推理链长度（3-5 步以上显著下降）、知识广度（训练数据少 10-100 倍）、指令遵循（70-85% 正确率 vs 大模型的 95%+）、多语言能力、上下文窗口（通常 ≤32K）、以及量化特有的退化（概率分布变平、重复倾向增加）。理解这些边界才能做出正确的部署决策。</p></li>
+<li><p><strong>混合部署是最实用的方案。</strong> 不是”全本地”或”全云端”，而是根据任务复杂度分级路由。简单任务走轻量本地模型，复杂任务 fallback 到云端大模型。这个方案在某些场景下可以降低 70-80% 的云端成本，同时保持 95%+ 以上的最大质量。</p></li>
+</ol>
+<section id="连接-part-v生产级-llm-系统工程" class="level3" data-number="18.5.1">
+<h3 data-number="18.5.1" class="anchored" data-anchor-id="连接-part-v生产级-llm-系统工程"><span class="header-section-number">18.5.1</span> 连接 Part V：生产级 LLM 系统工程</h3>
+<p>本章是 Part IV（Model Service and Inference Architecture）的最后一章。现在，你已经理解了：</p>
+<pre class="text"><code>Part IV 的完整叙事：
+
+第 13 章：推理怎么工作（Token → Transformer → Sampling）
+   ↓
+第 14 章：推理为什么慢（Prefill / Decode / KV Cache 的三重约束）
+   ↓
+第 15 章：系统级的取舍（Latency / Throughput / Cost / GPU 利用率）
+   ↓
+第 16 章：推理引擎解做了什么（Scheduling / Memory / Continuous Batching）
+   ↓
+第 17 章（本章）：模型怎么变小（量化）和部署到哪里（本地 vs 云端）
+
+最终产出：你能够为一个 LLM 系统选择推理方案——用什么精度、用什么引擎、部署在哪里。</code></pre>
+<p>Part V（Production LLM System Engineering）将把这个推理系统放入生产环境中：</p>
+<pre class="text"><code>第 18 章：Model Routing——多模型路由
+  量化后的本地模型就是路由方案中的"便宜模型"。
+  本章的选择（本地 7B INT4 / 云端 GPT-4o）是路由策略的基础。
+
+第 19 章：Evaluation——如何判断系统好不好
+  量化带来的质量损失需要被持续评估。
+  本地模型的退化需要被监控。
+
+第 20 章：Observability——如何知道系统错在哪里
+  本地模型的失败模式（格式错误、拒绝回答、重复）需要被记录和分析。
+
+第 21 章：Reliability &amp; Safety——如何让系统可靠
+  本地模型需要 fallback、重试、输出验证的机制。</code></pre>
+<pre class="text"><code>全书的"推理→生产"叙事主线：
+
+第 13-17 章（推理）：理解模型内部和部署选项
+    ↓
+第 18 章（路由）：把多个模型（本地+云端）组合成一个系统
+第 19 章（评估）：衡量这个系统的质量
+第 20 章（观测）：监控这个系统的运行状态
+第 21 章（可靠性）：确保这个系统在生产中不出问题</code></pre>
+</section>
+</section>
+<section id="从业者输出" class="level2" data-number="18.6">
+<h2 data-number="18.6" class="anchored" data-anchor-id="从业者输出"><span class="header-section-number">18.6</span> 从业者输出</h2>
+<p>读完本章后，你应该能做以下几件事：</p>
+<p><strong>1. 计算一个模型在不同精度下的显存需求</strong></p>
+<pre class="text"><code>公式：显存 ≈ 参数数量 × 每参数字节数 × 1.2（额外的 KV Cache 和激活值）
+
+示例：Llama 3 8B
+  FP16: 8B × 2 × 1.2 ≈ 19.2GB → RTX 3090/4090
+  INT8: 8B × 1 × 1.2 ≈ 9.6GB → RTX 3060 12GB
+  INT4: 8B × 0.5 × 1.2 ≈ 4.8GB → RTX 4060 / MacBook
+
+示例：Qwen 2.5 72B
+  FP16: 72B × 2 × 1.2 ≈ 172.8GB → 2× A100
+  INT8: 72B × 1 × 1.2 ≈ 86.4GB → 1× A100
+  INT4: 72B × 0.5 × 1.2 ≈ 43.2GB → 1× A100 或 2× RTX 4090</code></pre>
+<p><strong>2. 为你的场景选择精度格式</strong></p>
+<pre class="text"><code>决策流程：
+
+1. 你的硬件显存是多少？
+   ├─ 4-8GB → 只能用 INT4（7B 或更小的模型）
+   ├─ 12-16GB → INT4 13B 或 INT8 7B
+   ├─ 24GB → INT4 30B 或 INT8 13B 或 FP16 7B
+   └─ 80GB+ → INT4 70B 或 INT8 30B 或 FP16 13B
+
+2. 你的任务质量要求是多少？
+   ├─ 宽松（分类、提取、简单生成）→ INT4 可用
+   ├─ 中等（代码审查、文档分析）→ INT8 或 INT4（AWQ）
+   └─ 严格（数学、逻辑推理、格式要求严格）→ FP16 或云端 API
+
+3. 你的部署硬件是什么？
+   ├─ GPU → AWQ（质量优先）或 GPTQ（兼容性优先）
+   ├─ CPU / MacBook → GGUF（Q4_K_M 或 Q5_K_M）
+   └─ 移动端/边缘 → ONNX Runtime 或 TFLite 量化</code></pre>
+<p><strong>3. 做一个量化对比实验</strong></p>
+<pre class="text"><code>实验设计：
+  - 选择 3 种精度（FP16、INT8、INT4）的同一个模型
+  - 选择 100 个测试样本（覆盖你的主要使用场景）
+  - 对每个样本运行 3 种精度的模型
+  - 比较三个维度：
+    a) 质量：人工评分或 LLM-as-Judge 评分（1-5）
+    b) 延迟：平均每 Token 生成时间
+    c) 显存：nvidia-smi 或 torch.cuda.max_memory_allocated
+
+预期结果模式：
+  INT4 质量评分 4.0+ → 你的任务对量化不敏感，放心使用 INT4
+  INT4 质量评分 &lt; 3.0 → 你的任务对量化敏感，需要 INT8 或 FP16</code></pre>
+<p><strong>4. 为你的 AI 代码审查系统设计本地部署方案</strong></p>
+<pre class="text"><code>参考方案（50 人团队，SaaS 公司）：
+
+硬件预算：$3,000-5,000（一次投入）
+推荐模型：Llama 3.1 8B AWQ（简单任务）+ GPT-4o（复杂任务）
+路由策略：
+  - 80% 的 PR 审查走本地模型（语法、风格、已知漏洞模式）
+  - 20% 的 PR 审查走云端模型（逻辑分析、架构合规、安全审计）
+  - 本地模型拒绝回答或格式错误时自动 fallback
+
+部署架构：
+  - 一台 RTX 4090（24GB）运行本地模型推理
+  - Ollama 或 vLLM 作为本地推理引擎
+  - CI/CD pipeline 根据路由策略调用本地或云端 API
+  - 使用 Langfuse 或自建日志系统记录每一步的模型选择和质量评分
+
+预期效果：
+  - 云端成本降低 70-80%（$3,000 → $600-900/月）
+  - 隐私风险降低（80% 的源代码不出本机）
+  - 质量几乎不变（复杂任务仍用 GPT-4o）
+  - 6-8 个月收回硬件投资</code></pre>
+<p><strong>5. 建立本地模型的质量监控</strong></p>
+<pre class="text"><code>日常监控指标：
+  - Fallback 率：本地模型拒绝或失败的比率（警戒线：&gt;15%）
+  - 格式错误率：输出不满足预期格式的比率（警戒线：&gt;10%）
+  - 平均生成 Token 数：异常下降可能表示模型退化
+  - Perplexity 漂移：每周在固定测试集上计算困惑度变化
+
+定期检查（每月）：
+  - 在固定 benchmark（如 HumanEval、MMLU、GSM8K）上测试模型
+  - 对比上一月的结果，检查是否有退化
+  - 如果有退化 → 重新量化或升级模型版本
+
+模型更新策略：
+  - 当有新版本模型发布时（如 Llama 4），重新评估性价比
+  - 不对本地模型做 fine-tune（除非有明确需求和验证方案）
+  - 保持至少一个"后退选项"（如前一个版本的量化模型或云端 fallback）</code></pre>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapter-16-inference-engine.html" class="pagination-link" aria-label="Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Chapter 16：推理引擎解决什么问题（What Problem Does an Inference Engine Solve?）</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./chapter-18-model-routing.html" class="pagination-link" aria-label="Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）">
+        <span class="nav-page-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Chapter 18：多模型路由（Model Routing: Choosing the Right Model for Each Task）</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
